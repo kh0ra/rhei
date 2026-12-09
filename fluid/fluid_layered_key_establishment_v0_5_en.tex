@@ -847,7 +847,11 @@ not beat the bound; it only lets secrecy survive full-leak epochs for $c$ epochs
 \begin{corollary}[Threshold variant]\label{cor:threshold}\status{Proved; Tested}
 If fresh material is shared $t$-of-$N$ over $N=n+m$ channels with Shamir sharing,
 Theorem~\ref{thm:main} holds with the last term of $T(x)$ replaced by ``at least $t$
-channels leak in epoch $x$'', and the protocol tolerates the loss of $N-t$ channels.
+channels leak in epoch $x$''. If every channel is authenticated on its own, so that a
+delivered share is accepted or rejected without the help of any other channel, as
+Theorem~\ref{thm:tradeoff} assumes, the protocol tolerates the loss of $N-t$ channels.
+Construction~\ref{con:shareauth} does not authenticate the hub shares in this way: once
+a path is lost, no hub tag can be verified.
 \end{corollary}
 \begin{proof}
 In the proof of Theorem~\ref{thm:main} take the shared component $U$ instead of
@@ -856,6 +860,13 @@ $\Delta$ of degree at most $t-1$ with $\Delta(0)=\delta$ and $\Delta|_S=0$
 (interpolation). Shifting the sharing polynomial by $\Delta$ preserves the measure,
 leaves the shares in $S$ unchanged and shifts $U$ by $\delta$. The changed shares
 are on non-leaking channels; at hubs the pads are adjusted. The rest is unchanged.
+Loss tolerance: any $t$ delivered and accepted shares determine the component by
+interpolation, as in the sufficiency part of Theorem~\ref{thm:tradeoff}. In
+Construction~\ref{con:shareauth} the tag of every hub share is keyed by the XOR of the
+extensions carried on all $n$ paths; when a path is lost the receiver cannot compute
+any of these keys, every hub tag is unverifiable and the epoch aborts
+(§\ref{sec:protocol}). Path messages are signed one by one and do not depend on each
+other in this way.
 \end{proof}
 
 \begin{corollary}[Ramp variant]\label{cor:ramp}
@@ -868,9 +879,12 @@ coefficients of a polynomial with $r$ coefficients, the other $r-u$ coefficients
 uniform, and channel $i$ carries the value at $\alpha_i$, where
 $\alpha_1,\dots,\alpha_N$ are distinct and nonzero. Let $p=r-u$. Then:
 \begin{enumerate}[label=(\alph*)]
-  \item Any $r$ delivered shares determine the component, so the protocol tolerates
-        the loss of $N-r$ channels. If $k>r$ shares are delivered, every modification
-        of at least one and at most $k-r$ of them is detected.
+  \item Any $r$ delivered shares determine the component. So, over channels that are
+        authenticated on their own as in Corollary~\ref{cor:threshold}, the protocol
+        tolerates the loss of $N-r$ channels; the hub tags of
+        Construction~\ref{con:shareauth} do not survive the loss of a path. If $k>r$
+        shares are delivered, every modification of at least one and at most $k-r$ of
+        them is detected.
   \item Theorem~\ref{thm:main} holds with the last term of $T(x)$ replaced by ``more
         than $p$ channels leak in epoch $x$''.
   \item If $p+j$ channels leak in epoch $x$, with $1\le j\le u$, their shares give the
@@ -934,7 +948,8 @@ and (c) over $\mathrm{GF}(2^8)$ in 24\,158 sets of shares (420 parameter sets wi
 $N\le8$, among them 300 random sets of points), and (b) on the linear part of the
 view, without the confirmation values, in 3\,600 random adversary structures with up to
 five epochs, $c\le3$ and $N\le6$ (6\,677 cases in which the condition holds). The
-scenarios of §\ref{sec:protocol} test agreement, loss tolerance and detection.
+scenarios of §\ref{sec:protocol} test agreement, loss tolerance and detection over
+abstract authenticated channels.
 
 \begin{remark}[The chain is optimal in rate]\label{rem:rate}
 Measure key lengths and the traffic $w$ of a channel per epoch in the same unit, and
@@ -1142,7 +1157,8 @@ the governance counterpart of the tension in Theorem~\ref{thm:tradeoff}.
 \paragraph{Three properties.} Secrecy: by Corollary~\ref{cor:props}(c), even if
 all hubs collude they cannot open a key on their own. Integrity:
 Theorem~\ref{thm:integrity}. Availability: Corollaries~\ref{cor:threshold}
-and~\ref{cor:ramp}, with the limit given by Theorem~\ref{thm:tradeoff}.
+and~\ref{cor:ramp}, over channels that are authenticated on their own, with the limit
+given by Theorem~\ref{thm:tradeoff}.
 
 \begin{proposition}[Re-establishing pads]\label{prop:reprov}\status{Proved}
 Pads between $A$ and hub $j$ are refreshed by running the same chain protocol
@@ -1460,6 +1476,13 @@ cannot be closed in principle or are outside this work.
   \item \textbf{Limit of availability.} By Theorem~\ref{thm:tradeoff}, no protocol
         can be both secret and robust in the region $\lambda+\delta\ge N$. This is
         a proved impossibility, not a gap.
+  \item \textbf{Loss-tolerant authentication of hub shares.} The hub tags of
+        Construction~\ref{con:shareauth} are keyed by the extensions of all paths, so
+        one lost path makes every hub tag unverifiable and the epoch aborts. The loss
+        tolerance of Corollaries~\ref{cor:threshold} and~\ref{cor:ramp}(a) is proved,
+        and tested, only over channels that are authenticated on their own. An
+        authentication of hub shares that survives the loss of paths and keeps the
+        tag out of the view is not given here. \status{Open}
   \item \textbf{Active, persistent impersonation.} Recovery against an adversary
         that sits in the middle in every epoch with a stolen signing key is
         impossible \cite{CCG16}; the answer is detection and revocation.

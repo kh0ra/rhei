@@ -837,8 +837,11 @@ sızıntı epoklarını gizlilik açısından $c$ epok boyunca tolere eder.
 \begin{corollary}[Eşikli varyant]\label{cor:threshold}\status{Kanıtlı; Sınandı}
 Taze malzeme $N=n+m$ kanal üzerinden $t$-de-$N$ Shamir ile paylaşılırsa
 Teorem~\ref{thm:main}, $T(x)$'in son teriminin ``epok $x$'te en az $t$ kanal
-sızdırıyor'' ile değiştirilmesiyle geçerlidir ve protokol $N-t$ kanal kaybını tolere
-eder.
+sızdırıyor'' ile değiştirilmesiyle geçerlidir. Her kanalın kimliği kendi başına
+doğrulanıyorsa, yani ulaşan bir pay başka hiçbir kanalın yardımı olmadan kabul ya da
+reddediliyorsa (Teorem~\ref{thm:tradeoff} bunu varsayar), protokol $N-t$ kanal kaybını
+tolere eder. Yapı~\ref{con:shareauth} düğüm paylarını bu biçimde doğrulamaz: bir yol
+kaybolunca hiçbir düğüm etiketi doğrulanamaz.
 \end{corollary}
 \begin{proof}
 Teorem~\ref{thm:main}'in kanıtında $h$ yerine paylaşılan bileşen $U$ alınır.
@@ -846,7 +849,13 @@ Sızdıran kanal kümesi $S$ için $|S|\le t-1$'dir. $\Delta(0)=\delta$ ve
 $\Delta|_S=0$ olan, derecesi en çok $t-1$ olan bir $\Delta$ polinomu vardır
 (interpolasyon). Paylaşım polinomunu $\Delta$ ile kaydırmak ölçüyü korur, $S$'deki
 payları değiştirmez ve $U$'yu $\delta$ kadar kaydırır. Değişen paylar sızdırmayan
-kanallardadır; düğümlerde şerit düzeltmesi yapılır. Gerisi aynıdır.
+kanallardadır; düğümlerde şerit düzeltmesi yapılır. Gerisi aynıdır. Kayıp toleransı:
+ulaşan ve kabul edilen herhangi $t$ pay, Teorem~\ref{thm:tradeoff} kanıtının yeterlilik
+kısmındaki gibi, bileşeni interpolasyonla belirler. Yapı~\ref{con:shareauth} içinde her
+düğüm payının etiketi, $n$ yolun hepsinde taşınan eklerin XOR'undan türetilen bir
+anahtarla hesaplanır; bir yol kaybolunca alıcı bu anahtarların hiçbirini hesaplayamaz,
+hiçbir düğüm etiketi doğrulanamaz ve epok iptal edilir (§\ref{sec:protocol}). Yol
+iletileri tek tek imzalanır ve birbirine bu biçimde bağlı değildir.
 \end{proof}
 
 \begin{corollary}[Rampa varyantı]\label{cor:ramp}
@@ -859,9 +868,12 @@ katsayısıdır, öteki $r-u$ katsayı tekdüzedir ve $i$ kanalı $\alpha_i$ nok
 değeri taşır; $\alpha_1,\dots,\alpha_N$ sıfırdan ve birbirinden farklıdır. $p=r-u$
 olsun. O hâlde:
 \begin{enumerate}[label=(\alph*)]
-  \item Ulaşan herhangi $r$ pay bileşeni belirler; dolayısıyla protokol $N-r$ kanal
-        kaybını tolere eder. $k>r$ pay ulaşırsa, bunlardan en az birini ve en çok
-        $k-r$ tanesini değiştiren her değişiklik fark edilir.
+  \item Ulaşan herhangi $r$ pay bileşeni belirler. Dolayısıyla,
+        Sonuç~\ref{cor:threshold} içindeki gibi kimliği kendi başına doğrulanan
+        kanallar üzerinde protokol $N-r$ kanal kaybını tolere eder;
+        Yapı~\ref{con:shareauth} düğüm etiketleri bir yolun kaybına dayanmaz. $k>r$
+        pay ulaşırsa, bunlardan en az birini ve en çok $k-r$ tanesini değiştiren her
+        değişiklik fark edilir.
   \item Teorem~\ref{thm:main}, $T(x)$'in son teriminin ``epok $x$'te $p$'den çok kanal
         sızdırıyor'' ile değiştirilmesiyle geçerlidir.
   \item Epok $x$'te $p+j$ kanal sızdırıyorsa ($1\le j\le u$), bunların payları
@@ -926,7 +938,7 @@ dayandığı rank ifadelerini $\mathrm{GF}(2^8)$ üzerinde 24\,158 pay kümesind
 (b) ifadesini ise görüşün doğrusal kısmında, onay değerleri olmadan, en çok beş epoklu,
 $c\le3$ ve $N\le6$ olan 3\,600 rastgele saldırgan yapısında (koşulun sağlandığı
 6\,677 durum) sınar. §\ref{sec:protocol} senaryoları uzlaşmayı, kayıp toleransını ve
-değişikliğin fark edilmesini sınar.
+değişikliğin fark edilmesini soyut, kimlik doğrulamalı kanallar üzerinde sınar.
 
 \begin{remark}[Zincir hızda en iyidir]\label{rem:rate}
 Anahtar uzunluklarını ve bir kanalın epok başına taşıdığı $w$ trafiğini aynı birimle
@@ -1126,8 +1138,9 @@ Teorem~\ref{thm:tradeoff}'teki gerilimin yönetişimdeki karşılığıdır.
 
 \paragraph{Üç özellik.} Gizlilik: Sonuç~\ref{cor:props}(c) gereği düğümlerin tamamı
 iş birliği yapsa bile tek başına anahtar açılmaz. Bütünlük:
-Teorem~\ref{thm:integrity}. Erişilebilirlik: Sonuç~\ref{cor:threshold} ve
-Sonuç~\ref{cor:ramp}; sınırı Teorem~\ref{thm:tradeoff}.
+Teorem~\ref{thm:integrity}. Erişilebilirlik: kimliği kendi başına doğrulanan kanallar
+üzerinde Sonuç~\ref{cor:threshold} ve Sonuç~\ref{cor:ramp}; sınırı
+Teorem~\ref{thm:tradeoff}.
 
 \begin{proposition}[Şeritlerin yeniden kurulması]\label{prop:reprov}\status{Kanıtlı}
 $A$ ile düğüm $j$ arasındaki şerit, $A$--$j$ çifti arasında aynı zincir protokolü
@@ -1445,6 +1458,14 @@ kapanamaz ya da bu çalışmanın dışındadır.
   \item \textbf{Erişilebilirliğin sınırı.} Teorem~\ref{thm:tradeoff} gereği
         $\lambda+\delta\ge N$ bölgesinde hiçbir protokol hem gizli hem dayanıklı
         olamaz. Bu bir eksik değil, kanıtlanmış bir imkânsızlıktır.
+  \item \textbf{Düğüm paylarının kayba dayanıklı doğrulanması.}
+        Yapı~\ref{con:shareauth} düğüm etiketlerinin anahtarı bütün yolların
+        eklerinden türetilir; bu yüzden tek bir yolun kaybı her düğüm etiketini
+        doğrulanamaz kılar ve epok iptal edilir. Sonuç~\ref{cor:threshold} ve
+        Sonuç~\ref{cor:ramp}(a) içindeki kayıp toleransı yalnızca kimliği kendi başına
+        doğrulanan kanallar üzerinde kanıtlanmış ve sınanmıştır. Yolların kaybına
+        dayanan ve etiketi görüşün dışında tutan bir düğüm payı doğrulaması burada
+        verilmemiştir. \status{Açık}
   \item \textbf{Etkin, sürekli taklit.} Çalınan imza anahtarıyla her epokta araya
         giren saldırgana karşı iyileşme imkânsızdır \cite{CCG16}; yanıt tespit ve
         iptaldir.
