@@ -100,7 +100,11 @@ mod tests {
         for n in 1..=7u8 {
             for k in 1..=n {
                 let coefficients: Vec<Share> = (0..k - 1)
-                    .map(|t| Zeroizing::new(std::array::from_fn(|i| t.wrapping_mul(31) ^ (i as u8).wrapping_mul(13) ^ 5)))
+                    .map(|t| {
+                        Zeroizing::new(std::array::from_fn(|i| {
+                            t.wrapping_mul(31) ^ (i as u8).wrapping_mul(13) ^ 5
+                        }))
+                    })
                     .collect();
                 let shares = split(&secret, &coefficients, n);
                 for mask in 1u32..(1 << n) {

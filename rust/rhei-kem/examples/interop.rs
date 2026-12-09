@@ -6,11 +6,19 @@ use rhei_kem::{Part, cca_decaps, cca_encaps, cca_encrypt, decaps, encaps};
 use serde_json::{Value, json};
 
 const FULL: &[usize] = &[0, 1, 2, 3, 4];
-const PARAMETERS: [(u64, usize, &[usize], &[usize]); 5] =
-    [(8, 3, FULL, &[]), (9, 4, FULL, &[]), (10, 5, FULL, &[]), (11, 3, FULL, &[1, 4]), (12, 2, &[3, 0, 2], &[0])];
+const PARAMETERS: [(u64, usize, &[usize], &[usize]); 5] = [
+    (8, 3, FULL, &[]),
+    (9, 4, FULL, &[]),
+    (10, 5, FULL, &[]),
+    (11, 3, FULL, &[1, 4]),
+    (12, 2, &[3, 0, 2], &[0]),
+];
 
 fn parts_json(parts: &[Part]) -> Value {
-    parts.iter().map(|part| json!([hex::encode(&part.c), hex::encode(part.body)])).collect()
+    parts
+        .iter()
+        .map(|part| json!([hex::encode(&part.c), hex::encode(part.body)]))
+        .collect()
 }
 
 fn message(x: u64) -> [u8; 32] {
@@ -20,19 +28,39 @@ fn message(x: u64) -> [u8; 32] {
 }
 
 fn main() {
-    let path = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| "target/interop/rust_vectors.json".into()));
-    let portfolio: Vec<Component> = COMPONENTS.iter().map(|name| Component::new(name).unwrap()).collect();
-    let keys: Vec<(Vec<u8>, SecretKey)> = portfolio.iter().map(|comp| comp.keypair().unwrap()).collect();
+    let path = PathBuf::from(
+        std::env::args()
+            .nth(1)
+            .unwrap_or_else(|| "target/interop/rust_vectors.json".into()),
+    );
+    let portfolio: Vec<Component> = COMPONENTS
+        .iter()
+        .map(|name| Component::new(name).unwrap())
+        .collect();
+    let keys: Vec<(Vec<u8>, SecretKey)> = portfolio
+        .iter()
+        .map(|comp| comp.keypair().unwrap())
+        .collect();
     let mut cases = Vec::new();
-    let mut run = |x: u64, k: usize, order: &[usize], unavailable: &[usize], m: Option<[u8; 32]>| {
-        let comps: Vec<Component> = order.iter().map(|&i| Component::new(COMPONENTS[i]).unwrap()).collect();
+    let mut run = |x: u64,
+                   k: usize,
+                   order: &[usize],
+                   unavailable: &[usize],
+                   m: Option<[u8; 32]>| {
+        let comps: Vec<Component> = order
+            .iter()
+            .map(|&i| Component::new(COMPONENTS[i]).unwrap())
+            .collect();
         let pks: Vec<&[u8]> = order.iter().map(|&i| keys[i].0.as_slice()).collect();
         let sks: Vec<SecretKey> = order.iter().map(|&i| keys[i].1.clone()).collect();
         let (key, ct) = match m {
             Some(m) => cca_encrypt(&comps, &pks, x, k, &m).unwrap(),
             None => cca_encaps(&comps, &pks, x, k).unwrap(),
         };
-        assert_eq!(cca_decaps(&comps, &pks, &sks, &ct, unavailable, None).as_ref(), Ok(&key));
+        assert_eq!(
+            cca_decaps(&comps, &pks, &sks, &ct, unavailable, None).as_ref(),
+            Ok(&key)
+        );
         let mut case = json!({"variant": "cca", "x": x, "k": k, "components": order, "unavailable": unavailable,
             "parts": parts_json(&ct.parts), "check": hex::encode(ct.check), "key": hex::encode(key.as_bytes())});
         if let Some(m) = m {
@@ -40,7 +68,10 @@ fn main() {
         }
         cases.push(case);
         let (key, ct) = encaps(&comps, &pks, x + 100, k).unwrap();
-        assert_eq!(decaps(&comps, &sks, &ct, unavailable, None).as_ref(), Ok(&key));
+        assert_eq!(
+            decaps(&comps, &sks, &ct, unavailable, None).as_ref(),
+            Ok(&key)
+        );
         cases.push(json!({"variant": "cpa", "x": x + 100, "k": k, "components": order, "unavailable": unavailable,
             "parts": parts_json(&ct.parts), "tag": hex::encode(ct.tag), "key": hex::encode(key.as_bytes())}));
     };
@@ -48,7 +79,10 @@ fn main() {
         run(x, k, order, unavailable, Some(message(x)));
     }
     run(13, 3, FULL, &[2], None);
-    let (pks, sks): (Vec<&[u8]>, Vec<SecretKey>) = keys.iter().map(|(pk, sk)| (pk.as_slice(), sk.clone())).unzip();
+    let (pks, sks): (Vec<&[u8]>, Vec<SecretKey>) = keys
+        .iter()
+        .map(|(pk, sk)| (pk.as_slice(), sk.clone()))
+        .unzip();
     let (key, mut ct) = encaps(&portfolio, &pks, 120, 4).unwrap();
     ct.parts[2].body[0] ^= 0xff;
     assert_eq!(decaps(&portfolio, &sks, &ct, &[], None).as_ref(), Ok(&key));
@@ -66,5 +100,9 @@ fn main() {
         std::fs::create_dir_all(parent).unwrap();
     }
     std::fs::write(&path, serde_json::to_string_pretty(&data).unwrap() + "\n").unwrap();
-    println!("wrote {} cases to {}", data["cases"].as_array().unwrap().len(), path.display());
+    println!(
+        "wrote {} cases to {}",
+        data["cases"].as_array().unwrap().len(),
+        path.display()
+    );
 }

@@ -6,7 +6,10 @@ use rhei_kem::shamir::{Share, recover, split};
 use rhei_kem::{CcaCiphertext, Ciphertext, Part, cca_decaps, cca_encrypt, decaps};
 use serde_json::Value;
 
-const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/vectors/python_vectors.json");
+const VECTORS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/vectors/python_vectors.json"
+);
 
 struct Vectors {
     data: Value,
@@ -20,10 +23,21 @@ fn vectors() -> &'static Vectors {
     LOADED.get_or_init(|| {
         let data: Value = serde_json::from_str(&std::fs::read_to_string(VECTORS).unwrap()).unwrap();
         let components = data["components"].as_array().unwrap();
-        let names = components.iter().map(|c| c["name"].as_str().unwrap().to_owned()).collect();
+        let names = components
+            .iter()
+            .map(|c| c["name"].as_str().unwrap().to_owned())
+            .collect();
         let pks = components.iter().map(|c| bytes(&c["public_key"])).collect();
-        let sks = components.iter().map(|c| SecretKey::new(bytes(&c["secret_key"]))).collect();
-        Vectors { data, names, pks, sks }
+        let sks = components
+            .iter()
+            .map(|c| SecretKey::new(bytes(&c["secret_key"])))
+            .collect();
+        Vectors {
+            data,
+            names,
+            pks,
+            sks,
+        }
     })
 }
 
@@ -36,15 +50,33 @@ fn array<const L: usize>(value: &Value) -> [u8; L] {
 }
 
 fn indices(value: &Value) -> Vec<usize> {
-    value.as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as usize).collect()
+    value
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_u64().unwrap() as usize)
+        .collect()
 }
 
 fn parts(value: &Value) -> Vec<Part> {
-    value.as_array().unwrap().iter().map(|pair| Part { c: bytes(&pair[0]), body: array(&pair[1]) }).collect()
+    value
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pair| Part {
+            c: bytes(&pair[0]),
+            body: array(&pair[1]),
+        })
+        .collect()
 }
 
 fn cases(variant: &str) -> Vec<&'static Value> {
-    vectors().data["cases"].as_array().unwrap().iter().filter(|case| case["variant"] == variant).collect()
+    vectors().data["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|case| case["variant"] == variant)
+        .collect()
 }
 
 struct Selection {
@@ -58,7 +90,10 @@ fn select(case: &Value) -> Selection {
     let v = vectors();
     let order = indices(&case["components"]);
     Selection {
-        comps: order.iter().map(|&i| Component::new(&v.names[i]).unwrap()).collect(),
+        comps: order
+            .iter()
+            .map(|&i| Component::new(&v.names[i]).unwrap())
+            .collect(),
         pks: order.iter().map(|&i| v.pks[i].as_slice()).collect(),
         sks: order.iter().map(|&i| v.sks[i].clone()).collect(),
         unavailable: indices(&case["unavailable"]),
@@ -105,7 +140,12 @@ fn vectors_come_from_the_expected_portfolio() {
 #[test]
 fn encoding_shake_sha3_and_stream_match_python() {
     for vector in vectors().data["hashes"].as_array().unwrap() {
-        let owned: Vec<Owned> = vector["items"].as_array().unwrap().iter().map(Owned::parse).collect();
+        let owned: Vec<Owned> = vector["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(Owned::parse)
+            .collect();
         let items: Vec<Item> = owned.iter().map(Owned::item).collect();
         assert_eq!(encode(&items), bytes(&vector["encoding"]));
         let mut out = vec![0u8; 100];
@@ -125,20 +165,43 @@ fn encoding_shake_sha3_and_stream_match_python() {
 fn shamir_split_matches_python_and_recovers() {
     let vector = &vectors().data["shamir"];
     let secret: [u8; 32] = array(&vector["secret"]);
-    let coefficients: Vec<Share> =
-        vector["coefficients"].as_array().unwrap().iter().map(|c| Share::new(array(c))).collect();
+    let coefficients: Vec<Share> = vector["coefficients"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| Share::new(array(c)))
+        .collect();
     let shares = split(&secret, &coefficients, 5);
-    let expected: Vec<Vec<u8>> = vector["shares"].as_array().unwrap().iter().map(bytes).collect();
-    assert_eq!(shares.iter().map(|s| s.to_vec()).collect::<Vec<_>>(), expected);
-    assert_eq!(*recover(&[(2, &*shares[1]), (4, &*shares[3]), (5, &*shares[4])]), secret);
+    let expected: Vec<Vec<u8>> = vector["shares"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(bytes)
+        .collect();
+    assert_eq!(
+        shares.iter().map(|s| s.to_vec()).collect::<Vec<_>>(),
+        expected
+    );
+    assert_eq!(
+        *recover(&[(2, &*shares[1]), (4, &*shares[3]), (5, &*shares[4])]),
+        secret
+    );
 }
 
 #[test]
 fn python_cca_ciphertexts_decapsulate_and_are_recreated_byte_for_byte() {
     for case in cases("cca") {
         let s = select(case);
-        let (x, k) = (case["x"].as_u64().unwrap(), case["k"].as_u64().unwrap() as usize);
-        let ct = CcaCiphertext { x, k, parts: parts(&case["parts"]), check: array(&case["check"]) };
+        let (x, k) = (
+            case["x"].as_u64().unwrap(),
+            case["k"].as_u64().unwrap() as usize,
+        );
+        let ct = CcaCiphertext {
+            x,
+            k,
+            parts: parts(&case["parts"]),
+            check: array(&case["check"]),
+        };
         let key = cca_decaps(&s.comps, &s.pks, &s.sks, &ct, &s.unavailable, Some((x, k))).unwrap();
         assert_eq!(key.as_bytes().to_vec(), bytes(&case["key"]), "x={x}");
         let (again_key, again) = cca_encrypt(&s.comps, &s.pks, x, k, &array(&case["m"])).unwrap();
@@ -151,8 +214,16 @@ fn python_cca_ciphertexts_decapsulate_and_are_recreated_byte_for_byte() {
 fn python_cpa_ciphertexts_decapsulate() {
     for case in cases("cpa") {
         let s = select(case);
-        let (x, k) = (case["x"].as_u64().unwrap(), case["k"].as_u64().unwrap() as usize);
-        let ct = Ciphertext { x, k, parts: parts(&case["parts"]), tag: array(&case["tag"]) };
+        let (x, k) = (
+            case["x"].as_u64().unwrap(),
+            case["k"].as_u64().unwrap() as usize,
+        );
+        let ct = Ciphertext {
+            x,
+            k,
+            parts: parts(&case["parts"]),
+            tag: array(&case["tag"]),
+        };
         let key = decaps(&s.comps, &s.sks, &ct, &s.unavailable, Some((x, k))).unwrap();
         assert_eq!(key.as_bytes().to_vec(), bytes(&case["key"]), "x={x}");
     }
