@@ -1,0 +1,38 @@
+PYTHON ?= python3
+VENV_PYTHON ?= .venv/bin/python
+KYBER_PYTHON ?= python3
+
+.PHONY: check check-pure check-fluid check-rhei check-rhei-ideal check-hndl check-oqs check-lean check-interop
+
+check: check-fluid check-rhei check-hndl check-oqs check-lean
+
+check-pure: check-fluid check-rhei-ideal check-hndl
+
+check-fluid:
+	$(PYTHON) -I fluid/check/mlkem_acvp.py fluid/check/acvp fluid/proto
+	cd fluid/proto && $(PYTHON) test_scenarios.py
+	$(PYTHON) fluid/check/lean_mirror.py
+
+check-rhei-ideal:
+	cd rhei && RHEI_IDEAL=1 $(PYTHON) test_rhei.py
+	$(PYTHON) rhei/check/threshold_rules.py
+	$(PYTHON) rhei/check/cca_simulator.py
+
+check-rhei: check-rhei-ideal
+	cd rhei && ../$(VENV_PYTHON) test_rhei.py
+	cd rhei && ../$(VENV_PYTHON) check/kat_oqs.py
+
+check-hndl:
+	$(PYTHON) hndl/check/secrecy_exhaustive.py
+	$(PYTHON) hndl/check/allocation_game.py
+	$(PYTHON) hndl/test_hndl.py
+
+check-oqs:
+	$(VENV_PYTHON) hndl/check/sizes_oqs.py
+
+check-lean:
+	lean fluid/lean/Fluid.lean
+	lean hndl/lean/Hndl.lean
+
+check-interop:
+	cd fluid/proto && $(KYBER_PYTHON) interop_kyberpy.py
