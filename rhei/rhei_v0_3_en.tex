@@ -38,6 +38,8 @@
 \newcommand{\Enc}{\mathsf{Encaps}}
 \newcommand{\Dec}{\mathsf{Decaps}}
 \newcommand{\hit}{\mathrm{hit}}
+\newcommand{\cov}{\mathrm{cov}}
+\newcommand{\cM}{\mathcal{M}}
 \newcommand{\ctx}{\mathit{ctx}}
 \newcommand{\ct}{\mathit{ct}}
 \newcommand{\key}{\mathit{key}}
@@ -49,7 +51,7 @@
 
 \title{Rhei\\[4pt]\large A dialectic KEM with an adaptive threshold}
 \author{Baturalp Güvenç}
-\date{Version 0.2, 9 December 2026\\[2pt]
+\date{Version 0.3, 9 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use.}
 
 \begin{document}
@@ -58,30 +60,83 @@
 \begin{abstract}
 \noindent
 Rhei combines $n$ structurally opposed key encapsulation mechanisms (KEMs) into a
-single KEM. In every epoch the session secret is shared with $k_x$-of-$n$ Shamir and
-each share is encapsulated under a different family. The threshold $k_x$ is not fixed:
-it is computed by a deterministic rule from chained status bulletins that a board of
-authorities signs for every epoch. We give four results. (1)~The key stays secret even
-if $k_x-1$ families are broken; against chosen-ciphertext attacks we give a variant in
-the style of Fujisaki and Okamoto, with proof, that asks the components for
-chosen-plaintext security only. (2)~The threshold is the smallest value that still
-needs at least $\tau^*$ further independent discoveries on top of the announced breaks
-(the \emph{residual break depth}); this protects every epoch against $\tau^*-1$
-discoveries that were unannounced in that epoch, even if the ciphertext was recorded.
-Adaptation cannot rescue past epochs; and a flat safety margin that counts families
-can both under-protect and over-protect in the same portfolio. (3)~\emph{Network-behaviour
+single KEM. In every epoch the session secret is shared with Shamir's scheme and the
+shares are encapsulated under the families: one share per family by default, or as
+many as a weight vector gives each family, possibly none. The threshold $k_x$ is not
+fixed: it is computed by a deterministic rule from chained status bulletins that a
+board of authorities signs for every epoch. We give six results. (1)~The key stays
+secret even if the broken families carry $k_x-1$ shares; against chosen-ciphertext
+attacks we give a variant in the style of Fujisaki and Okamoto, with proof, that asks
+the components for chosen-plaintext security only. (2)~The threshold is the smallest
+value that still needs at least $\tau^*$ further independent discoveries on top of the
+announced breaks (the \emph{residual break depth}); this protects every epoch against
+$\tau^*-1$ discoveries that were unannounced in that epoch, even if the ciphertext was
+recorded. Adaptation cannot rescue past epochs; and a flat safety margin that counts
+families can both under-protect and over-protect in the same portfolio. (3)~Weights
+taken from the allocation game of the harvest note \cite{HNDL02} lower the threshold:
+in the example portfolio at $\tau^*=3$ from all six shares to five of six, so that
+five of the six families may each be unavailable alone; an unavailable heavy family
+removes several shares at once. Decapsulation tries minimal sets of families, which
+keeps the chosen-ciphertext bound independent of the weights. (4)~\emph{Network-behaviour
 invariance}: with the freshness rule, an adversary who controls the network can stall
-epochs but cannot change the threshold of any epoch that starts. (4)~The online
-learning mechanism of version 0.1 (Hedge) is withdrawn: its loss is known at decision
-time, so the deterministic rule beats it in every epoch. A prototype with five real
-components, checked against the official vectors of each family, and a 600-epoch
-simulation are in §\ref{sec:sim}.
+epochs but cannot change the threshold of any epoch that starts. (5)~If every honest
+authority signs at most one bulletin per epoch, a board of $N$ authorities with
+signature threshold $t$, of which $f$ are Byzantine, never yields two valid bulletins
+for one epoch when $2t>N+f$, whether or not its honest members agree; under a common
+log it always yields one when $t\le N-f$; both together need $N\ge 3f+1$. (6)~The online learning mechanism of version 0.1 (Hedge) is withdrawn: its
+loss is known at decision time, so the deterministic rule beats it in every epoch. A
+prototype with five real components, checked against the official vectors of each
+family, and a 600-epoch simulation are in §\ref{sec:sim}.
 \end{abstract}
 
 \tableofcontents
 
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.2 $\to$ v0.3}
+
+\paragraph{New.}
+\begin{itemize}
+  \item \textbf{Weighted shares} (§\ref{sec:weighted}). A weight vector $w$ gives
+        family $i$ exactly $w_i$ shares of one sharing with $W=\sum_iw_i$ shares; all
+        shares of a family are masked with its single KEM key, separated by the share
+        index, and a family of weight $0$ carries no share. Decapsulation tries the
+        minimal sets of families that carry $k$ shares (Lemma~\ref{lem:decoder}). The
+        weighted threshold rule (Definition~\ref{def:wrule},
+        Theorem~\ref{thm:wdepth}) and its availability cost
+        (Table~\ref{tab:avail}). For unit weights the ciphertexts and keys are those
+        of version 0.2, byte for byte.
+  \item \textbf{Board governance} (Proposition~\ref{prop:board}): when bulletins are
+        unique and when they exist. The prototype keeps its 2-of-3 board; by the
+        proposition it gives unique bulletins against one Byzantine authority only
+        while the honest authorities share a log prefix, and §\ref{sec:sim} shows the
+        fork when one of them lags.
+  \item The open problem ``Recorded ciphertexts'' is answered by the harvest note
+        \cite{HNDL02} (§\ref{sec:open}).
+\end{itemize}
+
+\paragraph{Re-derived bounds.} Every bound that depends on the number of shares was
+derived again for weights. In Theorem~\ref{thm:wcorrect} the term
+$\binom{n}{k}2^{-128}$ of Theorem~\ref{thm:correct} is dropped: with intact messages a
+wrong candidate is tried only after a decapsulation failure, which the term
+$\sum_i\delta_i$ already counts. The combinatorial term of Theorem~\ref{thm:cca}
+counts the candidates of one decapsulation query; with the decoder over families it
+stays $\binom{n}{\lfloor n/2\rfloor}$ for every weight vector, by Sperner's theorem
+(Theorem~\ref{thm:wcca}). A decoder over subsets of shares would have up to
+$\binom{W}{\lfloor W/2\rfloor}$ candidates, about $2^{250.7}$ for $W=255$, and the term
+would no longer be negligible. The other terms count families, not shares.
+
+\paragraph{Correction 9 (malformed input to the core, and $k=0$).} The decapsulation
+of the chosen-plaintext core in the prototype raised an \texttt{IndexError} on
+malformed ciphertexts (a short share body, a missing part, $k=0$) instead of rejecting
+them; the notes of version 0.2 said that decapsulation rejects malformed inputs, which
+held only for the chosen-ciphertext variant. Both encapsulations also accepted $k=0$,
+which puts the secret itself in every share. The threshold rules never output $k=0$,
+so no epoch that started was affected. Decapsulation now rejects a malformed
+ciphertext and skips a family whose body has the wrong length or whose decapsulation
+fails (Algorithm~\ref{alg:dec}); encapsulation requires $1\le k\le W$. Regression tests
+were added. The error was found while the code was generalised to weights.
 
 \subsection*{v0.1 $\to$ v0.2}
 
@@ -219,6 +274,15 @@ BSI advised against Classic McEliece in new developments and stated that FrodoKE
 ML-KEM, which rest on different mathematics, are not affected \cite{BSI26}; this is
 the real counterpart of the ``Goppa distinguisher'' event of the example portfolio.
 
+\paragraph{Weights and the board.} Weighted threshold access structures are studied in
+\cite{WTSS99}; giving a participant several shares of one Shamir sharing is the
+simplest way to realise them, at the price of shares that grow with the weight. The
+weights of §\ref{sec:weighted} come from the allocation game of the harvest note
+\cite{HNDL02}, which in turn rests on linear programming duality for hypergraphs. The
+counting behind Proposition~\ref{prop:board}, two signer sets of size $t$ meeting in
+more than $f$ authorities, is the intersection argument of Byzantine quorum systems
+\cite{MR98}.
+
 \paragraph{The claim of this work.} Version 0.1 said three things were new: the learned
 threshold, network-behaviour invariance and $\tau_k$. After the review all three
 narrow. The learned threshold is withdrawn (Correction~4). Invariance is an
@@ -232,7 +296,8 @@ assumption families. What we believe to be new is:
   \item the rule that picks the threshold as the smallest value preserving the
         residual break depth under the announced breaks, its guarantee, and its
         comparison with a flat margin (Definition~\ref{def:rule},
-        Theorem~\ref{thm:depth}, Proposition~\ref{prop:flat});
+        Theorem~\ref{thm:depth}, Proposition~\ref{prop:flat}), together with its
+        weighted form (Theorem~\ref{thm:wdepth});
   \item a negative result: with a loss of the kind used in version 0.1, Hedge loses
         to the deterministic rule and its adaptation window lasts $\Omega(\sqrt T)$
         epochs (Proposition~\ref{prop:hedge}).
@@ -326,8 +391,13 @@ Shamir sharing \cite{Shamir79} is over $\mathrm{GF}(2^8)$, byte by byte; share $
 \begin{construction}[$\mathsf{Rhei.Decaps}(\mathit{sk}_1..\mathit{sk}_n,\ct,U)$]\label{alg:dec}
 $U$ is the set of unhealthy (deprecated or failing) components.
 \begin{enumerate}
+  \item Reject if the format is wrong: $x$ and $k$ must be integers with
+        $1\le k\le n$, the tag must have 128 bits, and there must be $n$ parts, each
+        a pair of byte strings.
   \item Recompute $h$. For each $i\notin U$:
         \[K_i=\Dec_i(\mathit{sk}_i,c_i),\qquad s_i=b_i\oplus\Ro(\text{``share''},x,i,k,n,K_i).\]
+        A component whose decapsulation fails, or whose body has the wrong length,
+        gives no share.
   \item Reject if there are fewer than $k$ shares.
   \item For each $k$-subset $J$ let $S_J=\mathsf{Interp}_J(0)$; for the first $J$ with
         $\Ro(\text{``tag''},S_J,h)_{[1..128]}=\mathit{tag}$ return
@@ -369,15 +439,76 @@ counter.
 \begin{assumption}[Consistent board and common clock]\label{ass:board}\status{Assumption}
 Honest authorities sign at most one bulletin per epoch and all of them sign the same
 one; the status they sign does not depend on the network behaviour of the adversary.
-Parties know the number of the slot they are in. How the authorities reach agreement
-among themselves is outside this paper.
+Parties know the number of the slot they are in. Proposition~\ref{prop:board} says
+which boards give the first two parts.
 \end{assumption}
 
-\begin{remark}
-If $c$ authorities are compromised and $t_a>(N_a+c)/2$, any two valid signature sets
-intersect in an honest authority and the bulletin is unique without assuming that the
-honest authorities agree. The 2-of-3 board of the example does not meet this condition
-for $c=1$; hence the assumption is stated explicitly.
+\begin{proposition}[Board]\label{prop:board}\status{Known in essence; Proved; Tested}
+Let the board have $N_a=N$ authorities and signature threshold $t_a=t$, and let the
+keys of at most $f$ of them be with the adversary (the \emph{Byzantine} authorities).
+Barring a signature forgery or a digest collision:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{Uniqueness.} If every honest authority signs at most one bulletin per
+        epoch and $2t>N+f$, no two different bulletins of the same epoch are both
+        valid, whether or not the honest authorities agree. A valid bulletin then
+        carries the signatures of more than half of the honest authorities.
+  \item \emph{Existence.} If the honest authorities compute the bulletin of every
+        epoch as the same deterministic function of a prefix of an append-only log
+        that all of them hold when they sign (the log of
+        \cite[Assumption ``Log'']{Fluid04}), and $t\le N-f$, then every epoch has a
+        valid bulletin, whatever the Byzantine authorities do.
+  \item A board that satisfies both bounds has $N\ge 3f+1$. Conversely, if
+        $N\ge 3f+1$, exactly the thresholds with
+        $\lfloor (N+f)/2\rfloor+1\le t\le N-f$ satisfy both.
+  \item Under the hypothesis of (b), uniqueness already holds for $t\ge f+1$, and
+        both bounds then need only $N\ge 2f+1$.
+\end{enumerate}
+The bounds in (a) and (b) cannot be relaxed: if $2t\le N+f$ there are honest
+authorities, each signing one bulletin, and Byzantine ones such that two different
+bulletins of one epoch are valid; if $t>N-f$ the Byzantine authorities can withhold
+their signatures so that no bulletin is valid.
+\end{proposition}
+\begin{proof}
+(a) Let two different bulletins of epoch $x$ be valid, signed by sets $S_1$ and $S_2$
+of authorities with $|S_1|,|S_2|\ge t$. Then $|S_1\cap S_2|\ge 2t-N>f$, so the
+intersection contains an honest authority, which signed two different bulletins of
+epoch $x$. (A signature of an honest authority on a digest it did not sign is a
+forgery, and two different bulletins with one digest are a collision.) A valid
+bulletin has at least $t-f$ honest signatures, and $2(t-f)>N-f$.
+(b) The $N-f\ge t$ honest authorities compute the same bulletin and sign it.
+(c) $2(N-f)\ge 2t>N+f$ gives $N>3f$. If $N\ge3f+1$ then
+$\lfloor(N+f)/2\rfloor\le(N+f)/2\le N-f-\tfrac12$, so the range is not empty, and
+$2t>N+f$ is the same as $t\ge\lfloor(N+f)/2\rfloor+1$.
+(d) Under (b) every honest authority signs only the common bulletin, and a valid
+bulletin carries at least $t\ge f+1$ signatures, one of them honest.
+For the converse of (a), let $2t\le N+f$. If $t\le f$, the Byzantine authorities sign
+two bulletins alone. Otherwise $N-f\ge 2(t-f)$, so two disjoint groups of $t-f$ honest
+authorities can each sign a different bulletin (each group has read a different
+prefix of the log, say), and the Byzantine authorities sign both. The converse of (b)
+is immediate.
+\end{proof}
+\sezgi Two signer sets of more than $(N+f)/2$ members each overlap in more than $f$
+members, so they share an honest one, and an honest member signs only once. This
+needs no agreement among the honest members: a log that forks or lags can stall an
+epoch, but cannot start it with two thresholds. That a bulletin exists at all needs
+the common log and enough honest members.
+
+\begin{remark}[What stays assumed, and the prototype]\label{rem:board}
+Assumption~\ref{ass:board} has three parts. That an honest authority signs at most one
+bulletin per epoch is the rule it follows. That all honest authorities sign the same
+one is the hypothesis of Proposition~\ref{prop:board}(b), and by (a) it is not needed
+for uniqueness when $2t_a>N_a+f$. That the status does not depend on the network stays
+an assumption: the prefix of the log that belongs to an epoch must be fixed in a way
+the network cannot shift. The log of \cite{Fluid04} makes every entry that one honest
+party sees visible to all honest parties within a time $\Delta$, but which prefix an
+epoch covers (a
+log position announced in advance, say) is a choice of the deployment. The prototype
+keeps the 2-of-3 board of version 0.2. By (a) and (d) it gives unique bulletins
+against one Byzantine authority only while the honest authorities share the log
+prefix; §\ref{sec:sim} shows two parties that start one epoch with thresholds 5 and 4
+when one honest authority lags and the Byzantine one signs both bulletins. Uniqueness
+that does not rely on the log needs $N_a\ge4$ against one Byzantine authority, for
+example 3-of-4.
 \end{remark}
 
 \subsection{The threshold rule}
@@ -772,10 +903,279 @@ $\tau^*$ from this delayed feedback is a separate problem and is not treated in 
 paper. \status{Open}
 \end{remark}
 
+\section{Weighted shares}\label{sec:weighted}
+
+Version 0.2 gives every family one share. The harvest note \cite{HNDL02} shows that
+this is not the best allocation: in the example portfolio a single discovery
+(``generic lattice'') breaks half of the shares, while weights proportional to an
+optimal fractional matching of the kill sets bring this to a third. This section lets
+a family carry several shares, or none, and derives the statements of
+§\ref{sec:security} to §\ref{sec:threshold} again for weights.
+
+\subsection{Construction}
+
+\begin{definition}[Weights]\label{def:weights}
+A \emph{weight vector} is $w=(w_1,\dots,w_n)$ with nonnegative integer entries and
+$1\le W=\sum_iw_i\le255$. Family $i$ owns the points
+$P_i=\{o_i+1,\dots,o_i+w_i\}$, $o_i=\sum_{l<i}w_l$, of one Shamir sharing with $W$
+shares over $\mathrm{GF}(2^8)$. For a set $A$ of families, $w(A)=\sum_{i\in A}w_i$.
+The \emph{coverage} of $w$ at depth $d$ is
+$\cov_d(w)=\max_{D\subseteq\cD,\,|D|\le d}w(\hit(D))$, the coverage of \cite{HNDL02}
+with weights in place of loads; $w|_{\Phi\setminus B}$ keeps the weights outside $B$
+and puts $0$ on $B$. A set $J$ of families is \emph{minimal for $k$} if $w(J)\ge k$
+and $w(J\setminus\{i\})<k$ for every $i\in J$; $\cM_k(A)$ is the set of those
+contained in $A$. Unit weights $w=\mathbf 1$ give $P_i=\{i\}$ and $W=n$.
+\end{definition}
+
+\begin{construction}[Weighted variants]\label{alg:weighted}
+Algorithms~\ref{alg:enc}, \ref{alg:dec}, \ref{alg:ccaenc} and~\ref{alg:ccadec} keep
+their steps, with these changes.
+\begin{enumerate}
+  \item The sharing has $W$ shares, and the threshold is an integer with
+        $1\le k\le W$.
+  \item A family with $w_i>0$ encapsulates once. Its body is the concatenation of
+        $w_i$ blocks of 256 bits; the block of the point $j\in P_i$ is
+        $s_j\oplus\Ro(\text{``share''},x,j,k,W,K_i)$ in the core and
+        $s_j\oplus\Ro(\text{``share''},\ctx,j,c_i,K_i)$ in the chosen-ciphertext
+        variant. A family with $w_i=0$ sends an empty $c_i$ and an empty body.
+  \item In the chosen-ciphertext variant $\ctx=(x,k,n,p,w)$ if $w\ne\mathbf 1$. The
+        format check requires $w_i$ blocks in body $i$ and an empty $c_i$ when
+        $w_i=0$, and decapsulation rejects if $W-w(U)<k$.
+  \item Decapsulation computes the shares of the families outside $U$ whose
+        decapsulation succeeds and whose body has the right length; $A$ is this set
+        of families. For each $J\in\cM_k(A)$, by size and then lexicographically, the
+        candidate is the interpolation at $0$ of the first $k$ shares of $J$. Each
+        candidate is tested as before: by the tag in the core, by $d$ and by
+        re-encryption in the chosen-ciphertext variant.
+\end{enumerate}
+For $w=\mathbf 1$, $\cM_k(A)$ consists of the $k$-subsets of $A$ in the order of
+version 0.2 and the context is that of version 0.2, so both variants produce the bytes
+of version 0.2.
+\end{construction}
+
+\begin{lemma}[Decoding over families]\label{lem:decoder}\status{Proved; Tested}
+Let $k\ge1$ and let $A$ be a set of families.
+\begin{enumerate}[label=(\alph*)]
+  \item Every $G\subseteq A$ with $w(G)\ge k$ contains a member of $\cM_k(A)$; in
+        particular $\cM_k(A)\ne\emptyset$ exactly when $w(A)\ge k$.
+  \item $\cM_k(A)$ is an antichain, no member contains a family of weight $0$, and
+        $|\cM_k(A)|\le\binom{a}{\lfloor a/2\rfloor}\le\binom{n}{\lfloor n/2\rfloor}$,
+        where $a$ is the number of families of positive weight in $A$.
+  \item For $w=\mathbf 1$, $\cM_k(A)$ is the set of $k$-subsets of $A$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) Remove families from $G$ one at a time as long as the weight stays at least $k$;
+the set that remains is minimal for $k$, and minimality does not depend on $A$.
+Conversely a member $J\subseteq A$ gives $w(A)\ge w(J)\ge k$.
+(b) If $J\subsetneq J'$ were both minimal, then for $i\in J'\setminus J$ we would have
+$w(J'\setminus\{i\})\ge w(J)\ge k$. Removing a family of weight $0$ does not lower the
+weight. Sperner's theorem \cite{Sperner28} bounds an antichain of subsets of an
+$a$-set by $\binom{a}{\lfloor a/2\rfloor}$, which does not decrease with $a\le n$.
+(c) With unit weights $w(J)=|J|$, and $J$ is minimal exactly when $|J|=k$.
+\end{proof}
+\sezgi The shares of one family come from one KEM key, so they are right or wrong
+together. It is enough to choose which families to trust, and there are never more
+than $\binom{n}{\lfloor n/2\rfloor}$ minimal choices, however many shares the families
+carry.
+
+\begin{remark}[Why families and not shares]\label{rem:decoder}
+Trying every $k$-subset of the shares, the literal generalisation of version 0.2,
+gives up to $\binom{W}{\lfloor W/2\rfloor}$ candidates per query, about $2^{250.7}$
+for $W=255$; the combinatorial term of Theorem~\ref{thm:cca} would grow to about
+$q_D/20$. The decoder over families gives up one case in the core: a body with one
+corrupted block can spoil every candidate that uses this block, although the other
+blocks of the family are correct. The core still recovers when other families carry
+$k$ shares (§\ref{sec:sim}); in the chosen-ciphertext variant every modification is
+rejected anyway.
+\end{remark}
+
+\subsection{Correctness and secrecy}
+
+\begin{theorem}[Correctness with weights]\label{thm:wcorrect}\status{Proved; Tested}
+If messages are delivered intact and $w(U)\le W-k$, both weighted decapsulations
+return the key of the encapsulation except with probability at most
+$\sum_{i:\,w_i>0}\delta_i$. For $w=\mathbf 1$ this sharpens
+Theorem~\ref{thm:correct}.
+\end{theorem}
+\begin{proof}
+If every family outside $U$ with positive weight decapsulates correctly, $A$ is the
+set of these families, every share is correct, and $w(A)=W-w(U)\ge k$. By
+Lemma~\ref{lem:decoder}(a) there is a candidate, and every candidate interpolates
+correct shares. The first one gives $S$, which passes the tag; in the
+chosen-ciphertext variant it gives $m$, which passes $d$ and re-encryption because
+the ciphertext is $\mathsf E(\ctx,m)$. A wrong output therefore needs a decapsulation
+failure of a family with positive weight.
+\end{proof}
+
+\begin{theorem}[Secrecy with weights]\label{thm:wsecrecy}\status{Proved; Tested}
+Let the adversary know the secret keys of the families in a set $B$ with
+$w(B)\le k-1$. If every $f_i$ with $i\notin B$ and $w_i>0$ is a chosen-plaintext
+secure KEM and the shared secrets of the components have at least $\kappa$ bits, the
+weighted core satisfies the bound of Theorem~\ref{thm:secrecy} with the sum over the
+$i\notin B$ with $w_i>0$.
+\end{theorem}
+\begin{proof}
+We go through the games of the proof of Theorem~\ref{thm:secrecy} and name what
+changes. $H_1$: a family carries one $c_i$ and one $K_i$ whatever its weight, so there
+is one chosen-plaintext reduction per family $i\notin B$ with $w_i>0$, not one per
+share; families of weight $0$ send nothing. $H_2$: the $w_i$ masks
+$\Ro(\text{``share''},x,j,k,W,K_i)$, $j\in P_i$, become uniform. An oracle query
+carries one point $j$, and the point fixes the family; the query hits the mask of $j$
+only if it contains $K_i$, which has probability at most $2^{-\kappa}$. The term
+therefore stays $q\,2^{-\kappa}$; counting shares instead of queries would give
+$Wq\,2^{-\kappa}$. In $H_2$ the information of the adversary about $S$ is the
+$w(B)\le k-1$ shares of the families in $B$, and Shamir secrecy applies as before.
+\end{proof}
+
+\begin{theorem}[Chosen-ciphertext security with weights]\label{thm:wcca}
+\status{Proved in the random oracle model; Tested}
+Under the hypotheses of Theorem~\ref{thm:cca}, with $w(B)\le k^*-1$ in place of
+$|B|\le k^*-1$, the weighted variant satisfies the bound of Theorem~\ref{thm:cca}
+with the sum over the $i\notin B$ with $w_i>0$ and $\delta=\sum_{i:\,w_i>0}\delta_i$.
+In particular the combinatorial term stays $q_D\binom{n}{\lfloor n/2\rfloor}2^{-255}$
+for every weight vector.
+\end{theorem}
+\begin{proof}
+We go through the proof of Theorem~\ref{thm:cca} and name what changes.
+\begin{itemize}
+  \item \emph{$G_1$.} The simulation returns $\bot$ if the format is wrong or
+        $W-w(U)<k$, as the real oracle does. The context contains $w$, so
+        $\mathsf E(\ctx,m)$ is a function of $\ctx$ and $m$ alone, as the proof uses.
+  \item \emph{An unqueried candidate verifies.} The candidates of one query are the
+        interpolations for $J\in\cM_k(A)$. By Lemma~\ref{lem:decoder}(b) there are at
+        most $\binom{n}{\lfloor n/2\rfloor}$ of them, whatever $k$, $U$ and $w$, so the
+        probability stays at most $q_D\binom{n}{\lfloor n/2\rfloor}2^{-255}$.
+  \item \emph{A queried message cannot be opened.} As $W-w(U)\ge k$, this needs a
+        family outside $U$ with positive weight that decapsulates its $c_i$ wrongly:
+        at most $q_G\,\delta$. If no family fails, Lemma~\ref{lem:decoder}(a) gives a
+        candidate made of correct shares, so the real oracle finds the message.
+  \item \emph{The mask term.} For each query to $\Go$ the simulation re-encrypts once
+        and derives one key per family, which all $w_i$ masks of the family use.
+        Hitting the replaced key $K^*_i$ has probability at most $2^{-\kappa}$ per
+        family and query, so the term stays $(q_H+n\,q_G)\,2^{-\kappa}$.
+  \item \emph{Bounding $\Pr[Q]$.} There is one reduction $\mathcal R_i$ per family
+        $i\notin B$ with $w_i>0$, and the knowledge of $\cA$ about $m^*$ is the
+        $w(B)\le k^*-1$ shares of the families in $B$.
+\end{itemize}
+The event that two queried messages give the same ciphertext and the remaining steps
+are unchanged.
+\end{proof}
+\sezgi Weights change which shares the adversary holds, not how many questions it
+may ask. The receiver trusts families, not single shares, so the number of candidates
+it tries, and with it the chance that a forged ciphertext passes, does not grow with
+the weights.
+
+\subsection{The weighted rule}
+
+\begin{definition}[Weighted rule]\label{def:wrule}
+With weights $w$ and a target depth $\tau^*\ge1$, let
+$\tau^w_k(\Phi\mid B)=\min\{|D|:\ D\subseteq\cD,\ w(B\cup\hit(D))\ge k\}$, or
+$\infty$ if no $D$ qualifies. In epoch $x$
+\[
+  k_x\;=\;\min\bigl\{\,k\le W-w(F_x)\;:\;\tau^w_k(\Phi\mid B_x)\ge\tau^*\,\bigr\};
+\]
+if no such $k$ exists the epoch does not start. For $w=\mathbf 1$,
+$\tau^w_k=\tau_k$ and this is Definition~\ref{def:rule}.
+\end{definition}
+
+\begin{proposition}[The weighted rule is a coverage]\label{prop:wrule}\status{Proved; Tested}
+\begin{enumerate}[label=(\alph*)]
+  \item The weighted rule starts epoch $x$ exactly when
+        \[
+          k_x\;=\;w(B_x)+\cov_{\tau^*-1}\bigl(w|_{\Phi\setminus B_x}\bigr)+1\;\le\;W-w(F_x),
+        \]
+        and then uses this threshold.
+  \item For $w=\mathbf 1$ the formula is that of
+        \cite[Proposition ``The depth rule of Rhei is a coverage'']{HNDL02}, and the
+        threshold is that of Definition~\ref{def:rule}.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) $\tau^w_k(\Phi\mid B)\ge\tau^*$ says that no $D$ with $|D|\le\tau^*-1$ has
+$w(B\cup\hit(D))\ge k$. Since $w(B\cup\hit(D))=w(B)+w|_{\Phi\setminus B}(\hit(D))$,
+the largest of these weights is $w(B)+\cov_{\tau^*-1}(w|_{\Phi\setminus B})$, and the
+condition holds exactly for the $k$ above it. The smallest of them is usable when it
+is at most $W-w(F_x)$. (b) Put $w=\mathbf 1$.
+\end{proof}
+
+\begin{theorem}[Residual depth with weights]\label{thm:wdepth}\status{Proved; Tested}
+Let epoch $x$ start with threshold $k_x$ under the weighted rule, and let $A$ and
+$Z_x$ be as in Theorem~\ref{thm:depth}. If $|Z_x|\le\tau^*-1$, the families whose keys
+the adversary knows carry weight $w(B_x\cup\hit(A))\le k_x-1$; hence
+Theorems~\ref{thm:wsecrecy} and~\ref{thm:wcca} apply to the epoch key, also against
+an adversary that recorded the ciphertext. No smaller threshold gives this guarantee.
+\end{theorem}
+\begin{proof}
+As in Theorem~\ref{thm:depth}, $B_x\cup\hit(A)=B_x\cup\hit(Z_x)$, and by the proof of
+Proposition~\ref{prop:wrule}(a) its weight is at most
+$w(B_x)+\cov_{\tau^*-1}(w|_{\Phi\setminus B_x})=k_x-1$. For $k<k_x$, a set $D$ with
+$|D|\le\tau^*-1$ that attains the coverage breaks weight $k_x-1\ge k$.
+\end{proof}
+\sezgi The rule counts shares instead of families: to the shares of the families
+announced broken it adds the most shares that $\tau^*-1$ further discoveries can
+reach, and asks for one more.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & unit weights & $w=(1,1,0,1,1,2)$\\
+\midrule
+threshold $k$ at $\tau^*=3$ (of $W=6$) & 6 & 5\\
+epoch starts with ML-KEM-768 unavailable & no & yes\\
+\quad with FrodoKEM-976 unavailable & no & yes\\
+\quad with sntrup761 unavailable & no & yes\\
+\quad with HQC-3 unavailable & no & yes\\
+\quad with Classic McEliece unavailable & no & yes\\
+\quad with the isogeny slot unavailable & no & no\\
+unavailable sets (of 64) that start, $\tau^*=3$ & 1 & 10\\
+threshold and sets that start, $\tau^*=2$ & 4;\ 22 & 3;\ 40\\
+\bottomrule
+\end{tabular}
+\caption{Availability of the example portfolio with nothing announced broken
+(\texttt{test\_rhei.py}, section 8).}
+\label{tab:avail}
+\end{table}
+
+\begin{remark}[What weights cost]\label{rem:tradeoff}
+Weights lower the threshold, but availability is then counted in shares as well: an
+epoch starts exactly when $w(F_x)\le W-k_x$, so an unavailable heavy family removes
+several shares at once. In Table~\ref{tab:avail} unit weights need all six shares at
+$\tau^*=3$ and tolerate no unavailable family; the weights need five of six and
+tolerate any single one except the isogeny slot, which carries two shares. Over all
+64 unavailable sets the weights never refuse an epoch that unit weights start at
+$\tau^*=2$ or $3$. At $\tau^*=1$ they do once: when every family except sntrup761 is
+unavailable, unit weights start with $k=1$ on sntrup761 alone, which carries no share
+under $w$. The advantage holds while nothing is broken. Once ML-KEM is announced
+broken both vectors need $k=4$ at $\tau^*=2$ and $k=6$ at $\tau^*=3$, because $w$
+stays fixed while the surviving families change.
+\end{remark}
+
+\begin{remark}[Choosing the weights]\label{rem:choose}
+The weights $(1,1,0,1,1,2)$ are twice an optimal fractional matching of the kill
+sets, the allocation of the game in \cite{HNDL02}: one discovery breaks at most a
+third of the shares instead of a half, two discoveries at most two thirds instead of
+five sixths ($\cov_1=2$ and $\cov_2=4$ of $6$, against $3$ and $5$). sntrup761 can be
+left out at no cost, because its kill set contains that of FrodoKEM: moving weight
+from sntrup761 to FrodoKEM never raises the weight that a set of discoveries breaks.
+In this portfolio one allocation is optimal at every depth;
+\cite[Proposition ``No allocation fits every depth'']{HNDL02} gives a portfolio in
+which none is, so in general the weights depend on $\tau^*$. In bandwidth a family of
+positive weight costs one KEM ciphertext per epoch whatever its weight, and every
+share costs 32 bytes. The sizes of the real components and the price of a key symbol
+under an allocation are in \cite[§``The cost of an allocation'']{HNDL02}; there a fresh
+public key is counted in every epoch, as in the path channel of Fluid, whereas Rhei
+uses long-term keys.
+\end{remark}
+
 \section{Prototype and simulation}\label{sec:sim}
 
 \paragraph{Components.} \status{Tested} \texttt{rhei.py}, in Python. Five of the six
-components are real; the code is research code and is not constant time.
+components are real; the code is research code and is not constant time. Both variants
+take an optional weight vector (§\ref{sec:weighted}); by default every family carries
+one share.
 
 \begin{center}
 \small
@@ -824,7 +1224,41 @@ vectors are in the repository under \texttt{rhei/check/kat/}.
         three different $U$; the epoch policy, a substituted public key and six malformed
         inputs are caught.
         The simulation of the proof, which uses no secret key, gives the same answer
-        as real decapsulation in all of 2400 random trials.
+        as real decapsulation in all of 4400 random trials, 2000 of them with weights.
+  \item Weighted shares, $w=(1,1,0,1,1,2)$: for $k\in\{3,5\}$ both variants recover the
+        key for exactly those of the 64 unavailable sets whose remaining weight
+        reaches $k$. At $\tau^*=3$ every set of at most two discoveries yields at most
+        $4=k-1$ shares and misses the key; the three group discoveries yield all six
+        shares and find it. 22 modified and 9 malformed weighted ciphertexts are
+        rejected under four availability sets, and so are four other weight vectors
+        and a unit-weight ciphertext. A failing family of weight 2 is absorbed by the
+        chosen-ciphertext variant, and the core absorbs a corrupted block of it. Unit
+        weights reproduce the ciphertexts and keys of version 0.2 byte for byte,
+        compared through a digest computed with the code of version 0.2.
+  \item Correction 9: the core tolerates a short body and rejects six malformed
+        ciphertexts; the thresholds $0$ and $n+1$ and seven invalid weight vectors are
+        refused.
+  \item Weighted rule (\texttt{check/weighted\_rules.py}): it equals a brute-force
+        search on all kill-set configurations with up to three families and three
+        discoveries, empty kill sets included, with weights up to 3 (up to 2 for three
+        families), in 3\,469\,696 cases; with unit weights it equals the rule of
+        version 0.2 in 126\,048 cases, including all pairs $(B,F)$ of the example and
+        of a disjoint portfolio; on the example portfolio with every weight vector in
+        $\{0,1,2\}^6$ it is checked in 164\,352 cases. The coverage agrees with that of
+        the harvest note in 135\,872 cases, and Lemma~\ref{lem:decoder} holds in
+        39\,138 cases, 8\,664 of them with equality in Sperner's bound.
+  \item Board (\texttt{check/board\_rules.py}): every signing behaviour of boards with
+        up to seven authorities, 203 triples $(N,f,t)$, confirms
+        Proposition~\ref{prop:board}. With real signatures, a 3-of-4 board with one
+        Byzantine authority that double-signs yields at most one valid bulletin per
+        epoch in all 32 behaviours (which honest authorities lag behind the log, which
+        bulletins the Byzantine one signs). With a common log prefix the current
+        bulletin is valid and gives $k=5$, also when the Byzantine authority withholds
+        its signature; with lagging authorities 12 behaviours stall, and in 10 the
+        only valid bulletin is the stale one, with $k=4$. The 2-of-3 board never forks
+        while the honest authorities share the prefix; when one of them lags and the
+        Byzantine authority signs both bulletins (2 of 16 behaviours), two parties
+        start the same epoch with $k=5$ and $k=4$.
 \end{itemize}
 
 \paragraph{Simulation.} 600 epochs, $\tau^*=2$. In epoch 150 the discovery ``module or
@@ -882,19 +1316,30 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
         a quantum adversary.
   \item \textbf{Constant-time implementation.} The prototype is in Python and open to
         side channels.
-  \item \textbf{Governance of the board.} An adversary holding $t_a$ or more authority
-        keys sets the threshold; how the board reaches agreement internally
-        (Assumption~\ref{ass:board}) is not specified.
+  \item \textbf{Governance of the board.} Proposition~\ref{prop:board} gives the
+        arithmetic: unique bulletins that do not rely on the log need
+        $2t_a>N_a+f$, their existence needs $t_a\le N_a-f$, and both together
+        $N_a\ge3f+1$. Open: how the log prefix of an epoch is fixed so that the
+        network cannot shift it (Remark~\ref{rem:board}), and how authorities join,
+        leave or replace their keys. An adversary holding $t_a$ or more authority keys
+        still sets the threshold.
   \item \textbf{Availability.} The freshness rule needs authority signatures in every
         epoch; the strict threshold rule does not start an epoch when the required
         depth cannot be met. Both are decisions in favour of secrecy and carry an
         availability cost.
   \item \textbf{Where the kill sets come from.} $\tau_k$ sees known reductions only. A
         high $\tau_k$ is not a proof of independence.
-  \item \textbf{Recorded ciphertexts.} The residual depth guarantee is relative to the
-        announcements at the time of the epoch (Remark~\ref{rem:retro}); there is no
-        quantitative model of long-term secrecy under a recording budget and families
-        that break over time.
+  \item \textbf{Recorded ciphertexts.} Answered by the harvest note \cite{HNDL02}. In
+        its terms the depth rule of Rhei is a coverage, one share per family is not the
+        best allocation, which led to §\ref{sec:weighted}, and the symbols used from one
+        sharing fall together (Proposition ``Prefixes and used symbols''), so a key
+        that must outlive the epoch key needs a sharing of its own (Theorem ``Keys with
+        different lifetimes''). Open: the rate at which discoveries arrive, which the
+        note assumes, and an adversary that records only part of a ciphertext.
+  \item \textbf{Weights per epoch.} The prototype keeps $w$ fixed. Recomputing it from
+        the families that survive the announced breaks, as the allocation of
+        \cite{HNDL02} does, would make $w$ part of the policy $\pi(B_x,F_x)$; whether
+        this keeps the advantage of Table~\ref{tab:avail} after a break is open.
   \item \textbf{A meaningful learning problem.} Tuning $\tau^*$ from disclosure
         delays.
   \item \textbf{Dual-ring core.} A problem that encodes one secret in two
@@ -943,6 +1388,8 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
 
 \bibitem{HKNRR05} D.~Harnik, J.~Kilian, M.~Naor, O.~Reingold, A.~Rosen. On robust combiners for oblivious transfer and other primitives. \emph{EUROCRYPT}, 2005.
 
+\bibitem{HNDL02} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity under a recording budget and families that break over time. Version 0.2, 2026.
+
 \bibitem{HQCKAT} HQC team. Known answer tests, file \texttt{kats/ref/hqc-3/PQCkemKAT\_4602.rsp}. \texttt{gitlab.com/pqc-hqc/hqc}, commit \texttt{161cd4f}.
 
 \bibitem{Karp72} R.~M.~Karp. Reducibility among combinatorial problems. In \emph{Complexity of Computer Computations}, Plenum, 1972.
@@ -955,6 +1402,8 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
 
 \bibitem{MPSW99} K.~M.~Martin, J.~Pieprzyk, R.~Safavi-Naini, H.~Wang. Changing thresholds in the absence of secure channels. \emph{ACISP}, 1999.
 
+\bibitem{MR98} D.~Malkhi, M.~Reiter. Byzantine quorum systems. \emph{Distrib.\ Comput.} 11(4), 1998.
+
 \bibitem{NISTHQC25} National Institute of Standards and Technology. NIST selects HQC as fifth algorithm for post-quantum encryption. News release, March 2025.
 
 \bibitem{NTRUPrimeKAT} NTRU Prime team. File \texttt{KAT/kem/sntrup761/kat\_kem.rsp} of the round-3 submission package \texttt{ntruprime-20201007}. \texttt{ntruprime.cr.yp.to}.
@@ -963,9 +1412,13 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
 
 \bibitem{Shamir79} A.~Shamir. How to share a secret. \emph{Commun.\ ACM} 22(11), 1979.
 
+\bibitem{Sperner28} E.~Sperner. Ein Satz über Untermengen einer endlichen Menge. \emph{Math.\ Z.} 27, 1928.
+
 \bibitem{TUF10} J.~Samuel, N.~Mathewson, J.~Cappos, R.~Dingledine. Survivable key compromise in software update systems. \emph{ACM CCS}, 2010.
 
 \bibitem{WJSCN14} L.~Wang, S.~Jajodia, A.~Singhal, P.~Cheng, S.~Noel. $k$-zero day safety: a network security metric for measuring the risk of unknown vulnerabilities. \emph{IEEE Trans.\ Dependable Secure Comput.} 11(1), 2014.
+
+\bibitem{WTSS99} P.~Morillo, C.~Padró, G.~Sáez, J.~L.~Villar. Weighted threshold secret sharing schemes. \emph{Inf.\ Process.\ Lett.} 70(5), 1999.
 
 \bibitem{XWing24} M.~Barbosa, D.~Connolly, J.~D.~Duarte, A.~Kaiser, P.~Schwabe, K.~Varner, B.~Westerbaan. X-Wing: the hybrid KEM you've been looking for. \emph{IACR Commun.\ Cryptol.}, 2024.
 

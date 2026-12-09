@@ -22,6 +22,7 @@
   \renewcommand{\abstractname}{Özet}%
   \renewcommand{\refname}{Kaynakça}%
   \renewcommand{\proofname}{Kanıt}%
+  \renewcommand{\tablename}{Çizelge}%
 }
 
 \theoremstyle{plain}
@@ -46,6 +47,8 @@
 \newcommand{\Enc}{\mathsf{Encaps}}
 \newcommand{\Dec}{\mathsf{Decaps}}
 \newcommand{\hit}{\mathrm{vur}}
+\newcommand{\cov}{\mathrm{kap}}
+\newcommand{\cM}{\mathcal{M}}
 \newcommand{\ctx}{\mathit{ctx}}
 \newcommand{\ct}{\mathit{ct}}
 \newcommand{\key}{\mathit{key}}
@@ -57,7 +60,7 @@
 
 \title{Rhei\\[4pt]\large Uyarlanan eşikli diyalektik KEM}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.2, 9 Aralık 2026\\[2pt]
+\date{Sürüm 0.3, 9 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.}
 
 \begin{document}
@@ -66,28 +69,82 @@
 \begin{abstract}
 \noindent
 Rhei, yapısı birbirine zıt $n$ anahtar kapsülleme mekanizmasını (KEM) tek bir KEM'de
-birleştirir. Her epokta oturum sırrı $k_x$-de-$n$ Shamir ile paylaşılır ve her pay
-farklı bir aileyle kapsüllenir. Eşik $k_x$ sabit değildir: yetkili bir kurulun her epok
-için imzaladığı, birbirine zincirli durum bildirimlerinden belirlenimci bir kuralla
-hesaplanır. Dört sonuç veriyoruz. (1)~$k_x-1$ aile kırılsa bile anahtar gizlidir;
-seçilmiş şifreli metin saldırılarına karşı, bileşenlerden yalnızca seçilmiş düz metin
-güvenliği isteyen Fujisaki-Okamoto tarzı bir varyant ve kanıtı verilir. (2)~Eşik,
-duyurulmuş kırılmaların üzerine en az $\tau^*$ bağımsız keşif daha gerektiren en küçük
-değerdir (\emph{kalan kırılma derinliği}); bu, her epoku, o epokta duyurulmamış
-$\tau^*-1$ keşfe karşı, şifreli metin kaydedilmiş olsa bile korur. Uyarlama geçmiş
-epokları kurtaramaz; aile sayan düz bir güvenlik payı ise aynı portföyde hem eksik hem
-fazla koruyabilir. (3)~\emph{Ağ davranışı değişmezliği}:
+birleştirir. Her epokta oturum sırrı Shamir şemasıyla paylaşılır ve paylar ailelerle
+kapsüllenir: varsayılan olarak aile başına bir pay, ya da bir ağırlık vektörünün her
+aileye verdiği kadar pay, belki hiç. Eşik $k_x$ sabit değildir: yetkili bir kurulun her
+epok için imzaladığı, birbirine zincirli durum bildirimlerinden belirlenimci bir
+kuralla hesaplanır. Altı sonuç veriyoruz. (1)~Kırık ailelerin taşıdığı pay sayısı
+$k_x-1$ olsa bile anahtar gizlidir; seçilmiş şifreli metin saldırılarına karşı,
+bileşenlerden yalnızca seçilmiş düz metin güvenliği isteyen Fujisaki-Okamoto tarzı bir
+varyant ve kanıtı verilir. (2)~Eşik, duyurulmuş kırılmaların üzerine en az $\tau^*$
+bağımsız keşif daha gerektiren en küçük değerdir (\emph{kalan kırılma derinliği}); bu,
+her epoku, o epokta duyurulmamış $\tau^*-1$ keşfe karşı, şifreli metin kaydedilmiş olsa
+bile korur. Uyarlama geçmiş epokları kurtaramaz; aile sayan düz bir güvenlik payı ise
+aynı portföyde hem eksik hem fazla koruyabilir. (3)~Kaydet-sonra-kır notunun
+\cite{HNDL02} dağıtım oyunundan alınan ağırlıklar eşiği düşürür: örnek portföyde
+$\tau^*=3$ için eşik altı payın altısından beşine iner; böylece altı aileden beşi her
+biri tek başına kullanım dışı kalabilir. Kullanım dışı kalan ağır bir aile ise birkaç
+payı birden götürür. Kapsül açma minimal aile kümelerini dener; bu, seçilmiş şifreli
+metin sınırını ağırlıklardan bağımsız tutar. (4)~\emph{Ağ davranışı değişmezliği}:
 tazelik kuralıyla, ağı denetleyen bir saldırgan epokları bekletebilir ama başlayan
-hiçbir epokun eşiğini değiştiremez. (4)~Sürüm 0.1'deki çevrimiçi öğrenme mekanizması
-(Hedge) geri çekilmiştir: kaybı karar anında bilindiği için belirlenimci kural onu her
-epokta geçer. Beş bileşeni gerçek olan ve ailelerin resmî vektörleriyle doğrulanan bir
-prototip ile 600 epokluk bir simülasyon §\ref{sec:sim}'dedir.
+hiçbir epokun eşiğini değiştiremez. (5)~Her dürüst yetkili epok başına en çok bir
+bildirim imzalıyorsa, imza eşiği $t$ olan ve $f$ üyesi Bizans olan $N$ yetkililik bir
+kurul, $2t>N+f$ iken, dürüst üyeleri uzlaşsın ya da uzlaşmasın, bir epok için hiçbir
+zaman iki geçerli bildirim üretmez; ortak bir günlük altında $t\le N-f$ iken her zaman
+bir bildirim üretir; ikisi birlikte $N\ge 3f+1$ ister. (6)~Sürüm
+0.1'deki çevrimiçi öğrenme mekanizması (Hedge) geri çekilmiştir: kaybı karar anında
+bilindiği için belirlenimci kural onu her epokta geçer. Beş bileşeni gerçek olan ve
+ailelerin resmî vektörleriyle doğrulanan bir prototip ile 600 epokluk bir simülasyon
+§\ref{sec:sim}'dedir.
 \end{abstract}
 
 \tableofcontents
 
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.2 $\to$ v0.3}
+
+\paragraph{Yeni.}
+\begin{itemize}
+  \item \textbf{Ağırlıklı paylar} (§\ref{sec:weighted}). Bir ağırlık vektörü $w$, $i$
+        ailesine $W=\sum_iw_i$ paylı tek bir paylaşımın tam olarak $w_i$ payını
+        verir; bir ailenin bütün payları onun tek KEM anahtarıyla, pay indisiyle
+        ayrılarak maskelenir ve ağırlığı $0$ olan aile pay taşımaz. Kapsül açma, $k$
+        pay taşıyan minimal aile kümelerini dener (Önsav~\ref{lem:decoder}).
+        Ağırlıklı eşik kuralı (Tanım~\ref{def:wrule}, Teorem~\ref{thm:wdepth}) ve
+        erişilebilirlik bedeli (Çizelge~\ref{tab:avail}). Birim ağırlıklarda şifreli
+        metinler ve anahtarlar bayt bayt sürüm 0.2'ninkilerdir.
+  \item \textbf{Kurul yönetişimi} (Önerme~\ref{prop:board}): bildirimler ne zaman
+        tektir ve ne zaman vardır. Prototip 2-de-3 kurulunu korur; önermeye göre bu
+        kurul tek bir Bizans yetkiliye karşı bildirimlerin tekliğini ancak dürüst
+        yetkililer aynı günlük önekini paylaştıkça sağlar; §\ref{sec:sim}, biri
+        geride kaldığında oluşan çatalı gösterir.
+  \item ``Kaydedilen metinler'' açık problemi kaydet-sonra-kır notuyla
+        \cite{HNDL02} yanıtlandı (§\ref{sec:open}).
+\end{itemize}
+
+\paragraph{Yeniden türetilen sınırlar.} Pay sayısına bağlı her sınır ağırlıklar için
+yeniden türetildi. Teorem~\ref{thm:wcorrect}'te Teorem~\ref{thm:correct}'in
+$\binom{n}{k}2^{-128}$ terimi düşer: iletiler eksiksizken yanlış bir aday ancak bir
+kapsül açma hatasından sonra denenir ve bunu $\sum_i\delta_i$ terimi zaten sayar.
+Teorem~\ref{thm:cca}'nın birleşimsel terimi tek bir kapsül açma sorgusunun adaylarını
+sayar; aileler üzerinden çözen yöntemle bu terim, Sperner teoremi sayesinde, her
+ağırlık vektörü için $\binom{n}{\lfloor n/2\rfloor}$ kalır (Teorem~\ref{thm:wcca}).
+Pay altkümeleri üzerinden çözen bir yöntemin $\binom{W}{\lfloor W/2\rfloor}$ adayı
+olabilirdi; bu, $W=255$ için yaklaşık $2^{250{,}7}$'dir ve terim artık ihmal
+edilemezdi. Öteki terimler payları değil aileleri sayar.
+
+\paragraph{Düzeltme 9 (çekirdeğe bozuk biçimli girdi ve $k=0$).} Prototipte seçilmiş
+düz metin güvenli çekirdeğin kapsül açması, bozuk biçimli şifreli metinlerde (kısa bir
+pay gövdesi, eksik bir parça, $k=0$) reddetmek yerine \texttt{IndexError} veriyordu;
+sürüm 0.2'nin notları kapsül açmanın bozuk biçimli girdileri reddettiğini söylüyordu,
+bu yalnızca seçilmiş şifreli metin varyantı için doğruydu. İki kapsülleme de $k=0$'ı
+kabul ediyordu; bu, sırrın kendisini her paya koyar. Eşik kuralları hiçbir zaman
+$k=0$ üretmez; başlayan hiçbir epok etkilenmedi. Kapsül açma artık bozuk biçimli
+şifreli metni reddeder ve gövdesinin uzunluğu yanlış olan ya da kapsül açması hata
+veren aileyi atlar (Algoritma~\ref{alg:dec}); kapsülleme $1\le k\le W$ ister. Gerileme
+sınamaları eklendi. Hata, kod ağırlıklara genelleştirilirken bulundu.
 
 \subsection*{v0.1 $\to$ v0.2}
 
@@ -218,6 +275,15 @@ kullanılmamasını önermiş, farklı matematiğe dayanan FrodoKEM ve ML-KEM'in
 etkilenmediğini belirtmiştir \cite{BSI26}; bu, örnek portföydeki ``Goppa ayırt edici''
 olayının gerçek karşılığıdır.
 
+\paragraph{Ağırlıklar ve kurul.} Ağırlıklı eşikli erişim yapıları \cite{WTSS99}'da
+incelenir; bir katılımcıya tek bir Shamir paylaşımının birkaç payını vermek bunları
+gerçeklemenin en basit yoludur, bedeli ağırlıkla büyüyen paylardır.
+§\ref{sec:weighted}'deki ağırlıklar kaydet-sonra-kır notunun \cite{HNDL02} dağıtım
+oyunundan gelir; o oyun da hipergraflarda doğrusal programlama ikiliğine dayanır.
+Önerme~\ref{prop:board}'nin arkasındaki sayım, yani $t$ büyüklüğündeki iki imzacı
+kümesinin $f$'den fazla yetkilide kesişmesi, Bizans çoğunluk sistemlerinin kesişim
+argümanıdır \cite{MR98}.
+
 \paragraph{Bu çalışmanın iddiası.} Sürüm 0.1 üç şeyin yeni olduğunu söylüyordu: öğrenen
 eşik, ağ davranışı değişmezliği ve $\tau_k$. Taramadan sonra üçü de daralır. Öğrenen
 eşik geri çekilmiştir (Düzeltme~4). Değişmezlik bilinen ilkelerin uygulamasıdır.
@@ -230,7 +296,8 @@ düşündüklerimiz şunlardır:
         (Teorem~\ref{thm:cca});
   \item eşiği, duyurulan kırılmalara göre kalan kırılma derinliğini koruyan en küçük
         değer olarak seçen kural, güvencesi ve düz payla karşılaştırması
-        (Tanım~\ref{def:rule}, Teorem~\ref{thm:depth}, Önerme~\ref{prop:flat});
+        (Tanım~\ref{def:rule}, Teorem~\ref{thm:depth}, Önerme~\ref{prop:flat}) ile
+        ağırlıklı biçimi (Teorem~\ref{thm:wdepth});
   \item olumsuz bir sonuç: sürüm 0.1 türü bir kayıpla Hedge'in belirlenimci kurala
         yenilmesi ve uyum penceresinin $\Omega(\sqrt T)$ epok sürmesi
         (Önerme~\ref{prop:hedge}).
@@ -323,8 +390,12 @@ $j$, $x=j$ noktasıdır.
 \begin{construction}[$\mathsf{Rhei.Decaps}(\mathit{sk}_1..\mathit{sk}_n,\ct,U)$]\label{alg:dec}
 $U$, sağlıksız (kullanım dışı ya da çöken) bileşenlerin kümesidir.
 \begin{enumerate}
+  \item Biçim bozuksa reddet: $x$ ve $k$, $1\le k\le n$ olan tamsayılar olmalı, etiket
+        128 bit olmalı ve her biri bir bayt dizisi çifti olan $n$ parça bulunmalıdır.
   \item $h$'yi yeniden hesapla. Her $i\notin U$ için
         \[K_i=\Dec_i(\mathit{sk}_i,c_i),\qquad s_i=b_i\oplus\Ro(\text{``pay''},x,i,k,n,K_i).\]
+        Kapsül açması hata veren ya da gövdesinin uzunluğu yanlış olan bileşen pay
+        vermez.
   \item $k$'dan az pay varsa reddet.
   \item Her $k$-altküme $J$ için $S_J=\mathsf{Interp}_J(0)$; ilk
         $\Ro(\text{``tag''},S_J,h)_{[1..128]}=\mathit{tag}$ olan $J$ için
@@ -365,15 +436,74 @@ girmez.
 \begin{assumption}[Tutarlı kurul ve ortak saat]\label{ass:board}\status{Varsayım}
 Dürüst yetkililer her epok için en çok bir bildirim imzalar ve hepsi aynı bildirimi
 imzalar; imzaladıkları durum saldırganın ağ davranışına bağlı değildir. Taraflar
-içinde bulundukları dilimin numarasını bilir. Yetkililerin kendi aralarında nasıl
-uzlaştığı bu belgenin dışındadır.
+içinde bulundukları dilimin numarasını bilir. İlk iki kısmı hangi kurulların
+sağladığını Önerme~\ref{prop:board} söyler.
 \end{assumption}
 
-\begin{remark}
-Ele geçirilmiş yetkili sayısı $c$ iken $t_a>(N_a+c)/2$ ise geçerli iki imza kümesi
-dürüst bir yetkilide kesişir ve bildirimin tekliği, dürüst yetkililerin uzlaştığı
-varsayılmadan da sağlanır. Örnekteki 2-de-3 kurul bu koşulu $c=1$ için sağlamaz; bu
-yüzden varsayım açıkça yazılmıştır.
+\begin{proposition}[Kurul]\label{prop:board}\status{Özünde bilinen; Kanıtlı; Sınandı}
+Kurulun $N_a=N$ yetkilisi ve $t_a=t$ imza eşiği olsun; bunlardan en çok $f$
+tanesinin anahtarı saldırganda olsun (\emph{Bizans} yetkililer). İmza sahteciliği ve
+özet çakışması dışında:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{Teklik.} Her dürüst yetkili epok başına en çok bir bildirim imzalıyorsa
+        ve $2t>N+f$ ise, dürüst yetkililer uzlaşsın ya da uzlaşmasın, aynı epokun iki
+        farklı bildirimi birlikte geçerli olamaz. Bu durumda geçerli bir bildirim
+        dürüst yetkililerin yarısından fazlasının imzasını taşır.
+  \item \emph{Varlık.} Dürüst yetkililer her epokun bildirimini, imzalarken hepsinin
+        elinde bulunan, yalnızca ekleme yapılabilen bir günlüğün bir önekinin aynı
+        belirlenimci fonksiyonu olarak hesaplıyorsa (\cite[``Günlük''
+        varsayımı]{Fluid04} günlüğü) ve $t\le N-f$ ise, Bizans yetkililer ne yaparsa
+        yapsın her epokun geçerli bir bildirimi vardır.
+  \item İki sınırı birlikte sağlayan bir kurulda $N\ge 3f+1$'dir. Tersine
+        $N\ge 3f+1$ ise ikisini birlikte sağlayan eşikler tam olarak
+        $\lfloor (N+f)/2\rfloor+1\le t\le N-f$ olanlardır.
+  \item (b)'nin hipotezi altında teklik $t\ge f+1$ için zaten sağlanır ve iki sınır
+        birlikte yalnızca $N\ge 2f+1$ ister.
+\end{enumerate}
+(a) ve (b)'deki sınırlar gevşetilemez: $2t\le N+f$ ise, her biri tek bildirim
+imzalayan dürüst yetkililer ve Bizans yetkililer, bir epokun iki farklı bildirimi
+geçerli olacak biçimde bulunabilir; $t>N-f$ ise Bizans yetkililer imzalarını
+esirgeyerek hiçbir bildirimin geçerli olmamasını sağlayabilir.
+\end{proposition}
+\begin{proof}
+(a) Epok $x$'in iki farklı bildirimi geçerli olsun ve bunları $|S_1|,|S_2|\ge t$ olan
+$S_1$ ve $S_2$ yetkili kümeleri imzalamış olsun. O zaman $|S_1\cap S_2|\ge 2t-N>f$'dir;
+kesişimde dürüst bir yetkili vardır ve bu yetkili epok $x$'in iki farklı bildirimini
+imzalamıştır. (Dürüst bir yetkilinin imzalamadığı bir özet üzerindeki imzası
+sahteciliktir; aynı özete sahip iki farklı bildirim bir çakışmadır.) Geçerli bir
+bildirimde en az $t-f$ dürüst imza vardır ve $2(t-f)>N-f$'dir.
+(b) $N-f\ge t$ dürüst yetkili aynı bildirimi hesaplar ve imzalar.
+(c) $2(N-f)\ge 2t>N+f$, $N>3f$ verir. $N\ge3f+1$ ise
+$\lfloor(N+f)/2\rfloor\le(N+f)/2\le N-f-\tfrac12$'dir; yani aralık boş değildir ve
+$2t>N+f$, $t\ge\lfloor(N+f)/2\rfloor+1$ ile aynıdır.
+(d) (b) altında her dürüst yetkili yalnızca ortak bildirimi imzalar; geçerli bir
+bildirim en az $t\ge f+1$ imza taşır ve bunlardan biri dürüsttür.
+(a)'nın tersi için $2t\le N+f$ olsun. $t\le f$ ise Bizans yetkililer iki bildirimi tek
+başlarına imzalar. Değilse $N-f\ge 2(t-f)$'dir; $t-f$ dürüst yetkiliden oluşan iki
+ayrık grup her biri farklı bir bildirim imzalayabilir (örneğin her grup günlüğün
+farklı bir önekini okumuştur) ve Bizans yetkililer ikisini de imzalar. (b)'nin tersi
+açıktır.
+\end{proof}
+\sezgi Her biri $(N+f)/2$'den fazla üyeli iki imzacı kümesi $f$'den fazla üyede
+kesişir; yani ortak bir dürüst üyeleri vardır ve dürüst üye yalnızca bir kez imzalar.
+Bu, dürüst üyelerin uzlaşmasını gerektirmez: çatallanan ya da geride kalan bir günlük
+bir epoku bekletebilir ama onu iki eşikle başlatamaz. Bir bildirimin var olması ise
+ortak günlüğü ve yeterince dürüst üyeyi ister.
+
+\begin{remark}[Varsayım olarak kalan ve prototip]\label{rem:board}
+Varsayım~\ref{ass:board}'ün üç kısmı vardır. Dürüst bir yetkilinin epok başına en çok
+bir bildirim imzalaması onun uyduğu kuraldır. Bütün dürüst yetkililerin aynı bildirimi
+imzalaması Önerme~\ref{prop:board}(b)'nin hipotezidir ve (a) gereği $2t_a>N_a+f$ iken
+teklik için gerekli değildir. Durumun ağdan bağımsız olması bir varsayım olarak kalır:
+bir epoka ait günlük öneki, ağın kaydıramayacağı bir biçimde sabitlenmelidir.
+\cite{Fluid04} günlüğü, dürüst bir tarafın gördüğü her kaydı bir $\Delta$ süresi
+içinde bütün dürüst taraflara görünür kılar; ama bir epokun hangi öneki kapsadığı
+(örneğin önceden duyurulan bir günlük konumu) kurulumun seçimidir. Prototip, sürüm
+0.2'nin 2-de-3 kurulunu korur. (a) ve (d) gereği bu kurul tek bir Bizans yetkiliye
+karşı bildirimlerin tekliğini ancak dürüst yetkililer günlük önekini paylaştıkça
+sağlar; §\ref{sec:sim}, bir dürüst yetkili geride kalıp Bizans yetkili iki bildirimi
+de imzaladığında aynı epoku 5 ve 4 eşikleriyle başlatan iki tarafı gösterir. Günlüğe
+dayanmayan teklik, tek bir Bizans yetkiliye karşı $N_a\ge4$ ister; örneğin 3-de-4.
 \end{remark}
 
 \subsection{Eşik kuralı}
@@ -747,10 +877,278 @@ olduğu ancak geriye dönük ve kısmen öğrenilir. $\tau^*$'ı bu gecikmeli ge
 ayarlamak ayrı bir problemdir ve bu belgede ele alınmamıştır. \status{Açık}
 \end{remark}
 
+\section{Ağırlıklı paylar}\label{sec:weighted}
+
+Sürüm 0.2 her aileye bir pay verir. Kaydet-sonra-kır notu \cite{HNDL02} bunun en iyi
+dağıtım olmadığını gösterir: örnek portföyde tek bir keşif (``genel kafes'') payların
+yarısını kırar; öldürücü kümelerin en iyi kesirli eşleşmesiyle orantılı ağırlıklar
+bunu üçte bire indirir. Bu bölüm bir ailenin birkaç pay taşımasına ya da hiç
+taşımamasına izin verir ve §\ref{sec:security} ile §\ref{sec:threshold} arasındaki
+ifadeleri ağırlıklar için yeniden türetir.
+
+\subsection{Yapı}
+
+\begin{definition}[Ağırlıklar]\label{def:weights}
+Bir \emph{ağırlık vektörü}, girdileri negatif olmayan tamsayılar olan ve
+$1\le W=\sum_iw_i\le255$ sağlayan $w=(w_1,\dots,w_n)$'dir. $i$ ailesi,
+$\mathrm{GF}(2^8)$ üzerindeki $W$ paylı tek bir Shamir paylaşımının
+$P_i=\{o_i+1,\dots,o_i+w_i\}$, $o_i=\sum_{l<i}w_l$ noktalarına sahiptir. Bir $A$ aile
+kümesi için $w(A)=\sum_{i\in A}w_i$'dir. $w$'nin $d$ derinliğindeki \emph{kapsamı}
+$\cov_d(w)=\max_{D\subseteq\cD,\,|D|\le d}w(\hit(D))$'dir; bu, \cite{HNDL02}
+kapsamının yükler yerine ağırlıklarla yazılışıdır. $w|_{\Phi\setminus B}$, $B$
+dışındaki ağırlıkları korur ve $B$'ye $0$ koyar. Bir $J$ aile kümesi, $w(J)\ge k$ ve
+her $i\in J$ için $w(J\setminus\{i\})<k$ ise \emph{$k$ için minimaldir};
+$\cM_k(A)$, bunlardan $A$'nın içinde kalanların kümesidir. Birim ağırlıklar
+$w=\mathbf 1$, $P_i=\{i\}$ ve $W=n$ verir.
+\end{definition}
+
+\begin{construction}[Ağırlıklı varyantlar]\label{alg:weighted}
+Algoritma~\ref{alg:enc}, \ref{alg:dec}, \ref{alg:ccaenc} ve~\ref{alg:ccadec}
+adımlarını şu değişikliklerle korur.
+\begin{enumerate}
+  \item Paylaşımın $W$ payı vardır; eşik $1\le k\le W$ olan bir tamsayıdır.
+  \item $w_i>0$ olan bir aile bir kez kapsüller. Gövdesi 256 bitlik $w_i$ bloğun art
+        arda eklenmesidir; $j\in P_i$ noktasının bloğu çekirdekte
+        $s_j\oplus\Ro(\text{``pay''},x,j,k,W,K_i)$, seçilmiş şifreli metin
+        varyantında $s_j\oplus\Ro(\text{``pay''},\ctx,j,c_i,K_i)$'dir. $w_i=0$ olan
+        aile boş bir $c_i$ ve boş bir gövde gönderir.
+  \item Seçilmiş şifreli metin varyantında $w\ne\mathbf 1$ ise $\ctx=(x,k,n,p,w)$'dir.
+        Biçim denetimi $i$ gövdesinde $w_i$ blok ve $w_i=0$ iken boş bir $c_i$ ister;
+        kapsül açma $W-w(U)<k$ ise reddeder.
+  \item Kapsül açma, $U$ dışında kalan, kapsül açması başarılı olan ve gövdesinin
+        uzunluğu doğru olan ailelerin paylarını hesaplar; $A$ bu ailelerin kümesidir.
+        Her $J\in\cM_k(A)$ için, önce büyüklüğe sonra sözlük sırasına göre, aday
+        $J$'nin ilk $k$ payının $0$ noktasındaki interpolasyon değeridir. Her aday
+        eskisi gibi sınanır: çekirdekte etiketle, seçilmiş şifreli metin varyantında
+        $d$ ve yeniden şifrelemeyle.
+\end{enumerate}
+$w=\mathbf 1$ için $\cM_k(A)$, $A$'nın $k$-altkümelerinden sürüm 0.2'deki sırayla
+oluşur ve bağlam sürüm 0.2'ninkidir; yani iki varyant da sürüm 0.2'nin baytlarını
+üretir.
+\end{construction}
+
+\begin{lemma}[Aileler üzerinden çözme]\label{lem:decoder}\status{Kanıtlı; Sınandı}
+$k\ge1$ ve $A$ bir aile kümesi olsun.
+\begin{enumerate}[label=(\alph*)]
+  \item $w(G)\ge k$ olan her $G\subseteq A$, $\cM_k(A)$'nın bir üyesini içerir;
+        özellikle $\cM_k(A)\ne\emptyset$ ancak ve ancak $w(A)\ge k$.
+  \item $\cM_k(A)$ bir antizincirdir, hiçbir üyesi ağırlığı $0$ olan bir aile içermez
+        ve $|\cM_k(A)|\le\binom{a}{\lfloor a/2\rfloor}\le\binom{n}{\lfloor n/2\rfloor}$'dir;
+        burada $a$, $A$'daki pozitif ağırlıklı ailelerin sayısıdır.
+  \item $w=\mathbf 1$ için $\cM_k(A)$, $A$'nın $k$-altkümelerinin kümesidir.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) Ağırlık en az $k$ kaldıkça $G$'den aileleri birer birer çıkar; kalan küme $k$ için
+minimaldir ve minimallik $A$'ya bağlı değildir. Tersine bir $J\subseteq A$ üyesi
+$w(A)\ge w(J)\ge k$ verir.
+(b) $J\subsetneq J'$ ikisi de minimal olsaydı, $i\in J'\setminus J$ için
+$w(J'\setminus\{i\})\ge w(J)\ge k$ olurdu. Ağırlığı $0$ olan bir aileyi çıkarmak
+ağırlığı düşürmez. Sperner teoremi \cite{Sperner28}, $a$ öğeli bir kümenin
+altkümelerinden oluşan bir antizinciri $\binom{a}{\lfloor a/2\rfloor}$ ile sınırlar;
+bu sayı $a\le n$ büyüdükçe azalmaz.
+(c) Birim ağırlıklarda $w(J)=|J|$'dir ve $J$ ancak $|J|=k$ iken minimaldir.
+\end{proof}
+\sezgi Bir ailenin payları tek bir KEM anahtarından gelir; birlikte doğru ya da
+birlikte yanlıştır. Hangi ailelere güvenileceğini seçmek yeter ve aileler ne kadar
+pay taşırsa taşısın minimal seçimlerin sayısı hiçbir zaman
+$\binom{n}{\lfloor n/2\rfloor}$'yi aşmaz.
+
+\begin{remark}[Neden paylar değil de aileler]\label{rem:decoder}
+Payların her $k$-altkümesini denemek, yani sürüm 0.2'nin harfiyen genellemesi, sorgu
+başına $\binom{W}{\lfloor W/2\rfloor}$'ye kadar aday verir; bu $W=255$ için yaklaşık
+$2^{250{,}7}$'dir ve Teorem~\ref{thm:cca}'nın birleşimsel terimi yaklaşık $q_D/20$'ye
+çıkardı. Aileler üzerinden çözme çekirdekte bir durumdan vazgeçer: bir bloğu bozuk
+olan gövde, ailenin öteki blokları doğru olsa da bu bloğu kullanan her adayı
+bozabilir. Başka aileler $k$ pay taşıdıkça çekirdek yine kurtarır (§\ref{sec:sim});
+seçilmiş şifreli metin varyantında ise her değişiklik zaten reddedilir.
+\end{remark}
+
+\subsection{Doğruluk ve gizlilik}
+
+\begin{theorem}[Ağırlıklarla doğruluk]\label{thm:wcorrect}\status{Kanıtlı; Sınandı}
+İletiler eksiksiz teslim edilmiş ve $w(U)\le W-k$ ise iki ağırlıklı kapsül açma da,
+en fazla $\sum_{i:\,w_i>0}\delta_i$ olasılık dışında, kapsüllemenin anahtarını
+döndürür. $w=\mathbf 1$ için bu, Teorem~\ref{thm:correct}'i keskinleştirir.
+\end{theorem}
+\begin{proof}
+$U$ dışındaki pozitif ağırlıklı her aile doğru açarsa $A$ bu ailelerin kümesidir, her
+pay doğrudur ve $w(A)=W-w(U)\ge k$'dır. Önsav~\ref{lem:decoder}(a) gereği bir aday
+vardır ve her aday doğru payların interpolasyonudur. İlk aday $S$'yi verir ve etiketi
+geçer; seçilmiş şifreli metin varyantında $m$'yi verir ve şifreli metin
+$\mathsf E(\ctx,m)$ olduğu için $d$'yi ve yeniden şifrelemeyi geçer. Yanlış bir çıktı
+bu yüzden pozitif ağırlıklı bir ailenin kapsül açma hatasını gerektirir.
+\end{proof}
+
+\begin{theorem}[Ağırlıklarla gizlilik]\label{thm:wsecrecy}\status{Kanıtlı; Sınandı}
+Saldırgan, $w(B)\le k-1$ olan bir $B$ kümesindeki ailelerin gizli anahtarlarını
+bilsin. $i\notin B$ ve $w_i>0$ olan her $f_i$ seçilmiş düz metin güvenli bir KEM ise
+ve bileşenlerin ortak sırları en az $\kappa$ bit ise, ağırlıklı çekirdek
+Teorem~\ref{thm:secrecy}'deki sınırı, toplam $w_i>0$ olan $i\notin B$ üzerinden
+alınarak sağlar.
+\end{theorem}
+\begin{proof}
+Teorem~\ref{thm:secrecy}'nin kanıtındaki oyunlardan geçip değişenleri sayıyoruz.
+$H_1$: bir aile, ağırlığı ne olursa olsun tek bir $c_i$ ve tek bir $K_i$ taşır; bu
+yüzden pay başına değil, $w_i>0$ olan her $i\notin B$ ailesi başına bir seçilmiş düz
+metin indirgemesi vardır; ağırlığı $0$ olan aileler hiçbir şey göndermez. $H_2$:
+$j\in P_i$ için $w_i$ maske $\Ro(\text{``pay''},x,j,k,W,K_i)$ tekdüze olur. Bir kehanet
+sorgusu tek bir $j$ noktası taşır ve nokta aileyi belirler; sorgu $j$'nin maskesine
+ancak $K_i$'yi içeriyorsa denk gelir, bunun olasılığı en çok $2^{-\kappa}$'dır. Terim
+bu yüzden $q\,2^{-\kappa}$ kalır; sorgular yerine paylar sayılsaydı
+$Wq\,2^{-\kappa}$ çıkardı. $H_2$'de saldırganın $S$ hakkındaki bilgisi $B$'deki
+ailelerin $w(B)\le k-1$ payıdır ve Shamir gizliliği eskisi gibi uygulanır.
+\end{proof}
+
+\begin{theorem}[Ağırlıklarla seçilmiş şifreli metin güvenliği]\label{thm:wcca}
+\status{Kanıtlı, rastlantısal kehanet modelinde; Sınandı}
+Teorem~\ref{thm:cca}'nın hipotezleri altında, $|B|\le k^*-1$ yerine $w(B)\le k^*-1$
+ile, ağırlıklı varyant Teorem~\ref{thm:cca}'nın sınırını, toplam $w_i>0$ olan
+$i\notin B$ üzerinden ve $\delta=\sum_{i:\,w_i>0}\delta_i$ alınarak sağlar. Özellikle
+birleşimsel terim her ağırlık vektörü için $q_D\binom{n}{\lfloor n/2\rfloor}2^{-255}$
+kalır.
+\end{theorem}
+\begin{proof}
+Teorem~\ref{thm:cca}'nın kanıtından geçip değişenleri sayıyoruz.
+\begin{itemize}
+  \item \emph{$G_1$.} Benzetim, biçim bozuksa ya da $W-w(U)<k$ ise, gerçek kehanet
+        gibi $\bot$ döndürür. Bağlam $w$'yi içerir; dolayısıyla $\mathsf E(\ctx,m)$,
+        kanıtın kullandığı gibi, yalnızca $\ctx$ ve $m$'nin fonksiyonudur.
+  \item \emph{Sorulmamış bir aday doğrulanır.} Bir sorgunun adayları $J\in\cM_k(A)$
+        için interpolasyon değerleridir. Önsav~\ref{lem:decoder}(b) gereği, $k$, $U$ ve
+        $w$ ne olursa olsun, en çok $\binom{n}{\lfloor n/2\rfloor}$ tanedirler;
+        olasılık en çok $q_D\binom{n}{\lfloor n/2\rfloor}2^{-255}$ kalır.
+  \item \emph{Sorulmuş bir ileti açılamaz.} $W-w(U)\ge k$ olduğundan bu, $U$ dışında
+        $c_i$'sini yanlış açan pozitif ağırlıklı bir aile ister: en çok $q_G\,\delta$.
+        Hiçbir aile hata vermezse Önsav~\ref{lem:decoder}(a) doğru paylardan oluşan
+        bir aday verir; gerçek kehanet iletiyi bulur.
+  \item \emph{Maske terimi.} Benzetim her $\Go$ sorgusu için bir kez yeniden şifreler
+        ve aile başına bir anahtar türetir; ailenin $w_i$ maskesinin hepsi onu
+        kullanır. Değiştirilmiş $K^*_i$ anahtarına denk gelmenin olasılığı aile ve
+        sorgu başına en çok $2^{-\kappa}$'dır; terim $(q_H+n\,q_G)\,2^{-\kappa}$ kalır.
+  \item \emph{$\Pr[Q]$'nun sınırı.} $w_i>0$ olan her $i\notin B$ ailesi için bir
+        $\mathcal R_i$ indirgemesi vardır ve $\cA$'nın $m^*$ hakkındaki bilgisi
+        $B$'deki ailelerin $w(B)\le k^*-1$ payıdır.
+\end{itemize}
+Sorulmuş iki iletinin aynı şifreli metni vermesi olayı ve geri kalan adımlar
+değişmez.
+\end{proof}
+\sezgi Ağırlıklar saldırganın hangi payları tuttuğunu değiştirir, kaç soru
+sorabileceğini değil. Alıcı tek tek paylara değil ailelere güvenir; bu yüzden denediği
+aday sayısı, onunla birlikte de sahte bir şifreli metnin geçme olasılığı, ağırlıklarla
+büyümez.
+
+\subsection{Ağırlıklı kural}
+
+\begin{definition}[Ağırlıklı kural]\label{def:wrule}
+$w$ ağırlıkları ve $\tau^*\ge1$ hedef derinliğiyle
+$\tau^w_k(\Phi\mid B)=\min\{|D|:\ D\subseteq\cD,\ w(B\cup\hit(D))\ge k\}$ olsun;
+koşulu sağlayan $D$ yoksa $\infty$ alınır. Epok $x$'te
+\[
+  k_x\;=\;\min\bigl\{\,k\le W-w(F_x)\;:\;\tau^w_k(\Phi\mid B_x)\ge\tau^*\,\bigr\};
+\]
+böyle bir $k$ yoksa epok başlamaz. $w=\mathbf 1$ için $\tau^w_k=\tau_k$'dır ve bu,
+Tanım~\ref{def:rule}'dir.
+\end{definition}
+
+\begin{proposition}[Ağırlıklı kural bir kapsamdır]\label{prop:wrule}\status{Kanıtlı; Sınandı}
+\begin{enumerate}[label=(\alph*)]
+  \item Ağırlıklı kural epok $x$'i ancak ve ancak
+        \[
+          k_x\;=\;w(B_x)+\cov_{\tau^*-1}\bigl(w|_{\Phi\setminus B_x}\bigr)+1\;\le\;W-w(F_x)
+        \]
+        ise başlatır ve bu eşiği kullanır.
+  \item $w=\mathbf 1$ için formül,
+        \cite[``Rhei'nin derinlik kuralı bir kapsamdır'' önermesi]{HNDL02} formülüdür
+        ve eşik Tanım~\ref{def:rule}'ninkidir.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) $\tau^w_k(\Phi\mid B)\ge\tau^*$, $|D|\le\tau^*-1$ olan hiçbir $D$ için
+$w(B\cup\hit(D))\ge k$ olmadığını söyler. $w(B\cup\hit(D))=w(B)+w|_{\Phi\setminus B}(\hit(D))$
+olduğundan bu ağırlıkların en büyüğü $w(B)+\cov_{\tau^*-1}(w|_{\Phi\setminus B})$'dir
+ve koşul tam olarak bunun üstündeki $k$'lar için sağlanır. Bunların en küçüğü,
+$W-w(F_x)$'i aşmıyorsa kullanılabilir. (b) $w=\mathbf 1$ koy.
+\end{proof}
+
+\begin{theorem}[Ağırlıklarla kalan derinlik]\label{thm:wdepth}\status{Kanıtlı; Sınandı}
+Epok $x$, ağırlıklı kuralla $k_x$ eşiğiyle başlamış olsun; $A$ ve $Z_x$
+Teorem~\ref{thm:depth}'teki gibi olsun. $|Z_x|\le\tau^*-1$ ise saldırganın anahtarını
+bildiği ailelerin ağırlığı $w(B_x\cup\hit(A))\le k_x-1$'dir; dolayısıyla
+Teorem~\ref{thm:wsecrecy} ve Teorem~\ref{thm:wcca}, şifreli metni kaydetmiş bir
+saldırgana karşı da epok anahtarına uygulanır. Daha küçük hiçbir eşik bu güvenceyi
+vermez.
+\end{theorem}
+\begin{proof}
+Teorem~\ref{thm:depth}'teki gibi $B_x\cup\hit(A)=B_x\cup\hit(Z_x)$'tir ve
+Önerme~\ref{prop:wrule}(a)'nın kanıtı gereği ağırlığı en çok
+$w(B_x)+\cov_{\tau^*-1}(w|_{\Phi\setminus B_x})=k_x-1$'dir. $k<k_x$ için kapsama
+ulaşan, $|D|\le\tau^*-1$ olan bir $D$ kümesi $k_x-1\ge k$ ağırlık kırar.
+\end{proof}
+\sezgi Kural aileler yerine payları sayar: kırık duyurulan ailelerin paylarına,
+$\tau^*-1$ ek keşfin ulaşabileceği en çok payı ekler ve bir fazlasını ister.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & birim ağırlıklar & $w=(1,1,0,1,1,2)$\\
+\midrule
+$\tau^*=3$ için eşik $k$ ($W=6$ paydan) & 6 & 5\\
+ML-KEM-768 kullanım dışıyken epok başlar & hayır & evet\\
+\quad FrodoKEM-976 kullanım dışıyken & hayır & evet\\
+\quad sntrup761 kullanım dışıyken & hayır & evet\\
+\quad HQC-3 kullanım dışıyken & hayır & evet\\
+\quad Classic McEliece kullanım dışıyken & hayır & evet\\
+\quad izojeni yuvası kullanım dışıyken & hayır & hayır\\
+başlayan kullanım dışı kümeler (64'ten), $\tau^*=3$ & 1 & 10\\
+$\tau^*=2$ için eşik ve başlayan kümeler & 4;\ 22 & 3;\ 40\\
+\bottomrule
+\end{tabular}
+\caption{Hiçbir şey kırık duyurulmamışken örnek portföyün erişilebilirliği
+(\texttt{test\_rhei.py}, 8.~bölüm).}
+\label{tab:avail}
+\end{table}
+
+\begin{remark}[Ağırlıkların bedeli]\label{rem:tradeoff}
+Ağırlıklar eşiği düşürür, ama erişilebilirlik de artık paylarla sayılır: bir epok
+ancak ve ancak $w(F_x)\le W-k_x$ iken başlar; kullanım dışı kalan ağır bir aile
+birkaç payı birden götürür. Çizelge~\ref{tab:avail}'de birim ağırlıklar $\tau^*=3$
+için altı payın hepsini ister ve hiçbir kullanım dışı aileyi tolere etmez; ağırlıklar
+altı paydan beşini ister ve iki pay taşıyan izojeni yuvası dışında, tek başına
+kullanım dışı kalan her aileyi tolere eder. 64 kullanım dışı kümenin hepsinde
+ağırlıklar, $\tau^*=2$ ya da $3$ için birim ağırlıkların başlattığı hiçbir epoku
+reddetmez. $\tau^*=1$ için bir kez reddeder: sntrup761 dışındaki her aile kullanım
+dışıyken birim ağırlıklar yalnızca sntrup761 ile $k=1$ başlatır; sntrup761 ise $w$
+altında hiç pay taşımaz. Üstünlük hiçbir şey kırık değilken geçerlidir. ML-KEM kırık
+duyurulduğunda iki vektör de $\tau^*=2$ için $k=4$, $\tau^*=3$ için $k=6$ ister; çünkü
+$w$ sabit kalır, ayakta kalan aileler ise değişir.
+\end{remark}
+
+\begin{remark}[Ağırlıkları seçmek]\label{rem:choose}
+$(1,1,0,1,1,2)$ ağırlıkları, öldürücü kümelerin en iyi kesirli eşleşmesinin iki
+katıdır, yani \cite{HNDL02} oyunundaki dağıtımdır: tek keşif payların yarısı yerine
+en çok üçte birini, iki keşif altıda beşi yerine en çok üçte ikisini kırar (altı
+paydan $\cov_1=2$ ve $\cov_2=4$; birim ağırlıklarda $3$ ve $5$). sntrup761 bedelsiz
+dışarıda bırakılabilir, çünkü öldürücü kümesi FrodoKEM'inkini içerir: ağırlığı
+sntrup761'den FrodoKEM'e taşımak bir keşif kümesinin kırdığı ağırlığı hiçbir zaman
+artırmaz. Bu portföyde tek bir dağıtım her derinlikte en iyidir;
+\cite[``Her derinliğe uyan dağıtım yoktur'' önermesi]{HNDL02} hiçbir dağıtımın böyle
+olmadığı bir portföy verir; dolayısıyla ağırlıklar genelde $\tau^*$'a bağlıdır. Bant
+genişliğinde pozitif ağırlıklı bir aile, ağırlığı ne olursa olsun epok başına bir KEM
+şifreli metnine, her pay da 32 bayta mal olur. Gerçek bileşenlerin boyutları ve bir
+dağıtımda bir anahtar simgesinin fiyatı \cite[``Bir dağıtımın maliyeti''
+bölümü]{HNDL02} içindedir; orada, Fluid'in yol kanalında olduğu gibi her epokta taze
+bir açık anahtar sayılır, Rhei ise uzun ömürlü anahtarlar kullanır.
+\end{remark}
+
 \section{Prototip ve simülasyon}\label{sec:sim}
 
 \paragraph{Bileşenler.} \status{Sınandı} \texttt{rhei.py}, Python. Altı bileşenden beşi
-gerçektir; kod araştırma kodudur ve sabit zamanlı değildir.
+gerçektir; kod araştırma kodudur ve sabit zamanlı değildir. İki varyant da isteğe bağlı
+bir ağırlık vektörü alır (§\ref{sec:weighted}); varsayılan olarak her aile bir pay
+taşır.
 
 \begin{center}
 \small
@@ -794,8 +1192,42 @@ liboqs'un ML-KEM-768'i ile iki yönde uyumludur (10/10). Vektörlerin adresleri 
         anahtarlar eşit; değiştirilmiş 22 şifreli metin (her $c_i$, her gövde, $d$,
         epok, eşik, başka metinden aktarılan bileşen) üç ayrı $U$ altında ret; epok
         politikası, açık anahtar değişimi ve bozuk biçimli altı girdi yakalanıyor. Kanıttaki benzetim, gizli
-        anahtar kullanmadan gerçek kapsül açmayla 2400 rastgele denemenin hepsinde
-        aynı yanıtı veriyor.
+        anahtar kullanmadan gerçek kapsül açmayla, 2000'i ağırlıklı olmak üzere 4400
+        rastgele denemenin hepsinde aynı yanıtı veriyor.
+  \item Ağırlıklı paylar, $w=(1,1,0,1,1,2)$: $k\in\{3,5\}$ için iki varyant da 64
+        kullanım dışı kümeden tam olarak kalan ağırlığı $k$'ya ulaşanlarda anahtarı
+        kurtarıyor. $\tau^*=3$ için en çok iki keşiften oluşan her küme en çok $4=k-1$
+        pay veriyor ve anahtarı bulamıyor; üç grup keşfi altı payın hepsini veriyor ve
+        buluyor. Değiştirilmiş 22 ve bozuk biçimli 9 ağırlıklı şifreli metin dört
+        erişilebilirlik kümesi altında ret; dört başka ağırlık vektörü ve birim
+        ağırlıklı bir şifreli metin de ret. Ağırlığı 2 olan ve hata veren bir aileyi
+        seçilmiş şifreli metin varyantı tolere ediyor; çekirdek onun bozuk bir bloğunu
+        tolere ediyor. Birim ağırlıklar sürüm 0.2'nin şifreli metinlerini ve
+        anahtarlarını bayt bayt yeniden üretiyor; karşılaştırma sürüm 0.2'nin koduyla
+        hesaplanmış bir özet üzerinden yapılıyor.
+  \item Düzeltme 9: çekirdek kısa bir gövdeyi tolere ediyor ve bozuk biçimli altı
+        şifreli metni reddediyor; $0$ ve $n+1$ eşikleri ile geçersiz yedi ağırlık
+        vektörü reddediliyor.
+  \item Ağırlıklı kural (\texttt{check/weighted\_rules.py}): üçe kadar aile ve üç
+        keşifli, boş öldürücü kümeler dahil bütün öldürücü küme yapılandırmalarında,
+        3'e kadar ağırlıklarla (üç ailede 2'ye kadar), 3\,469\,696 durumda kaba kuvvet
+        aramasına eşit; birim ağırlıklarla, örnek portföyün ve ayrık bir portföyün
+        bütün $(B,F)$ çiftleri dahil 126\,048 durumda sürüm 0.2'nin kuralına eşit;
+        örnek portföyde $\{0,1,2\}^6$'daki her ağırlık vektörüyle 164\,352 durumda
+        sınandı. Kapsam, kaydet-sonra-kır notundakiyle 135\,872 durumda aynı;
+        Önsav~\ref{lem:decoder} 39\,138 durumda sağlanıyor, bunların 8\,664'ünde
+        Sperner sınırında eşitlik var.
+  \item Kurul (\texttt{check/board\_rules.py}): yedi yetkiliye kadar kurulların her
+        imza davranışı, 203 $(N,f,t)$ üçlüsü, Önerme~\ref{prop:board}'yi doğruluyor.
+        Gerçek imzalarla, iki kez imzalayan tek bir Bizans yetkilisi olan 3-de-4 kurul,
+        32 davranışın hepsinde (hangi dürüst yetkililerin günlükten geride kaldığı,
+        Bizans yetkilinin hangi bildirimleri imzaladığı) epok başına en çok bir
+        geçerli bildirim veriyor. Ortak bir günlük önekiyle güncel bildirim geçerli ve
+        $k=5$ veriyor, Bizans yetkili imzasını esirgese de; geride kalan yetkililerle
+        12 davranış bekliyor ve 10'unda tek geçerli bildirim eski olan, $k=4$ ile.
+        2-de-3 kurul, dürüst yetkililer öneki paylaştıkça hiç çatallanmıyor; biri
+        geride kalıp Bizans yetkili iki bildirimi de imzaladığında (16 davranışın 2'si)
+        iki taraf aynı epoku $k=5$ ve $k=4$ ile başlatıyor.
 \end{itemize}
 
 \paragraph{Simülasyon.} 600 epok, $\tau^*=2$. 150.~epokta ``modül ya da devirli yapı''
@@ -849,17 +1281,31 @@ hepsi başarılı.
   \item \textbf{Kuantum rastlantısal kehanet modeli.} Teorem~\ref{thm:cca}'nın kuantum
         saldırgana karşı kanıtı.
   \item \textbf{Sabit zamanlı uygulama.} Prototip Python'dadır; yan kanallara açıktır.
-  \item \textbf{Yetkili kurulun yönetişimi.} $t_a$ ya da daha fazla yetkili anahtarı
-        ele geçiren saldırgan eşiği belirler; kurulun kendi içinde nasıl uzlaştığı
-        (Varsayım~\ref{ass:board}) tanımlanmamıştır.
+  \item \textbf{Yetkili kurulun yönetişimi.} Önerme~\ref{prop:board} aritmetiği verir:
+        günlüğe dayanmayan tek bildirimler $2t_a>N_a+f$, bildirimin varlığı
+        $t_a\le N_a-f$, ikisi birlikte $N_a\ge3f+1$ ister. Açık olan: bir epokun
+        günlük önekinin ağın kaydıramayacağı biçimde nasıl sabitleneceği
+        (Not~\ref{rem:board}) ve yetkililerin nasıl katılacağı, ayrılacağı ya da
+        anahtarlarını değiştireceği. $t_a$ ya da daha fazla yetkili anahtarı tutan
+        saldırgan eşiği yine belirler.
   \item \textbf{Erişilebilirlik.} Tazelik kuralı her epokta yetkili imzası ister;
         katı eşik kuralı gereken derinlik sağlanamadığında epoku başlatmaz. İkisi de
         gizlilik lehine verilmiş kararlardır ve bir erişilebilirlik bedeli taşır.
   \item \textbf{Öldürücü kümelerin kaynağı.} $\tau_k$ yalnızca bilinen indirgemeleri
         görür. Yüksek $\tau_k$ bağımsızlığın kanıtı değildir.
-  \item \textbf{Kaydedilen metinler.} Kalan derinlik güvencesi epokun kendi anındaki
-        duyuru durumuna göredir (Not~\ref{rem:retro}); kayıt bütçesi ve ailelerin
-        zamanla kırılması altında uzun dönem gizliliğin nicel bir modeli yoktur.
+  \item \textbf{Kaydedilen metinler.} Kaydet-sonra-kır notuyla \cite{HNDL02}
+        yanıtlandı. O notun dilinde Rhei'nin derinlik kuralı bir kapsamdır, aile başına
+        bir pay en iyi dağıtım değildir (bu, §\ref{sec:weighted}'e yol açtı) ve tek bir
+        paylaşımdan kullanılan simgeler birlikte düşer (``Önekler ve kullanılan
+        simgeler'' önermesi); bu yüzden epok anahtarından uzun yaşaması gereken bir
+        anahtar kendi paylaşımını ister (``Farklı ömürlü anahtarlar'' teoremi). Açık
+        olan: notun varsaydığı keşif geliş hızı ve bir şifreli metnin yalnızca bir
+        kısmını kaydeden saldırgan.
+  \item \textbf{Epok başına ağırlıklar.} Prototip $w$'yi sabit tutar. Onu,
+        \cite{HNDL02} dağıtımının yaptığı gibi, duyurulan kırılmalardan sonra ayakta
+        kalan ailelerden yeniden hesaplamak $w$'yi $\pi(B_x,F_x)$ politikasının
+        parçası yapar; bunun Çizelge~\ref{tab:avail}'deki üstünlüğü bir kırılmadan
+        sonra da koruyup korumadığı açıktır.
   \item \textbf{Anlamlı bir öğrenme problemi.} Duyurulma gecikmelerinden $\tau^*$'ın
         ayarlanması.
   \item \textbf{Çift halkalı çekirdek.} Tek bir sırrı cebiri zıt iki halkada aynı
@@ -907,6 +1353,8 @@ hepsi başarılı.
 
 \bibitem{HKNRR05} D.~Harnik, J.~Kilian, M.~Naor, O.~Reingold, A.~Rosen. On robust combiners for oblivious transfer and other primitives. \emph{EUROCRYPT}, 2005.
 
+\bibitem{HNDL02} B.~Güvenç. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler altında kalıcı anahtar kapasitesi. Sürüm 0.2, 2026.
+
 \bibitem{HQCKAT} HQC team. Known answer tests, file \texttt{kats/ref/hqc-3/PQCkemKAT\_4602.rsp}. \texttt{gitlab.com/pqc-hqc/hqc}, commit \texttt{161cd4f}.
 
 \bibitem{Karp72} R.~M.~Karp. Reducibility among combinatorial problems. In \emph{Complexity of Computer Computations}, Plenum, 1972.
@@ -919,6 +1367,8 @@ hepsi başarılı.
 
 \bibitem{MPSW99} K.~M.~Martin, J.~Pieprzyk, R.~Safavi-Naini, H.~Wang. Changing thresholds in the absence of secure channels. \emph{ACISP}, 1999.
 
+\bibitem{MR98} D.~Malkhi, M.~Reiter. Byzantine quorum systems. \emph{Distrib.\ Comput.} 11(4), 1998.
+
 \bibitem{NISTHQC25} National Institute of Standards and Technology. NIST selects HQC as fifth algorithm for post-quantum encryption. News release, March 2025.
 
 \bibitem{NTRUPrimeKAT} NTRU Prime team. File \texttt{KAT/kem/sntrup761/kat\_kem.rsp} of the round-3 submission package \texttt{ntruprime-20201007}. \texttt{ntruprime.cr.yp.to}.
@@ -927,9 +1377,13 @@ hepsi başarılı.
 
 \bibitem{Shamir79} A.~Shamir. How to share a secret. \emph{Commun.\ ACM} 22(11), 1979.
 
+\bibitem{Sperner28} E.~Sperner. Ein Satz über Untermengen einer endlichen Menge. \emph{Math.\ Z.} 27, 1928.
+
 \bibitem{TUF10} J.~Samuel, N.~Mathewson, J.~Cappos, R.~Dingledine. Survivable key compromise in software update systems. \emph{ACM CCS}, 2010.
 
 \bibitem{WJSCN14} L.~Wang, S.~Jajodia, A.~Singhal, P.~Cheng, S.~Noel. $k$-zero day safety: a network security metric for measuring the risk of unknown vulnerabilities. \emph{IEEE Trans.\ Dependable Secure Comput.} 11(1), 2014.
+
+\bibitem{WTSS99} P.~Morillo, C.~Padró, G.~Sáez, J.~L.~Villar. Weighted threshold secret sharing schemes. \emph{Inf.\ Process.\ Lett.} 70(5), 1999.
 
 \bibitem{XWing24} M.~Barbosa, D.~Connolly, J.~D.~Duarte, A.~Kaiser, P.~Schwabe, K.~Varner, B.~Westerbaan. X-Wing: the hybrid KEM you've been looking for. \emph{IACR Commun.\ Cryptol.}, 2024.
 

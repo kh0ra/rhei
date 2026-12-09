@@ -1,11 +1,16 @@
-# Rhei v0.2: a dialectic KEM with an adaptive threshold
+# Rhei v0.3: a dialectic KEM with an adaptive threshold
 
 RESEARCH CODE; not for production use (not constant time, no side-channel protection).
 
+Version 0.3 adds optional share weights (a family may carry several shares or none),
+the weighted threshold rule, and the conditions under which the authority board yields
+unique and existing bulletins. With the default unit weights the ciphertexts and keys
+are those of version 0.2, byte for byte.
+
 | File | Contents |
 |---|---|
-| `rhei_v0_2_en.pdf` / `.tex` | Definitions, algorithms, theorems and proofs |
-| `rhei_v0_2.pdf` / `.tex` | The same paper in Turkish |
+| `rhei_v0_3_en.pdf` / `.tex` | Definitions, algorithms, theorems and proofs |
+| `rhei_v0_3.pdf` / `.tex` | The same paper in Turkish |
 | `rhei.py` | Prototype: Shamir + component KEMs (CPA and CCA variants, optional share weights), signed bulletins, threshold rules |
 | `oqs_components.py` | liboqs component wrapper and the deterministic randomness context |
 | `test_rhei.py` | Tests and a 600-epoch simulation |
@@ -34,7 +39,7 @@ python3 -m venv .venv
 | `../.venv/bin/python test_rhei.py` | ALL TESTS PASSED (5 real components, 1 ideal) |
 | `../.venv/bin/python check/kat_oqs.py` | TOTAL 310/310 |
 | `python3 check/threshold_rules.py` | THRESHOLD RULE CHECKS PASSED |
-| `python3 check/weighted_rules.py [hndl directory]` | WEIGHTED RULE CHECKS PASSED (about 20 s) |
+| `python3 check/weighted_rules.py [hndl directory]` | WEIGHTED RULE CHECKS PASSED (about 20 s; the coverage is cross-checked against `../hndl/hndl.py` unless another directory is given) |
 | `python3 check/cca_simulator.py` | CCA SIMULATOR CHECKS PASSED |
 | `python3 check/board_rules.py` | BOARD RULE CHECKS PASSED |
 | `RHEI_IDEAL=1 python3 test_rhei.py` | without liboqs: ALL TESTS PASSED (1 real, 5 ideal) |
