@@ -9,8 +9,8 @@ Numbers of definitions, constructions and results refer to the paper of the same
   liboqs through oqs_components.py) are real path channels (Construction 8.1).
   With FLUID_IDEAL=1 the liboqs families are ideal channels (Definition 3.3) and
   liboqs is not needed; ML-KEM stays real. Without it, a missing liboqs is an
-  ImportError. A family with any other name (for example an isogeny slot) is an ideal
-  channel in both modes.
+  ImportError. A family listed in IDEAL_FAMILIES (the isogeny slot) is an ideal channel
+  in both modes; any other name is a ValueError, so a misspelled family is not ideal.
 - Path messages are signed with the stateful hash-based signatures of hashsig.py when
   both parties have a signer; otherwise authentication (Definition 3.4) is assumed.
   On a real path the receiver signs the ephemeral public key (message M1) and the
@@ -87,6 +87,7 @@ class Adversary:
 
 KEM_STATS = {"real": 0, "ideal": 0}
 LIBOQS_FAMILIES = ("FrodoKEM-976-SHAKE", "sntrup761", "HQC-3", "Classic-McEliece-460896")
+IDEAL_FAMILIES = ("isogeny",)
 
 class MLKEMComponent:
     def __init__(self, name):
@@ -104,9 +105,11 @@ class MLKEMComponent:
 def real_kem(family):
     if family in mlkem.PARAMS:
         return MLKEMComponent(family)
-    if family in LIBOQS_FAMILIES and not IDEAL_ONLY:
-        return oqs_components.OQSComponent(family)
-    return None
+    if family in LIBOQS_FAMILIES:
+        return None if IDEAL_ONLY else oqs_components.OQSComponent(family)
+    if family in IDEAL_FAMILIES:
+        return None
+    raise ValueError(f"unknown family {family!r}: not an ML-KEM set, a liboqs family or a listed ideal slot")
 
 def _sign(signer, message, place):
     try:
@@ -118,8 +121,9 @@ class PathChannel:
     """Path channel (Construction 8.1). If real_kem gives a KEM for the family (ML-KEM,
     or a liboqs family unless FLUID_IDEAL=1) the channel is REAL: the receiver generates
     a fresh ephemeral key, the sender encapsulates, the share is masked with SHAKE256(K),
-    and the receiver decapsulates and erases the ephemeral secret key. Every other
-    family is an ideal channel (Definition 3.3).
+    and the receiver decapsulates and erases the ephemeral secret key. A liboqs family
+    under FLUID_IDEAL=1 and a family in IDEAL_FAMILIES are ideal channels (Definition 3.3);
+    real_kem refuses every other name.
     The leakage rule is Definition 4.3 in both cases: recorded and family broken."""
     def __init__(self, idx, adv: Adversary, family_of):
         self.idx, self.adv, self.family_of = idx, adv, family_of
@@ -387,6 +391,10 @@ def shamir_recover(pts: dict, t: int):
     """pts: {x: share}; recovers the value at x = 0 from any t points."""
     return ramp_recover(pts, t, 1)[0]
 
+def _channels(N, *chosen):
+    if any(type(j) is not int or not 0 <= j < N for indices in chosen for j in indices):
+        raise ValueError(f"channel indices must be integers from 0 to {N - 1}")
+
 def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
     """N authenticated channels; each party shares its own component t-of-N.
     drop: silenced channels, leak: channels the adversary listens to.
@@ -395,12 +403,15 @@ def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
         raise Abort("epoch mismatch")
     width = (A.c + 1) * ELL
     SA, SB = secrets.token_bytes(width), secrets.token_bytes(width)
+    _channels(N, drop, leak)
     shA, shB = shamir_split(SA, t, N), shamir_split(SB, t, N)
     recvB = {j + 1: shA[j] for j in range(N) if j not in drop}
     recvA = {j + 1: shB[j] for j in range(N) if j not in drop}
     seen = {"A": {j + 1: shA[j] for j in leak}, "B": {j + 1: shB[j] for j in leak}}
-    F_A = xor(SA, shamir_recover(recvA, t))
-    F_B = xor(shamir_recover(recvB, t), SB)
+    fromB, fromA = shamir_recover(recvA, t), shamir_recover(recvB, t)
+    if len(fromA) != width or len(fromB) != width:
+        raise Abort("recovered material has the wrong length")
+    F_A, F_B = xor(SA, fromB), xor(fromA, SB)
     (K_A, nA), (K_B, nB) = A.compute(F_A), B.compute(F_B)
     if split_key(K_A, nA)[2] != split_key(K_B, nB)[2]:
         raise Abort("confirmation value C mismatch")
@@ -422,8 +433,8 @@ def _ramp_parameters(N, recover_from, used):
 def ramp_split(blocks, N, recover_from):
     _ramp_parameters(N, recover_from, len(blocks))
     width = len(blocks[0])
-    if any(len(block) != width for block in blocks):
-        raise ValueError("key blocks must have equal length")
+    if not width or any(len(block) != width for block in blocks):
+        raise ValueError("key blocks must be non-empty and of equal length")
     coeffs = list(blocks) + [secrets.token_bytes(width) for _ in range(recover_from - len(blocks))]
     return [_ramp_eval(coeffs, x) for x in range(1, N + 1)]
 
@@ -449,6 +460,8 @@ def ramp_recover(points, recover_from, used):
     if len(widths) != 1:
         raise Abort(f"shares of different lengths: {sorted(widths)}")
     width, xs = widths.pop(), sorted(points)
+    if not width:
+        raise ValueError("shares must not be empty")
     base = xs[:recover_from]
     coeffs = []
     for row in zip(*_lagrange_rows(base)):
@@ -465,6 +478,8 @@ def ramp_recover(points, recover_from, used):
 def run_epoch_ramp(A, B, N, recover_from, used, drop=frozenset(), leak=frozenset(), tamper=frozenset()):
     if A.epoch != B.epoch:
         raise Abort("epoch mismatch")
+    _ramp_parameters(N, recover_from, used)
+    _channels(N, drop, leak, tamper)
     width = (A.c + 1) * ELL
     if width % used:
         raise ValueError(f"used must divide the {width} bytes of fresh material")
@@ -493,4 +508,8 @@ def family_of_allocation(families, loads):
     if len(families) != len(loads) or any(type(a) is not int or a < 0 for a in loads):
         raise ValueError("need one non-negative integer load per family")
     binding = [family for family, load in zip(families, loads) for _ in range(load)]
-    return lambda i, x: binding[i]
+    def family_of(i, x):
+        if type(i) is not int or not 0 <= i < len(binding):
+            raise ValueError(f"path index {i!r} is outside the {len(binding)} allocated paths")
+        return binding[i]
+    return family_of

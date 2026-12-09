@@ -509,6 +509,45 @@ def t_signer_exhaustion():
             f"signatures per party and epoch), an ideal path {lasted['isogeny']} (one); then "
             f"{refused['ML-KEM-512']}; state and epoch counters unchanged")
 
+def _expect_value_error(action):
+    try:
+        action()
+    except ValueError as e:
+        return str(e)
+    raise AssertionError("expected a ValueError")
+
+def t_rejected_inputs():
+    import fluid_proto as fp
+    A, B = _pair()
+    N, recover_from, used, typo = 5, 3, 2, "ML-KEM-786"
+    refused = {
+        "ramp epoch with used = 0": lambda: run_epoch_ramp(A, B, N, recover_from, 0),
+        "tamper index outside the channels": lambda: run_epoch_ramp(A, B, N, recover_from, used, tamper={N}),
+        "negative drop index": lambda: run_epoch_ramp(A, B, N, recover_from, used, drop={-1}),
+        "leak index outside the channels": lambda: run_epoch_threshold(A, B, N, recover_from, leak={N}),
+        "empty key block": lambda: ramp_split([b""], N, recover_from),
+        "empty shares": lambda: ramp_recover({1: b"", 2: b"", 3: b""}, recover_from, 1),
+        "negative path index of an allocation": lambda: family_of_allocation(["a", "b"], [1, 1])(-1, 1),
+        "misspelled family name": lambda: real_kem(typo),
+        "path bound to a misspelled family": lambda: PathChannel(0, Adversary(), lambda i, x: typo).send(1, b"share"),
+    }
+    reasons = [_expect_value_error(action) for action in refused.values()]
+    assert real_kem("isogeny") is None and A.epoch == B.epoch == 0
+    whole = fp.shamir_split
+    fp.shamir_split = lambda secret, t, n: whole(secret[:-1], t, n)
+    try:
+        short = _expect_abort(lambda: run_epoch_threshold(A, B, N, recover_from))
+    finally:
+        fp.shamir_split = whole
+    assert "wrong length" in short and A.epoch == B.epoch == 0
+    blocks = [secrets.token_bytes(ELL)]
+    shares = ramp_split(blocks, N, recover_from)
+    assert ramp_recover({1: shares[0], 2: shares[1]}, recover_from - 1, 1) != blocks
+    return (f"{len(reasons)} invalid inputs raise ValueError ({', '.join(refused)}); a threshold sharing of "
+            f"the wrong length aborts ({short}); the isogeny slot is the one listed ideal family; a receiver "
+            f"that recovers from 2 shares with recover_from 2 when the sender used 3 gets a wrong value with "
+            f"no error, so both parties must use the same public parameters")
+
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
               t_active_theft, t_revoke, t_hub_audit, t_window_recovery,
@@ -516,5 +555,5 @@ if __name__ == "__main__":
               t_threshold_secrecy,
               t_future_block, t_real_mlkem, t_real_liboqs, t_ramp_drop, t_ramp_tamper,
               t_ramp_chain, t_allocation, t_hash_encoding,
-              t_key_replacement, t_signer_exhaustion]:
+              t_key_replacement, t_signer_exhaustion, t_rejected_inputs]:
         print(f"[PASS] {t.__name__}: {t()}")
