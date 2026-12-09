@@ -508,12 +508,16 @@ for unavailable in (frozenset(), frozenset({0, 1}), frozenset({2}), frozenset({5
 assert cca_open(ct, weights=WEIGHTS) == key
 foreign = [[1] * n, [2, 1, 0, 1, 1, 1], [1, 1, 0, 1, 2, 1], [0, 1, 1, 1, 1, 2]]
 assert all(cca_open(ct, weights=weights) is None for weights in foreign)
-_, unit_ct = rhei_cca_encaps(comps, pks, 50, 3)
+unit_key, unit_ct = rhei_cca_encaps(comps, pks, 50, 3)
 assert cca_open(unit_ct, weights=WEIGHTS) is None
 print(f"  {len(mutants)} modified ciphertexts (every c_i, every share of every body, the empty part of "
       f"the family without shares, check value, epoch, threshold, spliced components) and "
       f"{len(malformed)} malformed inputs: all rejected under four availability sets; "
       f"{len(foreign)} other weight vectors and a unit-weight ciphertext rejected")
+for intact, intact_key, weights in ((ct, key, WEIGHTS), (unit_ct, unit_key, None)):
+    assert cca_open(dataclasses.replace(intact, parts=[list(part) for part in intact.parts]), weights=weights) == intact_key
+    assert cca_open(dataclasses.replace(intact, parts=tuple(intact.parts)), weights=weights) == intact_key
+print("  Correction 10: intact ciphertexts whose parts are lists or a tuple are accepted, weighted and unit")
 
 faulty = comps[:5] + [FailingDecaps(comps[5])]
 assert rhei_cca_decaps(faulty, pks, sks, ct, weights=WEIGHTS) == key
@@ -551,12 +555,18 @@ print(f"  unit weights (Correction 9): a short body is tolerated and {len(bad_in
       f"ciphertexts are rejected instead of raising IndexError; thresholds 0, n+1 and True and seven "
       f"invalid weight vectors are refused")
 
-def starts(weights, down, tau):
+def starts(weights, down, tau, broken=()):
     try:
-        weighted_threshold(kills, weights, (), down, tau)
+        weighted_threshold(kills, weights, broken, down, tau)
         return True
     except NoSafeThreshold:
         return False
+
+def threshold_or_none(weights, broken, tau):
+    try:
+        return weighted_threshold(kills, weights, broken, (), tau)
+    except NoSafeThreshold:
+        return None
 
 table = {}
 print("  availability for the example portfolio (one unavailable family; all 64 unavailable sets):")
@@ -584,6 +594,19 @@ assert after_module == [4, 4, 6, 6]
 print("  unit weights start an epoch that the weights refuse only at tau*=1, when every family except "
       "sntrup761 (weight 0) is unavailable (63 and 62 of 64 sets start); with ML-KEM announced broken "
       "both need k=4 at tau*=2 and k=6 at tau*=3")
+after_break = {names[b]: [(threshold_or_none([1] * n, {b}, tau), threshold_or_none(WEIGHTS, {b}, tau))
+                          for tau in (2, 3)] for b in range(n)}
+assert after_break == {"ML-KEM-768": [(4, 4), (6, 6)], "FrodoKEM-976-SHAKE": [(4, 4), (6, 6)],
+                       "sntrup761": [(4, 3), (6, 5)], "HQC-3": [(5, 4), (6, 6)],
+                       "Classic-McEliece-460896": [(5, 4), (6, 6)], "isogeny": [(5, 5), (None, None)]}
+assert all(sum(starts(WEIGHTS, down, tau, {b}) for down in every_down)
+           >= sum(starts([1] * n, down, tau, {b}) for down in every_down) for b in range(n) for tau in (2, 3))
+recomputed = [0, 2, 0, 1, 1, 2]
+assert [threshold_or_none(recomputed, {0}, tau) for tau in (2, 3)] == [3, 5]
+assert [sum(starts(recomputed, down, tau, {0}) for down in every_down) for tau in (2, 3)] == [40, 12]
+print("  after one announced break the weights keep a lower threshold for sntrup761 (both depths) and for "
+      "HQC-3 or Classic McEliece at tau*=2, and never start fewer of the 64 unavailable sets; weights "
+      "recomputed after the ML-KEM break, (0,2,0,1,1,2), need k=3 at tau*=2 and k=5 at tau*=3")
 print(f"  time {time.time() - t0:.1f} s")
 
 section("9. Board governance: one Byzantine authority that double-signs")

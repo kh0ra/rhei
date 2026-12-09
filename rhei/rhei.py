@@ -367,6 +367,7 @@ def rhei_cca_decaps(comps, pks, sks, ct: RheiCcaCiphertext, unavailable=frozense
     weights = share_weights(weights, n)
     if not _is_cca_ciphertext(ct, weights):
         raise ValueError("rejected: malformed ciphertext")
+    ct = RheiCcaCiphertext(ct.x, ct.k, [tuple(part) for part in ct.parts], ct.check)
     if policy is not None and (ct.x, ct.k) != tuple(policy):
         raise ValueError("rejected: ciphertext does not match the epoch policy")
     skipped = set(unavailable) & set(range(n))
