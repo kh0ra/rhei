@@ -22,7 +22,8 @@ reference) component `i`, called a family in the paper, carries `w_i` shares of 
 the sum of the weights before it (`share_points`). A family encapsulates once and masks
 each of its shares from that one KEM key, with the share index in the hash input; its
 body is the concatenation of its `w_i` blocks of 32 bytes. A family of weight 0 sends
-an empty component ciphertext and an empty body, and its key pair is not used. The
+an empty component ciphertext and an empty body: nothing is encapsulated under its
+public key, although the CCA context still binds that key. The
 functions without `_weighted` in their name are the unit-weight API of the first
 version of this crate; they call the weighted functions with all weights equal to one,
 which is `weights=None` in the reference.
@@ -171,8 +172,9 @@ layout described above, round trips and wrong lengths, deterministic derandomise
 encapsulation, eight threads sharing the callback, the supported-version flag, the
 re-entry check of the lock) and the search: the order of `itertools.combinations`, the
 first accepted usable subset, no subset at all when fewer than `k` indices are given,
-the minimal family sets of four weight vectors in the order that
-`minimal_family_sets` of the reference printed for them when the test was written,
+the minimal family sets of four cases (three weight vectors, one of them with two
+thresholds) in the order that `minimal_family_sets` of the reference printed for them
+when the test was written,
 exactly the k-subsets at unit weights, one set for 255 unit weights with `k = 255`,
 and the interpolation of a set at its first `k` points.
 
@@ -217,9 +219,11 @@ cover:
   `Malformed`, and also a non-empty component ciphertext of that family; a corrupted
   second block of the heavy family is `Rejected` by both;
 - weight vectors that the reference refuses (wrong length, all zero, sum 256, an entry
-  of `usize::MAX`) and thresholds outside `1..=W`, for all five weighted functions;
-  `W = 255` with `k = 255` accepted; 256 components refused at unit weights and
-  accepted when three of them have weight 1 and the others weight 0;
+  of `usize::MAX`), for all five weighted functions; thresholds outside `1..=W`
+  (`InvalidArguments` from `encaps_weighted` and `cca_encrypt_weighted`, `Malformed`
+  from the two decapsulations); `W = 255` with `k = 255` accepted; 256 components
+  refused at unit weights and accepted when three of them have weight 1 and the
+  others weight 0;
 - explicit unit weights: `cca_encrypt_weighted` gives the bytes and the key of
   `cca_encrypt` for `k = 1, 3, 5`, each API opens the ciphertexts of the other, and
   another weight vector changes the check value and the key.
