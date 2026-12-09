@@ -551,7 +551,9 @@ boyunca görüşün aynı kaldığı çıkar. Tek tek bakalım:
   \item $h$ sızmaz; diğer paylar ve onların ekleri değişmez. Dolayısıyla MAC
         anahtarları ve diğer düğüm etiketleri de değişmez.
   \item $h$ bir düğüm payıysa ağdaki şifreli metinler, şerit düzeltmesi sayesinde
-        aynı kalır. Şeritler görüşte değildir: $\Gamma_j(x)$ yanlıştır ve
+        aynı kalır; bu şifreli metinlerin fonksiyonu olan teslim denetimi özetleri
+        de (Yapı~\ref{con:audit}) aynı kalır. Şeritler görüşte değildir:
+        $\Gamma_j(x)$ yanlıştır ve
         Tanım~\ref{def:compromise}(b) gereği şeritleri açacak bir ele geçirme
         $x$'ten önce olmuş olsaydı $\Gamma_j(x)$ doğru olurdu.
   \item $F^x$ yalnızca $t$. blokta ve yalnızca $\Khat$ koordinatlarında değişir.
@@ -1145,9 +1147,16 @@ denetimi ve kesintiden oluşur. Düğüm katmanına aktarıldığında sahte kim
 çözer; gizli iş birliğini çözemez.
 
 \begin{construction}[Teslim denetimi]\label{con:audit}
-Düğüm teminat $\mathsf{B}$ yatırır ve her iletimin özetini günlüğe yazar. Her iletim,
-ortak rastgelelikten türetilen bir çekilişle $p$ olasılığıyla denetlenir: alıcının
-makbuzu ile düğümün taahhüdü karşılaştırılır. Uyuşmazlık teminatı keser.
+Düğüm teminat $\mathsf{B}$ yatırır ve her iletimde, alıcıya gönderdiği şifreli metnin,
+yani M3 iletisindeki $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$ değerinin özetini
+günlüğe yazar. Her iletim, ortak rastgelelikten türetilen bir çekilişle $p$
+olasılığıyla denetlenir: alıcının makbuzu, yani aldığı şifreli metin, düğümün
+taahhüdüyle karşılaştırılır. Uyuşmazlık teminatı keser. Özet hiçbir zaman $u^x_j$
+payından hesaplanmaz: şifreli metin ağdadır ve zaten görüştedir
+(Tanım~\ref{def:view}), bu yüzden özeti görüşe bir şey eklemez; payın günlükteki
+belirlenimci bir özeti ise, Not~\ref{rem:betrayal-limits}(3) içindeki taahhütler gibi,
+sınırsız bir saldırganın aday payları sınamasına izin verirdi ve dürüst bir düğüm artık
+bilgi-kuramsal tanık olamazdı.
 \end{construction}
 
 \begin{proposition}[Başa baş teminat]\label{prop:bond}\status{Kanıtlı; Sınandı}
@@ -1318,8 +1327,9 @@ Not~\ref{rem:record}'daki kayıt sorunu geri gelir.
         $(x,i,\mathit{ct},(s^x_i\,\|\,e^x_i)\oplus\mathsf{PRG}(k))$.
   \item[M3] Her düğüm $j$: $A\to j$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$;
         $j\to B$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$.
-  \item[M4] Günlük: $(x,\text{kendi},\text{karşı},\mathit{sid},C^x)$; ihbar
-        mekanizması açıksa pay ve anahtar taahhütleri.
+  \item[M4] Günlük: $(x,\text{kendi},\text{karşı},\mathit{sid},C^x)$; teslim
+        denetimi açıksa düğümün M3 şifreli metninin özeti; ihbar mekanizması açıksa
+        pay ve anahtar taahhütleri.
 \end{enumerate}
 
 \paragraph{Durum makinesi.} \textsc{Boşta} $\to$ \textsc{Değişim}$(x)$ $\to$
@@ -1368,7 +1378,7 @@ MAC anahtarı biliniyor, düğüm dürüst & Ağda etiket yok, aday pay sınanam
 Edilgen durum hırsızlığı & Tek kaydedilmemiş yol tahmini boşa çıkarıyor; hepsi sızarsa tahmin doğru \\
 Etkin taklit & Günlük alarmı ve sonraki değişimde epok uyuşmazlığı \\
 Eşikli iptal (2 oy) & Tek oy yetmiyor; ikinci oyla esirgeme \\
-Teslim denetimi & Uyuşmazlık teminatı kesiyor \\
+Teslim denetimi & Taahhüt, alıcının aldığı şifreli metnin özeti; uyuşmazlık teminatı kesiyor \\
 $c=2$ ile iyileşme & Tam sızıntı epokunda açık; sonraki epokta kapalı \\
 İmzalı yolda bit değiştirme & İmza reddediyor, durum korunuyor \\
 Biçimi bozuk imza (boş, kısaltılmış, yanlış biçimli) & Doğrulama reddediyor (Düzeltme 8) \\

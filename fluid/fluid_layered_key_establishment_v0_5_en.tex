@@ -554,7 +554,9 @@ interaction the whole view stays the same. In detail:
   \item $h$ does not leak; the other shares and their extensions do not change, so
         neither do the MAC keys nor the other hubs' tags.
   \item If $h$ is a hub share, the network ciphertexts stay the same thanks to the
-        pad adjustment. The pads are not in the view: $\Gamma_j(x)$ is false, and
+        pad adjustment, and so do the digests of the delivery audit
+        (Construction~\ref{con:audit}), which are functions of these ciphertexts.
+        The pads are not in the view: $\Gamma_j(x)$ is false, and
         by Definition~\ref{def:compromise}(b) a compromise before $x$ that exposed
         the pads would have made $\Gamma_j(x)$ true.
   \item $F^x$ changes only in block $t$ and only on the $\Khat$ coordinates. By
@@ -1160,10 +1162,16 @@ identity needs a bond) and faulty relaying (a binary fraud proof); it does not s
 covert collusion.
 
 \begin{construction}[Delivery audit]\label{con:audit}
-A hub posts a bond $\mathsf{B}$ and writes a digest of each relay to the log. Each
-relay is audited with probability $p$ through a draw derived from shared
-randomness: the receiver's receipt is compared with the hub's commitment. A
-mismatch slashes the bond.
+A hub posts a bond $\mathsf{B}$ and, for each relay, writes to the log a digest of the
+ciphertext it sends on to the receiver, $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$ of
+message M3. Each relay is audited with probability $p$ through a draw derived from
+shared randomness: the receiver's receipt, the ciphertext it received, is compared
+with the hub's commitment. A mismatch slashes the bond. The digest is never computed
+from the share $u^x_j$: the ciphertext is on the network and already in the view
+(Definition~\ref{def:view}), so its digest adds nothing to the view, whereas a
+deterministic digest of the share in the log would let an unbounded adversary test
+candidate shares, as with the commitments of Remark~\ref{rem:betrayal-limits}(3), and
+an honest hub could no longer be an information-theoretic witness.
 \end{construction}
 
 \begin{proposition}[Break-even bond]\label{prop:bond}\status{Proved; Tested}
@@ -1334,7 +1342,8 @@ the recording problem of Remark~\ref{rem:record} returns.
   \item[M3] Each hub $j$: $A\to j$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$;
         $j\to B$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$.
   \item[M4] Log: $(x,\text{self},\text{counterpart},\mathit{sid},C^x)$; with the
-        betrayal mechanism, share and key commitments.
+        delivery audit, the hub's digest of its ciphertext of M3; with the betrayal
+        mechanism, share and key commitments.
 \end{enumerate}
 
 \paragraph{State machine.} \textsc{Idle} $\to$ \textsc{Exchange}$(x)$ $\to$
@@ -1384,7 +1393,7 @@ MAC key known, hub honest & No tag on the network; candidate share cannot be tes
 Passive state theft & One unrecorded path defeats the guess; if all leak, the guess is right \\
 Active impersonation & Log alarm and counter mismatch at the next exchange \\
 Threshold revocation (2 votes) & One vote is not enough; the second triggers withholding \\
-Delivery audit & Mismatch slashes the bond \\
+Delivery audit & The commitment is the digest of the ciphertext the receiver got; a mismatch slashes the bond \\
 Recovery with $c=2$ & Open in the full-leak epoch; closed in the next \\
 Bit flip on a signed path & Signature rejects, state preserved \\
 Malformed signature (empty, truncated, wrong shape) & Verification rejects (Correction 8) \\

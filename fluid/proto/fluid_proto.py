@@ -179,8 +179,8 @@ class Hub:
         delta = adv.tamper.get((self.idx, epoch))
         if delta is not None:
             u = xor(u, delta)
-        self.commits[epoch] = h(u)            # commitment to the relayed value
         out = xor(u + tag, pb)                                  # the tag is inside the pad as well
+        self.commits[epoch] = h(out)          # commitment to the ciphertext sent on to B
         adv.view.append(("net", self.idx, epoch, out))
         return out, pb
 
@@ -311,11 +311,11 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     A.sessions.add(sid) if initiator == A.name else None
     return K_A, K_B, F_A
 
-def audit_hub(hub: Hub, epoch, received_u, p_draw: float, seed: bytes, slash=200):
+def audit_hub(hub: Hub, epoch, received_wire, p_draw: float, seed: bytes, slash=200):
     """Delivery audit (Construction 12.2): a commitment that differs from the receipt is slashed."""
     if int.from_bytes(h(seed, hub.idx, epoch)[:4], "big") / 2**32 >= p_draw:
         return None
-    if hub.commits.get(epoch) != h(received_u):
+    if hub.commits.get(epoch) != h(received_wire):
         hub.bond -= slash
         return "slashed"
     return "clean"

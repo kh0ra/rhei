@@ -135,12 +135,15 @@ def t_revoke():
 
 def t_hub_audit():
     A, B, paths, hubs, adv, log, _ = setup()
+    run_epoch(A, B, paths, hubs, adv, log)
     hub = hubs[0]
-    hub.commits[7] = h(b"relayed-genuine")
-    honest = audit_hub(hub, 7, b"relayed-genuine", 1.0, b"seed")
-    lie = audit_hub(hub, 7, b"other-value", 1.0, b"seed")
+    sent, delivered = [p for (k, i, ep, p) in adv.view if k == "net" and i == hub.idx and ep == 1]
+    assert hub.commits[1] == h(delivered) and hub.commits[1] != h(hub.last_u)
+    honest = audit_hub(hub, 1, delivered, 1.0, b"seed")
+    lie = audit_hub(hub, 1, sent, 1.0, b"seed")
     assert honest == "clean" and lie == "slashed" and hub.bond == 300
-    return "correct delivery is clean, a mismatch is binary proof → bond 500→300"
+    return ("the hub commits to the ciphertext it sends on, a value on the network and not a hash of the "
+            "share; the ciphertext the receiver got is clean, any other is binary proof: bond 500 to 300")
 
 def t_window_recovery():
     """c=2: after a compromise, secrecy returns from the first epoch that does not leak."""
