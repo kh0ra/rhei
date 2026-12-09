@@ -99,6 +99,13 @@ sınanmıştır (§\ref{sec:proto}).
 yanıtlar: kayıt bütçesi ve zamanla kırılan aileler altında uzun dönem gizliliğin
 nicel modeli.
 
+\paragraph{Yayından önce daraltılan iddialar.} Bu sürüm yazılırken yapılan literatür
+taraması, başta yeni sandığımız iki sonucun bilindiğini gösterdi: eşikli olmayan
+sızıntı yapıları dahil bir epokun kapasitesi \cite{CY11,WS16} ve dağıtım oyununun tek
+keşif için $1/\tauf$ değeri; ikincisi doğrusal programlama ikiliğinin standart bir
+sonucudur \cite{Fur88}. İkisi de bilinen olarak işaretlendi; §\ref{sec:scope} hâlâ
+yeni olduğunu düşündüklerimizi sayar.
+
 \section{Kapsam ve iddia düzeyi}\label{sec:scope}
 
 \paragraph{Ne modelleniyor.} Konu Fluid'in \cite{Fluid04} kanal katmanıdır: her epokta
@@ -129,22 +136,33 @@ taşır: \status{Kanıtlı}, \status{Bilinen}, \status{Sınandı}, \status{Varsa
         bu notun dışındadır.
 \end{itemize}
 
-\paragraph{Konum.} Tek epokun kapasitesi, Ozarow ve Wyner'in silinmeli II.~tür dinleme
-kanalıdır \cite{OW84} (ağ genellemeleri \cite{ERSS12} içindedir); şema bir rampa
-şemasıdır \cite{BM84,Yam86}; kısmen dinlenen ve kısmen susturulan kanallar üzerinde
-herhangi bir anahtar üzerinde uzlaşılıp uzlaşılamayacağı sorusu ise kusursuz güvenli
-ileti aktarımıdır \cite{DDWY93}. Depolaması sınırlı bir saldırgana karşı kalıcı
-gizlilik, sınırlı depolama modelinin konusudur \cite{Maurer92,ADR02}; orada sınır
-saklanan keyfi işlevlere uygulanır ve taraflar kısa bir anahtar paylaşır; burada
-sınır kaydedilen şifreli metinlere uygulanır ve taraflar hiçbir şey paylaşmaz. Uzun
-dönem gizlilik yöntemleri \cite{BBMW14} içinde derlenmiştir; Mosca'nın planlama
-eşitsizliği \cite{Mosca18} bir sırrın ömrünü kırılmanın gelişiyle ilişkilendirir.
-Literatürde bulamadığımız ve yeni olduğunu düşündüklerimiz: (1)~kayıt bütçesini
-öldürücü kümelerle birleştiren $\min(r,\cov_d(a))$ sızıntı sayısı ve kapasitenin
-kalıcı taban ile getiriye ayrılması; (2)~dağıtım oyunu ve $1/\tauf$ değeri, sonucuyla
-birlikte: aile başına bir pay en iyi değildir; (3)~\cite{Fluid04} zincirinin hızda en
-iyi olduğunu gösteren $\ell(c+1)+s+\lambda\le n$ sınırı; (4)~toplam bütçe altında
-dinleme kodunun nedensel basamak biçimi. Taramamız sınırlıdır: ``bulamadık'' ifadesi
+\paragraph{Konum.} Tek epokun kapasitesi bilinir. Ozarow ve Wyner'in silinmeli
+II.~tür dinleme kanalıdır \cite{OW84}; bazı simgeleri okuyan, bazılarını değiştiren
+saldırganlar \cite{WS16} içinde, eşikli olmayan dinleme kümesi aileleri
+\cite{CY11,ERSS12} içinde, sınırlı sayıda yolu dinleyen bir saldırgana karşı çok
+yollu iletim \cite{AS14} içinde ele alınır. Şema bir rampa şemasıdır
+\cite{BM84,Yam86}; kısmen dinlenen ve kısmen susturulan kanallar üzerinde herhangi bir
+anahtar üzerinde uzlaşılıp uzlaşılamayacağı, kusursuz güvenli ileti aktarımının
+sorusudur \cite{DDWY93}. Dağıtım oyununun tek keşif için değeri, hipergraflarda
+doğrusal programlama ikiliğinin ders kitabı sonucudur \cite{Fur88}. Depolaması sınırlı
+bir kaydedici, hesaplamalı olarak \cite{GWZ23} içinde; saklanan keyfi işlevler ve kısa
+bir anahtar paylaşan taraflar için ise sınırlı depolama modelinde
+\cite{Maurer92,ADR02} incelenir. Güveni birkaç şemaya yaymak sağlam birleştiricilere
+\cite{Her09} dayanır; böyle çeşitlendirmenin risk ve oyun modelleri
+\cite{Brown21,KRSAP26} içindedir; uzun dönem gizlilik yöntemleri \cite{BBMW14} içinde
+derlenmiştir; Mosca kuralı \cite{Mosca18} bir sırrın ömrünü kırılmaya kalan süreyle
+tartar.
+
+\paragraph{Eklenen.} Literatürde bulamadığımız ve yeni olduğunu düşündüklerimiz:
+(1)~kaydet-sonra-kır saldırganının kayıt bütçesi ve öldürücü kümelerle betimlenmesi,
+bundan çıkan $\min(r,\cov_d(a))$ sızıntı sayısı ve kapasitenin kalıcı taban ile
+getiriye ayrılması; (2)~yolları ailelere bağlamak için dağıtım oyununun kullanılması
+ve sonucu: aile başına bir pay en iyi değildir; (3)~\cite{Fluid04} zincirinin hızda en
+iyi olduğunu gösteren $\ell(c+1)+s+\lambda\le n$ sınırı (güvenilirlik tarafındaki en
+yakın akrabası, silinme patlamaları için akış kodlarıdır \cite{MS04}); (4)~toplam
+bütçe altında dinleme kodunun her anda en iyi olan nedensel basamak biçimi
+(güvenilirlik karşılığı \cite{GRS06}); (5)~keşif hızının tasarım derinliğine
+çevrilmesi. Tarama sınırlıdır ve (3)-(5) için erken kesilmiştir: ``bulamadık'' ifadesi
 sistematik bir derleme değildir.
 
 \section{Model}\label{sec:model}
@@ -292,9 +310,10 @@ söyler.
 Etkileşim yokken ve sızıntı yapısı eşikliyken (i) ve (ii), silinmeli II.~tür dinleme
 kanalıdır \cite{OW84}; şema bir rampa şemasıdır \cite{BM84}; $L=1$ için Shamir şemasıdır
 \cite{Shamir79}. $L=1$ olan etkileşimli durum kusursuz güvenli ileti aktarımıdır
-\cite{DDWY93}. (i)'nin kanıtı, \cite{Fluid04} gereklilik kanıtını ``anahtar yok''
-sonucundan simge sayımına genişletir; buradaki sızıntı yapısı eşikli olmadığı ve
-şemalar etkileşebildiği için kanıtı açık yazdık.
+\cite{DDWY93}. Eşikli olmayan sızıntı kümesi aileleri \cite{CY11} dinleme kümeleridir; bazı
+simgeleri okuyup bazılarını değiştiren saldırganlar \cite{WS16} içinde ele alınır.
+(i)'nin kanıtı, \cite{Fluid04} gereklilik kanıtını ``anahtar yok'' sonucundan simge
+sayımına genişletir; buradaki şemalar etkileşebildiği için kanıtı açık yazdık.
 \end{remark}
 
 \begin{corollary}[Kaydet-sonra-kır altında kapasite]\label{cor:hndl}
@@ -349,7 +368,9 @@ dayanma sırasına göre çıkarabilir: ilk $\Cinf$ tanesi kalıcıdır, sonraki
 sonra bir keşfe dayanır, en sondakiler hiçbirine dayanmaz. Onlarca yıl gizli kalması
 gereken veri küçük indislerden, kısa ömürlü trafik büyük indislerden anahtarlanır.
 §\ref{sec:proto} benzetiminde her politika, hiçbir şeyin kırılmayacağını varsayan
-bile, tam da bu yüzden kalıcı tabanı korur.
+bile, tam da bu yüzden kalıcı tabanı korur. Önek özelliği, rampa şemalarının güçlü
+güvenliğinin \cite{Yam86,IY06} zayıf bir biçimidir; güçlü güvenlikte sırrın hiçbir
+parçası yetkisiz bir kümeye sızmaz.
 \end{remark}
 
 \begin{proposition}[Hesaplamalı gerçekleme]\label{prop:real}
@@ -402,7 +423,7 @@ aileyi kırarsa kazandığı sıfır toplamlı oyunun değeridir. Öldürücü k
 \]
 \end{definition}
 
-\begin{theorem}[Dağıtım oyunu]\label{thm:alloc}\status{Kanıtlı; Sınandı}
+\begin{theorem}[Dağıtım oyunu]\label{thm:alloc}\status{Kanıtlı; (c) Bilinen; Sınandı}
 Her öldürücü kümenin boş olmadığını varsayalım.
 \begin{enumerate}[label=(\alph*)]
   \item Her $n$ için: $\ n\,v_d\ \le\ \min_a\cov_d(a)\ \le\ n\,v_d+m-1$.
@@ -640,7 +661,9 @@ $\kappa_j$'nin $M+j$ anında hazır olması koşulu olmadan (ii), II.~tür dinle
 kanalının en büyük uzaklıkla ayrılabilir bir kodla yan küme kodlamasıdır \cite{OW84}.
 Burada eklenen gözlem, üreteç matrisin basamak biçimine getirilebileceğidir; bu,
 çıkarımı nedensel ve her anda en iyi yapar. Yapı $q\ge N$ ister; sınırsız bir akış
-yeniden başlamak ya da cismi büyütmek zorundadır.
+yeniden başlamak ya da cismi büyütmek zorundadır. Bütün şifreli metinlerin yalnızca
+bir kesrini saklayabilen bir kaydedici, hesaplamalı olarak \cite{GWZ23} içinde ele
+alınır.
 \end{remark}
 
 \subsection{Ömür}\label{sec:life}
@@ -669,9 +692,9 @@ $d-h$ ise ömür boyunca $|Z_x(t)|\le d$ olur ve Önerme~\ref{prop:past} uygulan
 
 \begin{remark}[Teoremi okumak]\label{rem:mosca}
 Tek öldürücü olayı olan tek bir aile ve $d=h=0$ için teorem, bir anahtarın $L$ ömrünü
-$e^{-\rho L}$ olasılıkla tamamladığını söyler; bu, bir sırrın gereken ömrünü kırılmaya
-kadar geçen süreyle karşılaştıran Mosca eşitsizliğinin \cite{Mosca18} olasılıklı
-biçimidir. Teorem bunu birden çok aileye ve birden çok keşfe genişletir.
+$e^{-\rho L}$ olasılıkla tamamladığını söyler; bu, bir sırrın gereken ömrünü ve
+geçiş süresini kırılmaya kalan süreyle tartan Mosca kuralının \cite{Mosca18}
+olasılıklı bir biçimidir. Teorem bunu birden çok aileye ve birden çok keşfe genişletir.
 Çizelge~\ref{tab:depth} bir ömrün gerektirdiği derinliği gösterir. Kırılma derinliği
 $\tau$ olan bir portföy yalnızca $d<\tau$ için getiri sunar: Rhei portföyü ($\tau=3$)
 ve $\%5$ başarısızlık olasılığı için getiri ancak $\rho L\le0{,}81$ iken vardır.
@@ -804,9 +827,15 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
 
 \bibitem{ADR02} Y.~Aumann, Y.~Z.~Ding, M.~O.~Rabin. Everlasting security in the bounded storage model. \emph{IEEE Trans.\ Inf.\ Theory} 48(6), 2002.
 
+\bibitem{AS14} H.~Ahmadi, R.~Safavi-Naini. Multipath private communication: an information theoretic approach. arXiv:1401.3659, 2014.
+
 \bibitem{BBMW14} J.~Braun, J.~Buchmann, C.~Mullan, A.~Wiesmaier. Long term confidentiality: a survey. \emph{Des.\ Codes Cryptogr.} 71(3), 2014.
 
 \bibitem{BM84} G.~R.~Blakley, C.~Meadows. Security of ramp schemes. \emph{Advances in Cryptology: Proceedings of CRYPTO~'84}, LNCS 196, Springer, 1985.
+
+\bibitem{Brown21} D.~R.~L.~Brown. Layering diverse cryptography to lower risks of future and secret attacks: post-quantum estimates. IACR ePrint 2021/608, 2021.
+
+\bibitem{CY11} N.~Cai, R.~W.~Yeung. Secure network coding on a wiretap network. \emph{IEEE Trans.\ Inf.\ Theory} 57(1), 2011.
 
 \bibitem{DDWY93} D.~Dolev, C.~Dwork, O.~Waarts, M.~Yung. Perfectly secure message transmission. \emph{J.\ ACM} 40(1), 1993.
 
@@ -818,7 +847,17 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
 
 \bibitem{GKS04} R.~Gandhi, S.~Khuller, A.~Srinivasan. Approximation algorithms for partial covering problems. \emph{J.\ Algorithms} 53(1), 2004.
 
+\bibitem{GRS06} H.~Gluesing-Luerssen, J.~Rosenthal, R.~Smarandache. Strongly-MDS convolutional codes. \emph{IEEE Trans.\ Inf.\ Theory} 52(2), 2006.
+
+\bibitem{GWZ23} J.~Guan, D.~Wichs, M.~Zhandry. Multi-instance randomness extraction and security against bounded-storage mass surveillance. \emph{TCC}, 2023.
+
+\bibitem{Her09} A.~Herzberg. Folklore, practice and theory of robust combiners. \emph{J.\ Comput.\ Secur.} 17(2), 2009.
+
+\bibitem{IY06} M.~Iwamoto, H.~Yamamoto. Strongly secure ramp secret sharing schemes for general access structures. \emph{Inf.\ Process.\ Lett.} 97(2), 2006.
+
 \bibitem{Karp72} R.~M.~Karp. Reducibility among combinatorial problems. \emph{Complexity of Computer Computations} içinde, Plenum, 1972.
+
+\bibitem{KRSAP26} W.~Kouam, S.~Rass, Z.~Seyedi, S.~Ahmad, E.~Pfluegel. A Stackelberg model for hybridization in cryptography. arXiv:2604.21436, 2026.
 
 \bibitem{Lov75} L.~Lovász. On the ratio of optimal integral and fractional covers. \emph{Discrete Math.} 13(4), 1975.
 
@@ -827,6 +866,8 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
 \bibitem{Mosca18} M.~Mosca. Cybersecurity in an era with quantum computers: will we be ready? \emph{IEEE Secur.\ Priv.} 16(5), 2018.
 
 \bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal composability. \emph{J.\ Cryptology} 23(4), 2010.
+
+\bibitem{MS04} E.~Martinian, C.-E.~W.~Sundberg. Burst erasure correction codes with low decoding delay. \emph{IEEE Trans.\ Inf.\ Theory} 50(10), 2004.
 
 \bibitem{OW84} L.~H.~Ozarow, A.~D.~Wyner. Wire-tap channel~II. \emph{AT\&T Bell Lab.\ Tech.\ J.} 63(10), 1984.
 
@@ -839,6 +880,8 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
 \bibitem{Sin64} R.~Singleton. Maximum distance $q$-nary codes. \emph{IEEE Trans.\ Inf.\ Theory} 10(2), 1964.
 
 \bibitem{WJSCN14} L.~Wang, S.~Jajodia, A.~Singhal, P.~Cheng, S.~Noel. $k$-zero day safety: a network security metric for measuring the risk of unknown vulnerabilities. \emph{IEEE Trans.\ Dependable Secure Comput.} 11(1), 2014.
+
+\bibitem{WS16} P.~Wang, R.~Safavi-Naini. A model for adversarial wiretap channels. \emph{IEEE Trans.\ Inf.\ Theory} 62(2), 2016.
 
 \bibitem{Yam86} H.~Yamamoto. Secret sharing system using $(k,L,n)$ threshold scheme. \emph{Electron.\ Commun.\ Japan (Part~I)} 69(9), 1986.
 

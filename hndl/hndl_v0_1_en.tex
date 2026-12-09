@@ -91,6 +91,13 @@ First version. It answers the open problem ``Recorded ciphertexts'' of Rhei~v0.2
 \cite{Rhei02}, which asked for a quantitative model of long-term secrecy under a
 recording budget and families that break over time.
 
+\paragraph{Claims narrowed before release.} A literature search carried out while
+this version was written showed that two results we first took to be new are known:
+the capacity of an epoch, including leak structures that are not thresholds
+\cite{CY11,WS16}, and the value $1/\tauf$ of the allocation game for one discovery,
+a standard consequence of linear programming duality \cite{Fur88}. Both are marked
+as known, and §\ref{sec:scope} lists what we still believe to be new.
+
 \section{Scope and level of claim}\label{sec:scope}
 
 \paragraph{What is modelled.} The object is the channel layer of Fluid \cite{Fluid04}:
@@ -122,24 +129,35 @@ statement has a status tag: \status{Proved}, \status{Known}, \status{Tested},
         outside this note.
 \end{itemize}
 
-\paragraph{Position.} The capacity of one epoch is the wiretap channel of type~II of Ozarow
-and Wyner \cite{OW84} with erasures (its network generalisations are in
-\cite{ERSS12}); the scheme is a ramp scheme \cite{BM84,Yam86}; and the question
-whether any key can be agreed over partly tapped and partly silenced channels is
-perfectly secure message transmission \cite{DDWY93}. Everlasting secrecy against an
-adversary with limited storage is the subject of the bounded storage model
-\cite{Maurer92,ADR02}, where the limit applies to arbitrary stored functions and the
-parties share a short key; here the limit applies to recorded ciphertexts and the
-parties share nothing. Methods for long-term confidentiality are surveyed in
-\cite{BBMW14}, and the planning inequality of Mosca \cite{Mosca18} relates the
-lifetime of a secret to the arrival of a break. What we did not find in the
-literature, and believe to be new, is: (1)~the leak count $\min(r,\cov_d(a))$, which
-joins a recording budget with kill sets, and the split of the capacity into an
-everlasting floor and a dividend; (2)~the allocation game and its value $1/\tauf$,
-with the consequence that one share per family is not optimal; (3)~the bound
-$\ell(c+1)+s+\lambda\le n$, which shows that the chain of \cite{Fluid04} is optimal in
-rate; (4)~the causal staircase form of the wiretap code under a total budget. Our
-search was limited: ``not found'' is not a systematic survey.
+\paragraph{Position.} The capacity of one epoch is known. It is the wiretap channel
+of type~II of Ozarow and Wyner \cite{OW84} with erasures; adversaries that read some
+symbols and alter others are treated in \cite{WS16}, collections of wiretap sets that
+are not thresholds in \cite{CY11,ERSS12}, and transmission over several paths against
+an eavesdropper that taps a limited number of them in \cite{AS14}. The scheme is a
+ramp scheme \cite{BM84,Yam86}, and whether any key can be agreed over partly tapped
+and partly silenced channels is the question of perfectly secure message transmission
+\cite{DDWY93}. The value of the allocation game for one discovery is a textbook
+consequence of linear programming duality for hypergraphs \cite{Fur88}. A recorder
+with limited storage is studied computationally in \cite{GWZ23} and, for arbitrary
+stored functions and parties that share a short key, in the bounded storage model
+\cite{Maurer92,ADR02}. Spreading trust over several schemes goes back to robust
+combiners \cite{Her09}; risk and game models of such diversification are in
+\cite{Brown21,KRSAP26}; methods for long-term confidentiality are surveyed in
+\cite{BBMW14}; and the rule of Mosca \cite{Mosca18} weighs the lifetime of a secret
+against the time until a break.
+
+\paragraph{What is added.} We did not find the following in the literature and
+believe it to be new: (1)~the description of the harvesting adversary by a recording
+budget and kill sets, the leak count $\min(r,\cov_d(a))$ that results, and the split
+of the capacity into an everlasting floor and a dividend; (2)~the use of the
+allocation game to bind paths to families, with the consequence that one share per
+family is not optimal; (3)~the bound $\ell(c+1)+s+\lambda\le n$, which shows that the
+chain of \cite{Fluid04} is optimal in rate (streaming codes for bursts of erasures
+\cite{MS04} are its nearest relatives on the side of reliability); (4)~the causal
+staircase form of the wiretap code under a total budget, optimal at every time (its
+reliability counterpart is \cite{GRS06}); (5)~the conversion of a rate of discoveries
+into a design depth. The search was limited and was cut short for (3) to (5): ``not
+found'' is not a systematic survey.
 
 \section{Model}\label{sec:model}
 
@@ -288,10 +306,11 @@ bound $\lambda+\delta<N$ of \cite{Fluid04} says that this room is not empty.
 Without interaction and with a threshold leak structure, (i) and (ii) are the wiretap
 channel of type~II \cite{OW84} with erasures, and the scheme is a ramp scheme
 \cite{BM84}; for $L=1$ it is the scheme of Shamir \cite{Shamir79}. The interactive
-case with $L=1$ is perfectly secure message transmission \cite{DDWY93}. The argument
-for (i) extends the necessity proof of \cite{Fluid04} from ``no key'' to a count of
-symbols; we include it because the leak structure here is not a threshold structure
-and the schemes may interact.
+case with $L=1$ is perfectly secure message transmission \cite{DDWY93}. Collections of leak
+sets that are not thresholds are the wiretap sets of \cite{CY11}, and adversaries
+that read some symbols and alter others are treated in \cite{WS16}. The argument for
+(i) extends the necessity proof of \cite{Fluid04} from ``no key'' to a count of
+symbols; we include it because the schemes here may interact.
 \end{remark}
 
 \begin{corollary}[Capacity under harvesting]\label{cor:hndl}\status{Proved; Tested}
@@ -349,7 +368,9 @@ coefficients, ordered by durability: the first $\Cinf$ are everlasting, the next
 survive two discoveries, then one, then none. Data that must stay secret for decades
 is keyed from the low indices, short-lived traffic from the high ones. In the
 simulation of §\ref{sec:proto} every policy, even the one that assumes that nothing
-ever breaks, keeps the everlasting floor for exactly this reason.
+ever breaks, keeps the everlasting floor for exactly this reason. The prefix property is a weak
+form of the strong security of ramp schemes \cite{Yam86,IY06}, in which no part of
+the secret leaks to an unqualified set.
 \end{remark}
 
 \begin{proposition}[Computational realisation]\label{prop:real}
@@ -403,7 +424,7 @@ and the adversary, with $d$ discoveries, wins if it breaks that family. The
 \]
 \end{definition}
 
-\begin{theorem}[Allocation game]\label{thm:alloc}\status{Proved; Tested}
+\begin{theorem}[Allocation game]\label{thm:alloc}\status{Proved; part (c) Known; Tested}
 Assume that every kill set is nonempty.
 \begin{enumerate}[label=(\alph*)]
   \item For every $n$: $\ n\,v_d\ \le\ \min_a\cov_d(a)\ \le\ n\,v_d+m-1$.
@@ -645,6 +666,8 @@ coding of the wiretap channel of type~II with a maximum distance separable code
 \cite{OW84}. The observation added here is that the generator matrix can be put in
 staircase form, which makes the extraction causal and optimal at every time. The
 construction needs $q\ge N$; an unbounded stream has to restart or enlarge the field.
+A recorder that can keep only a fraction of all ciphertexts is treated
+computationally in \cite{GWZ23}.
 \end{remark}
 
 \subsection{Lifetime}\label{sec:life}
@@ -674,9 +697,9 @@ Proposition~\ref{prop:past} applies.
 
 \begin{remark}[Reading the theorem]\label{rem:mosca}
 For one family with one kill event and $d=h=0$ the theorem says that a key survives a
-lifetime $L$ with probability $e^{-\rho L}$; this is the probabilistic form of the
-inequality of Mosca \cite{Mosca18}, which compares the required lifetime of a secret
-with the time until the break. The theorem extends it to several families and
+lifetime $L$ with probability $e^{-\rho L}$; this is a probabilistic form of the
+rule of Mosca \cite{Mosca18}, which weighs the required lifetime of a secret and the
+time needed to migrate against the time until the break. The theorem extends it to several families and
 several discoveries. Table~\ref{tab:depth} shows the depth that a lifetime demands.
 A portfolio with break depth $\tau$ offers a dividend only for $d<\tau$: for the
 portfolio of Rhei ($\tau=3$) and a tolerated failure probability of $5\%$, the
@@ -810,9 +833,15 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
 
 \bibitem{ADR02} Y.~Aumann, Y.~Z.~Ding, M.~O.~Rabin. Everlasting security in the bounded storage model. \emph{IEEE Trans.\ Inf.\ Theory} 48(6), 2002.
 
+\bibitem{AS14} H.~Ahmadi, R.~Safavi-Naini. Multipath private communication: an information theoretic approach. arXiv:1401.3659, 2014.
+
 \bibitem{BBMW14} J.~Braun, J.~Buchmann, C.~Mullan, A.~Wiesmaier. Long term confidentiality: a survey. \emph{Des.\ Codes Cryptogr.} 71(3), 2014.
 
 \bibitem{BM84} G.~R.~Blakley, C.~Meadows. Security of ramp schemes. \emph{Advances in Cryptology: Proceedings of CRYPTO~'84}, LNCS 196, Springer, 1985.
+
+\bibitem{Brown21} D.~R.~L.~Brown. Layering diverse cryptography to lower risks of future and secret attacks: post-quantum estimates. IACR ePrint 2021/608, 2021.
+
+\bibitem{CY11} N.~Cai, R.~W.~Yeung. Secure network coding on a wiretap network. \emph{IEEE Trans.\ Inf.\ Theory} 57(1), 2011.
 
 \bibitem{DDWY93} D.~Dolev, C.~Dwork, O.~Waarts, M.~Yung. Perfectly secure message transmission. \emph{J.\ ACM} 40(1), 1993.
 
@@ -824,7 +853,17 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
 
 \bibitem{GKS04} R.~Gandhi, S.~Khuller, A.~Srinivasan. Approximation algorithms for partial covering problems. \emph{J.\ Algorithms} 53(1), 2004.
 
+\bibitem{GRS06} H.~Gluesing-Luerssen, J.~Rosenthal, R.~Smarandache. Strongly-MDS convolutional codes. \emph{IEEE Trans.\ Inf.\ Theory} 52(2), 2006.
+
+\bibitem{GWZ23} J.~Guan, D.~Wichs, M.~Zhandry. Multi-instance randomness extraction and security against bounded-storage mass surveillance. \emph{TCC}, 2023.
+
+\bibitem{Her09} A.~Herzberg. Folklore, practice and theory of robust combiners. \emph{J.\ Comput.\ Secur.} 17(2), 2009.
+
+\bibitem{IY06} M.~Iwamoto, H.~Yamamoto. Strongly secure ramp secret sharing schemes for general access structures. \emph{Inf.\ Process.\ Lett.} 97(2), 2006.
+
 \bibitem{Karp72} R.~M.~Karp. Reducibility among combinatorial problems. In \emph{Complexity of Computer Computations}, Plenum, 1972.
+
+\bibitem{KRSAP26} W.~Kouam, S.~Rass, Z.~Seyedi, S.~Ahmad, E.~Pfluegel. A Stackelberg model for hybridization in cryptography. arXiv:2604.21436, 2026.
 
 \bibitem{Lov75} L.~Lovász. On the ratio of optimal integral and fractional covers. \emph{Discrete Math.} 13(4), 1975.
 
@@ -833,6 +872,8 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
 \bibitem{Mosca18} M.~Mosca. Cybersecurity in an era with quantum computers: will we be ready? \emph{IEEE Secur.\ Priv.} 16(5), 2018.
 
 \bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal composability. \emph{J.\ Cryptology} 23(4), 2010.
+
+\bibitem{MS04} E.~Martinian, C.-E.~W.~Sundberg. Burst erasure correction codes with low decoding delay. \emph{IEEE Trans.\ Inf.\ Theory} 50(10), 2004.
 
 \bibitem{OW84} L.~H.~Ozarow, A.~D.~Wyner. Wire-tap channel~II. \emph{AT\&T Bell Lab.\ Tech.\ J.} 63(10), 1984.
 
@@ -845,6 +886,8 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
 \bibitem{Sin64} R.~Singleton. Maximum distance $q$-nary codes. \emph{IEEE Trans.\ Inf.\ Theory} 10(2), 1964.
 
 \bibitem{WJSCN14} L.~Wang, S.~Jajodia, A.~Singhal, P.~Cheng, S.~Noel. $k$-zero day safety: a network security metric for measuring the risk of unknown vulnerabilities. \emph{IEEE Trans.\ Dependable Secure Comput.} 11(1), 2014.
+
+\bibitem{WS16} P.~Wang, R.~Safavi-Naini. A model for adversarial wiretap channels. \emph{IEEE Trans.\ Inf.\ Theory} 62(2), 2016.
 
 \bibitem{Yam86} H.~Yamamoto. Secret sharing system using $(k,L,n)$ threshold scheme. \emph{Electron.\ Commun.\ Japan (Part~I)} 69(9), 1986.
 
