@@ -81,6 +81,7 @@ class Adversary:
     hubs: set = field(default_factory=set)              # (hub, epoch): compromised
     tamper: dict = field(default_factory=dict)          # (hub, epoch) -> difference (XOR)
     modify: set = field(default_factory=set)            # (path, epoch): active modification
+    replace_key: set = field(default_factory=set)
     corrupt_B: set = field(default_factory=set)         # test hook: B's F is corrupted
     view: list = field(default_factory=list)
 
@@ -107,6 +108,12 @@ def real_kem(family):
         return oqs_components.OQSComponent(family)
     return None
 
+def _sign(signer, message, place):
+    try:
+        return signer.sign(message)
+    except RuntimeError as exhausted:
+        raise Abort(f"{place}: {exhausted}") from exhausted
+
 class PathChannel:
     """Path channel (Construction 8.1). If real_kem gives a KEM for the family (ML-KEM,
     or a liboqs family unless FLUID_IDEAL=1) the channel is REAL: the receiver generates
@@ -127,16 +134,23 @@ class PathChannel:
         recorded = (self.idx, epoch) in self.adv.recorded_paths
         sender, receiver = signers or (None, None)
         context = h("path", epoch, self.idx, direction, sid)
+        place = f"path {self.idx} (epoch {epoch}, {direction})"
         refusal = f"path {self.idx} signature invalid (epoch {epoch}, {direction})"
         kem = real_kem(fam)
         if kem is not None:
             ek, dk = kem.keygen()                               # receiver, fresh
-            if signers and not hashsig.verify(receiver.root, b"M1" + context + ek,
-                                              receiver.sign(b"M1" + context + ek)):
+            vouch = _sign(receiver, b"M1" + context + ek, place) if signers else None
+            intruder = None
+            if (self.idx, epoch) in self.adv.replace_key:
+                ek, intruder = kem.keygen()
+            if signers and not hashsig.verify(receiver.root, b"M1" + context + ek, vouch):
                 raise Abort(refusal)
             K, c = kem.encaps(ek)                               # sender
             wire = c + xor(payload, self._mask(K, epoch, self.idx, len(payload)))
-            proof = sender.sign(b"M2" + context + wire) if signers else None
+            proof = _sign(sender, b"M2" + context + wire, place) if signers else None
+            if intruder is not None:
+                stolen = self._mask(kem.decaps(intruder, c), epoch, self.idx, len(payload))
+                self.adv.view.append(("path", self.idx, epoch, xor(wire[len(c):], stolen)))
             if (self.idx, epoch) in self.adv.modify:            # active adversary
                 wire = wire[:-1] + bytes([wire[-1] ^ 1])
             if recorded:
@@ -149,8 +163,10 @@ class PathChannel:
             out = xor(wire[clen:], self._mask(K2, epoch, self.idx, len(payload)))
             KEM_STATS["real"] += 1
         else:
+            if (self.idx, epoch) in self.adv.replace_key:
+                raise ValueError(f"path {self.idx} is an ideal channel in epoch {epoch}: no ephemeral key to replace")
             out = payload
-            proof = sender.sign(b"M2" + context + payload) if signers else None
+            proof = _sign(sender, b"M2" + context + payload, place) if signers else None
             if (self.idx, epoch) in self.adv.modify:
                 out = bytes([out[0] ^ 1]) + out[1:]
             if signers and not hashsig.verify(sender.root, b"M2" + context + out, proof):

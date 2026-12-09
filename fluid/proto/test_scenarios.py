@@ -447,11 +447,74 @@ def t_hash_encoding():
     return ("the contexts of (epoch 1, path 23) and (epoch 12, path 3) differ; a path signature made for "
             "the first is not accepted for the second; every part is typed and length-prefixed (Correction 16)")
 
+def t_key_replacement():
+    import fluid_proto as fp
+    import hashsig
+
+    def fresh(m):
+        A, B, paths, hubs, adv, log, _ = setup(n=2, m=m)
+        for ch in paths:
+            ch.family_of = lambda i, x: "ML-KEM-768"
+        return A, B, paths, hubs, adv, log
+
+    A, B, paths, hubs, adv, log = fresh(1)
+    A.signer, B.signer = hashsig.Signer(4), hashsig.Signer(4)
+    run_epoch(A, B, paths, hubs, adv, log)
+    RA, RB, before = list(A.R), list(B.R), fp.KEM_STATS["real"]
+    adv.recorded_paths |= {(i, 2) for i in range(len(paths))}
+    adv.replace_key.add((0, 2))
+    signed = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "signature invalid" in signed and fp.KEM_STATS["real"] == before
+    assert not [v for v in adv.view if v[0] in ("wire", "path") and v[2] == 2]
+    assert A.R == RA and B.R == RB and A.epoch == B.epoch == 1
+    adv.replace_key.clear()
+    KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+    assert KA == KB
+
+    A, B, paths, hubs, adv, log = fresh(1)
+    adv.replace_key.add((0, 1))
+    payload = secrets.token_bytes(48)
+    got = paths[0].send(1, payload)
+    assert ("path", 0, 1, payload) in adv.view and got != payload
+    by_mac = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "could not be verified" in by_mac and A.epoch == B.epoch == 0
+    A, B, paths, hubs, adv, log = fresh(0)
+    adv.replace_key.add((0, 1))
+    by_confirmation = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "confirmation value C mismatch" in by_confirmation and A.epoch == B.epoch == 0
+    assert len([v for v in adv.view if v[0] == "path"]) == 2
+    return (f"signed paths: the replaced ephemeral key is refused before anything is encapsulated ({signed}), "
+            f"state preserved, next epoch succeeds; without signatures the adversary reads the payload and "
+            f"the epoch aborts: {by_mac} (one hub) or {by_confirmation} (no hub)")
+
+def t_signer_exhaustion():
+    import hashsig
+    lasted, refused = {}, {}
+    for family in ("ML-KEM-512", "isogeny"):
+        A, B, paths, hubs, adv, log, _ = setup(n=1, m=0, c=1)
+        paths[0].family_of = lambda i, x, family=family: family
+        A.signer, B.signer = hashsig.Signer(2), hashsig.Signer(2)
+        try:
+            while True:
+                RA, RB, at = list(A.R), list(B.R), A.epoch
+                KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+                assert KA == KB
+        except Abort as e:
+            refused[family] = str(e)
+        assert "exhausted" in refused[family]
+        assert A.R == RA and B.R == RB and A.epoch == B.epoch == at
+        lasted[family] = at
+    assert lasted == {"ML-KEM-512": 2, "isogeny": 4}
+    return (f"4 one-time keys per party, one path: a real path lasts {lasted['ML-KEM-512']} epochs (two "
+            f"signatures per party and epoch), an ideal path {lasted['isogeny']} (one); then "
+            f"{refused['ML-KEM-512']}; state and epoch counters unchanged")
+
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
               t_active_theft, t_revoke, t_hub_audit, t_window_recovery,
               t_signed_paths, t_malformed_signatures, t_commit_rule, t_threshold_drop,
               t_threshold_secrecy,
               t_future_block, t_real_mlkem, t_real_liboqs, t_ramp_drop, t_ramp_tamper,
-              t_ramp_chain, t_allocation, t_hash_encoding]:
+              t_ramp_chain, t_allocation, t_hash_encoding,
+              t_key_replacement, t_signer_exhaustion]:
         print(f"[PASS] {t.__name__}: {t()}")
