@@ -1,14 +1,14 @@
 """
-hashsig.py — Lamport tek kullanımlık imza + Merkle ağacı (durumlu, hash tabanlı).
-Yalnızca hashlib kullanır. Güvenliği yalnızca hash fonksiyonunun önimge ve
-ikinci önimge direncine dayanır (kuantuma karşı da). ARAŞTIRMA KODUDUR:
-yan kanal koruması yoktur; üretimde standart SLH-DSA / XMSS kullanılmalıdır.
-DURUMLUDUR: aynı yaprak iki kez kullanılırsa güvenlik çöker; Signer bunu engeller.
+hashsig.py: Lamport one-time signature + Merkle tree (stateful, hash-based).
+Uses only hashlib. Its security rests only on the preimage and second-preimage
+resistance of the hash function (also against quantum computers). RESEARCH CODE:
+there is no side-channel protection; use the standard SLH-DSA / XMSS in production.
+STATEFUL: security collapses if the same leaf is used twice; Signer prevents this.
 """
 import hashlib, secrets
 
 H = lambda b: hashlib.sha3_256(b).digest()
-N = 32  # bayt
+N = 32  # bytes
 
 def lamport_keygen():
     sk = [[secrets.token_bytes(N) for _ in range(256)] for _ in range(2)]
@@ -41,10 +41,10 @@ class Signer:
 
     def sign(self, msg):
         if self.next >= len(self.keys):
-            raise RuntimeError("imza anahtarları tükendi (durumlu şema)")
+            raise RuntimeError("signing keys exhausted (stateful scheme)")
         i = self.next; self.next += 1
         sk, pk = self.keys[i]
-        self.keys[i] = (None, pk)                       # kullanılan gizli anahtar silinir
+        self.keys[i] = (None, pk)                       # the used secret key is erased
         path, idx = [], i
         for lv in self.tree[:-1]:
             path.append(lv[idx ^ 1]); idx //= 2

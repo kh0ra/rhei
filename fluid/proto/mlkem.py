@@ -1,12 +1,12 @@
 """
-mlkem.py — ML-KEM (FIPS 203), saf Python, yalnızca hashlib.
+mlkem.py: ML-KEM (FIPS 203), pure Python, hashlib only.
 
-ARAŞTIRMA KODUDUR. Doğruluk NIST ACVP vektörleriyle sınanmıştır, ancak:
-  * sabit zamanlı DEĞİLDİR (Python tamsayıları, dallanmalar) → yan kanal korumasız;
-  * bellek temizliği yapmaz.
-Üretimde denetlenmiş bir uygulama (ör. liboqs, BoringSSL) kullanılmalıdır.
+RESEARCH CODE. Correctness has been tested against the NIST ACVP vectors, but:
+  * it is NOT constant time (Python integers, branches) → no side-channel protection;
+  * it does not wipe memory.
+In production an audited implementation (e.g. liboqs, BoringSSL) must be used.
 
-Algoritma numaraları FIPS 203 (Ağustos 2024) ile aynıdır.
+The algorithm numbers are the same as in FIPS 203 (August 2024).
 """
 import hashlib, secrets
 
@@ -17,7 +17,7 @@ PARAMS = {  # k, eta1, eta2, du, dv
     "ML-KEM-1024": (4, 2, 2, 11, 5),
 }
 
-# ---------------------------------------------------------------- simetrik ilkeller (4.1)
+# ---------------------------------------------------------------- symmetric primitives (4.1)
 def H(s): return hashlib.sha3_256(s).digest()
 def J(s): return hashlib.shake_256(s).digest(32)
 def G(s):
@@ -25,12 +25,12 @@ def G(s):
     return d[:32], d[32:]
 def PRF(eta, s, b): return hashlib.shake_256(s + bytes([b])).digest(64 * eta)
 
-# ---------------------------------------------------------------- NTT sabitleri (4.3)
+# ---------------------------------------------------------------- NTT constants (4.3)
 def _bitrev7(i): return int(f"{i:07b}"[::-1], 2)
 ZETAS = [pow(ZETA, _bitrev7(i), Q) for i in range(128)]
 GAMMAS = [pow(ZETA, 2 * _bitrev7(i) + 1, Q) for i in range(128)]
 
-# ---------------------------------------------------------------- kodlama (4.2.1)
+# ---------------------------------------------------------------- encoding (4.2.1)
 def bits_to_bytes(b):
     out = bytearray(len(b) // 8)
     for i, bit in enumerate(b):
@@ -54,9 +54,9 @@ def byte_decode(B, d):                                  # Alg. 6
 def compress(x, d): return ((x << d) + Q // 2) // Q % (1 << d)
 def decompress(y, d): return (y * Q + (1 << (d - 1))) >> d
 
-# ---------------------------------------------------------------- örnekleme (4.2.2)
+# ---------------------------------------------------------------- sampling (4.2.2)
 def sample_ntt(B):                                      # Alg. 7
-    xof = hashlib.shake_128(B).digest(840)              # yetmezse uzatılır
+    xof = hashlib.shake_128(B).digest(840)              # extended if it is not enough
     a, j, pos = [], 0, 0
     while j < N_:
         if pos + 3 > len(xof):
@@ -198,9 +198,9 @@ def decaps_internal(dk, c, ps):                         # Alg. 18
     K2, r2 = G(m2 + h)
     Kbar = J(z + c)
     c2 = kpke_encrypt(ekp, m2, r2, ps)
-    return K2 if c2 == c else Kbar                      # örtük ret
+    return K2 if c2 == c else Kbar                      # implicit rejection
 
-def check_ek(ek, ps):                                   # 7.2 girdi denetimi
+def check_ek(ek, ps):                                   # 7.2 input check
     k = PARAMS[ps][0]
     if len(ek) != 384 * k + 32:
         return False
@@ -210,7 +210,7 @@ def check_ek(ek, ps):                                   # 7.2 girdi denetimi
             return False
     return True
 
-def check_dk(dk, ps):                                   # 7.3 girdi denetimi
+def check_dk(dk, ps):                                   # 7.3 input check
     k = PARAMS[ps][0]
     if len(dk) != 768 * k + 96:
         return False
@@ -221,11 +221,11 @@ def keygen(ps="ML-KEM-768"):                            # Alg. 19
 
 def encaps(ek, ps="ML-KEM-768"):                        # Alg. 20
     if not check_ek(ek, ps):
-        raise ValueError("geçersiz kapsülleme anahtarı")
+        raise ValueError("invalid encapsulation key")
     return encaps_internal(ek, secrets.token_bytes(32), ps)
 
 def decaps(dk, c, ps="ML-KEM-768"):                     # Alg. 21
     k, _, _, du, dv = PARAMS[ps]
     if len(c) != 32 * (du * k + dv) or not check_dk(dk, ps):
-        raise ValueError("geçersiz girdi")
+        raise ValueError("invalid input")
     return decaps_internal(dk, c, ps)

@@ -1,19 +1,19 @@
-# Referans protokol (v0.4)
+# Reference protocol (v0.4)
 
-ARAŞTIRMA KODUDUR; üretimde kullanılmaz (sabit zamanlı değil, yan kanal korumasız).
+This is research code and is not for production use (it is not constant time and has no side-channel protection).
 
-| Dosya | İçerik |
+| File | Contents |
 |---|---|
-| `fluid_proto.py` | Zincir, yol/düğüm kanalları, MAC, onay kuralı, günlük, çatal tespiti, iptal, denetim, eşikli Shamir |
-| `mlkem.py` | ML-KEM (FIPS 203) 512/768/1024, yalnızca `hashlib`; NIST ACVP 240/240 |
-| `hashsig.py` | Lamport + Merkle durumlu hash tabanlı imza, yalnızca `hashlib` |
-| `test_scenarios.py` | 15 senaryo sınaması |
+| `fluid_proto.py` | Chain, path and hub channels, MAC, commit rule, log, fork detection, revocation, audit, threshold Shamir |
+| `mlkem.py` | ML-KEM (FIPS 203) 512/768/1024, `hashlib` only; NIST ACVP 240/240 |
+| `hashsig.py` | Lamport + Merkle stateful hash-based signature, `hashlib` only |
+| `test_scenarios.py` | 15 scenario tests |
 
 ```sh
-python3 test_scenarios.py                          # 15 senaryo
-python3 -I ../check/mlkem_acvp.py ../check/acvp .  # NIST resmî vektörleri
+python3 test_scenarios.py                          # 15 scenarios
+python3 -I ../check/mlkem_acvp.py ../check/acvp .  # official NIST vectors
 ```
 
-Gerçek olanlar: ML-KEM yol kanalları, hash tabanlı imzalar, MAC, Shamir.
-Soyut olanlar: HQC / Classic McEliece / FrodoKEM yolları (ideal kanal), günlük
-(yerel liste), ağ.
+Real components: ML-KEM path channels, hash-based signatures, MAC, Shamir.
+Abstract components: HQC / Classic McEliece / FrodoKEM paths (ideal channel), the log
+(a local list), the network.

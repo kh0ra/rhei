@@ -1,6 +1,6 @@
-"""mlkem.py'yi NIST ACVP-Server resmî ML-KEM vektörleriyle sınar.
-Kullanım: python3 -I mlkem_acvp.py check/acvp proto
-Vektörler: github.com/usnistgov/ACVP-Server, gen-val/json-files/ML-KEM-*-FIPS203"""
+"""Tests mlkem.py against the official ML-KEM vectors of NIST ACVP-Server.
+Usage: python3 -I mlkem_acvp.py check/acvp proto
+Vectors: github.com/usnistgov/ACVP-Server, gen-val/json-files/ML-KEM-*-FIPS203"""
 import json, sys, os
 base, proto = sys.argv[1], sys.argv[2]
 sys.path.insert(0, proto)
@@ -42,5 +42,5 @@ for g in ed["testGroups"]:
 tot = ok = 0
 for k, (a, n) in sorted(stats.items()):
     print(f"{k:24s} {a}/{n}"); ok += a; tot += n
-print(f"TOPLAM {ok}/{tot}")
+print(f"TOTAL {ok}/{tot}")
 sys.exit(0 if ok == tot else 1)

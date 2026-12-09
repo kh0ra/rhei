@@ -1,9 +1,9 @@
-"""v0.2 yeni teoremlerinin sayısal sınamaları."""
+"""Numerical checks of the new v0.2 theorems."""
 import itertools, random
 from fractions import Fraction as Fr
 rng = random.Random(3)
 
-# --- T1: polinom MAC tek kullanımlık sahtecilik sınırı  ε ≤ L/p ---------------
+# --- T1: one-time forgery bound of the polynomial MAC  ε ≤ L/p ---------------
 p, L = 31, 3
 worst = Fr(0)
 for dvec in itertools.product(range(p), repeat=L):
@@ -11,10 +11,10 @@ for dvec in itertools.product(range(p), repeat=L):
     for dt in range(p):
         roots = sum(1 for a in range(p) if (sum(dvec[i] * pow(a, i + 1, p) for i in range(L)) - dt) % p == 0)
         worst = max(worst, Fr(roots, p))
-print(f"T1 MAC: en kötü sahtecilik {worst} ≤ L/p = {Fr(L, p)} :", worst <= Fr(L, p))
+print(f"T1 MAC: worst forgery {worst} ≤ L/p = {Fr(L, p)} :", worst <= Fr(L, p))
 
-# --- T2: iç çarpım çıkarıcı: tek bit sapma ve çok bitli (GF(2^N)) SD sınırı -------
-N = 6; MOD = 0b1000011          # x^6 + x + 1, GF(2^6) ilkel
+# --- T2: inner-product extractor: single-bit bias and multi-bit (GF(2^N)) SD bound -------
+N = 6; MOD = 0b1000011          # x^6 + x + 1, primitive in GF(2^6)
 def gmul(a, b):
     r = 0
     while b:
@@ -36,10 +36,10 @@ for _ in range(300):
             z = ip(x, y) | (ip(x, gmul(alpha, y)) << 1); cnt[z] += 1
     tot = len(S) * len(T); sd = 0.5 * sum(abs(c / tot - 1 / 4) for c in cnt)
     b2 = 2 ** ((m + N - k1 - k2) / 2 - 1); maxr2 = max(maxr2, sd / b2); ok2 &= sd <= b2 + 1e-12
-print(f"T2 çıkarıcı: tek bit sınırı tutuyor {ok1} (en kötü oran {maxr1:.3f}); "
-      f"çok bit SD sınırı tutuyor {ok2} (en kötü oran {maxr2:.3f})")
+print(f"T2 extractor: single-bit bound holds {ok1} (worst ratio {maxr1:.3f}); "
+      f"multi-bit SD bound holds {ok2} (worst ratio {maxr2:.3f})")
 
-# --- T3: dayanıklılık–gizlilik: Shamir t = n - D, GF(7), n = 4 -------------------
+# --- T3: bound between robustness and secrecy: Shamir t = n - D, GF(7), n = 4 -------------------
 q, n, D = 7, 4, 1; t = n - D
 def shares(sec, coeffs): return [(sec + sum(c * pow(i, j + 1, q) for j, c in enumerate(coeffs))) % q for i in range(1, n + 1)]
 dist = {}
@@ -61,12 +61,12 @@ def recon(pts):
 rec_ok = all(recon([(i + 1, shares(s, co)[i]) for i in Q]) == s
              for s in range(q) for co in itertools.product(range(q), repeat=t - 1)
              for Q in itertools.combinations(range(n), t))
-leak_ok = rec_ok   # L = t = n - D kanal dinleyen saldırgan, B'nin yaptığı gibi çözer
-print(f"T3 sınır: L={t-1} gizli {secret_ok}; herhangi {t} payla çözülüyor {rec_ok}; "
-      f"L+D = n olunca saldırgan da çözer {leak_ok}")
+leak_ok = rec_ok   # an adversary listening to L = t = n - D channels reconstructs as B does
+print(f"T3 bound: L={t-1} secret {secret_ok}; reconstructs from any {t} shares {rec_ok}; "
+      f"when L+D = n the adversary reconstructs too {leak_ok}")
 
-# --- T4: kaydırma argümanı, eşikli düğümler (Shamir) + zincir, küçük tüketici -----
-# c=0, 1 yol, 3 düğüm (t=2 / GF(5)); bozuk düğüm kümesi < t ise anahtar görüşten bağımsız
+# --- T4: shift argument, threshold hubs (Shamir) + chain, small exhaustive check -----
+# c=0, 1 path, 3 hubs (t=2 / GF(5)); if the set of corrupted hubs is < t the key is independent of the view
 q, m, th = 5, 3, 2
 viol = 0; checked = 0
 for C in [(), (0,), (1,), (2,), (0, 1)]:
@@ -84,10 +84,10 @@ for C in [(), (0,), (1,), (2,), (0, 1)]:
         checked += 1
         if should and not indep: viol += 1
         if not should and indep: viol += 1
-print(f"T4 eşikli düğüm + Teorem 6.1: {checked} durum, ihlal {viol}")
+print(f"T4 threshold hub + Theorem 6.1: {checked} cases, violations {viol}")
 
-# --- T5: teminat başa baş:  B ≥ r(1-p)/p  ⇔  sürekli hile beklenen kârı ≤ 0 --------
+# --- T5: break-even bond:  B ≥ r(1-p)/p  ⇔  expected profit of persistent cheating ≤ 0 --------
 for p_ in (0.05, 0.1, 0.3):
     r = 1.0; B = r * (1 - p_) / p_
-    exp_gain = sum((1 - p_) ** k * p_ * (k * r) for k in range(0, 5000))  # yakalanana dek kazanç
-    print(f"T5 p={p_}: beklenen kazanç {exp_gain:.4f} = r(1-p)/p {r*(1-p_)/p_:.4f}; teminat bunu karşılıyor")
+    exp_gain = sum((1 - p_) ** k * p_ * (k * r) for k in range(0, 5000))  # gain until caught
+    print(f"T5 p={p_}: expected gain {exp_gain:.4f} = r(1-p)/p {r*(1-p_)/p_:.4f}; the bond covers it")

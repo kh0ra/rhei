@@ -1,6 +1,6 @@
-"""Lean v0.2 genel teoremlerinin birebir Python aynası (Nat kesik çıkarma dahil)."""
+"""Faithful Python mirror of the general Lean v0.2 theorems (including truncated Nat subtraction)."""
 import itertools, random
-sub = lambda a, b: max(a - b, 0)                      # Lean Nat çıkarması
+sub = lambda a, b: max(a - b, 0)                      # Lean Nat subtraction
 
 def Rstate(F, c, x, t):
     if x == 0 or t == 0: return 0
@@ -42,10 +42,10 @@ for _ in range(400):
             for y in range(sub(c + 1, s), 12):
                 hit = s <= t0 < s + (c + 1 - s) and x0 + t0 == y + s
                 assert Rstate(Fp, c, y, s) == Rstate(F, c, y, s) ^ (d if hit else 0); n += 1
-                if hit: assert x0 <= y < x0 + t0                       # Sonuç 5.3 okuması
-print(f"Lean v0.2 ifadeleri: {n} durumda doğru")
+                if hit: assert x0 <= y < x0 + t0                       # reading of Corollary 5.3
+print(f"Lean v0.2 statements: correct in {n} cases")
 
-# Sınır kontrolü: hipotezler gerçekten gerekli mi? (kararlı durum koşulu c < e)
+# Boundary check: are the hypotheses really necessary? (steady-state condition c < e)
 tab = {}; F = lambda a, b: tab.setdefault((a, b), 1)
 bad = [(c, e) for c in range(1, 4) for e in range(1, c + 1) if Kchain(F, c, e) != bx(terms(F, e, 0, c + 1))]
-print("c < e olmadan kapalı form bozuluyor (hipotez gerekli):", bool(bad), bad[:3])
+print("without c < e the closed form fails (hypothesis needed):", bool(bad), bad[:3])

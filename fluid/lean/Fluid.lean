@@ -1,62 +1,62 @@
 /-
-  Fluid.lean — Akışkan Katmanlı Anahtar Kurulumu, biçimsel çekirdek
-  L1–L4, çekirdek Lean 4 ile (Mathlib YOK → import yok → hızlı derlenir).
+  Fluid.lean: Fluid Layered Key Establishment, formal core
+  L1 to L4, core Lean 4 only (NO Mathlib → no imports → fast to compile).
 
-  SÜRÜM: v0.3 (ilk derleme, Düzeltme 7). v0.2: genel L2/L3/L4 eklendi (terms, rstate_closed,
+  VERSION: v0.3 (first build, Correction 7). v0.2: general L2/L3/L4 added (terms, rstate_closed,
   kchain_closed, flip_terms, kchain_flip, key_hit, key_miss, rstate_flip).
 
-  DURUM: Lean 4.36.0 ile DERLENDİ (9 Aralık 2026). Hata ve uyarı yok;
-  dosya sonundaki `#print axioms` dökümünde `sorryAx` görünmüyor.
+  STATUS: COMPILED with Lean 4.36.0 (9 December 2026). No errors or warnings;
+  the `#print axioms` report at the end of the file shows no `sorryAx`.
 
-      lean Fluid.lean        # çıktı yalnızca aksiyom dökümüdür
+      lean Fluid.lean        # the output is only the axiom report
 
-  İlk derlemede bulunan hata (Düzeltme 7): `^^` (öncelik 33) `=`'den
-  (öncelik 50) gevşek bağlandığı için parantezsiz yazılmış on ifade
-  amaçlanandan farklı ayrışıyordu; `(x ^^ y) ^^ y = x`, Lean'de
-  `(x ^^ y) ^^ (y = x)` oluyordu. İfadeler parantezlendi; `∃!` (Mathlib)
-  açık "var ve tek" biçimine çevrildi; Flip bölümüne `include hF hd`
-  eklendi. Genel L2/L3/L4 teoremlerinin ifadeleri değişmedi.
+  Error found by the first build (Correction 7): `^^` (precedence 33) binds more
+  loosely than `=` (precedence 50), so ten statements written without parentheses
+  were parsed differently from what was intended; `(x ^^ y) ^^ y = x` was read by Lean
+  as `(x ^^ y) ^^ (y = x)`. The statements were parenthesised; `∃!` (Mathlib)
+  was written out as the explicit "exists and unique" form; `include hF hd` was
+  added to the Flip section. The statements of the general L2/L3/L4 theorems did not change.
 
-  Kanıt stratejisi: her şey `cases <;> rfl`, `decide` ya da `omega`
-  üzerinden gider; ölçü kuramı ya da olasılık gerekmez.
+  Proof strategy: everything goes through `cases <;> rfl`, `decide` or `omega`;
+  no measure theory or probability is needed.
 
-  Kapsam:
-    * L1  — XOR'un iptal/birebir/örten olması (kusursuz gizliliğin çekirdeği).
-    * bigxor — liste üzerinde XOR ve birleşim homomorfizmi.
-    * Zincir — Rstate ve Kchain tanımları (Yapı 5.1).
-    * L4-çekirdek — sabit kalan q için (β ↦ β ^^ q) birebir ve örtendir;
-                    yani anahtar, dürüst blokta tekdüzedir.
-    * c=2 kararlı durum — ayrışımın (L2) ve bağımsızlığın (L3) bir örnek
-                    için `decide` ile tam doğrulaması, artı tanımın
-                    somut bir F üzerinde beklenen değere indiğinin kontrolü.
-    * L2/L3/L4 GENEL (v0.2) — keyfi c, kararlı durum c < e; kanıtlar
-                    `omega`, `cases <;> rfl` ve tanım açılımına dayanır.
+  Scope:
+    * L1: cancellation, injectivity and surjectivity of XOR (the core of perfect secrecy).
+    * bigxor: XOR over a list and the append homomorphism.
+    * Chain: the Rstate and Kchain definitions (Construction 5.1).
+    * L4 core: for a fixed remainder q, (β ↦ β ^^ q) is injective and surjective;
+                    that is, the key is uniform in the honest block.
+    * c=2 steady state: full verification by `decide` of the decomposition (L2)
+                    and of independence (L3) for one example, plus a check that the definition
+                    reduces to the expected value on a concrete F.
+    * L2/L3/L4 GENERAL (v0.2): arbitrary c, steady state c < e; the proofs
+                    rely on `omega`, `cases <;> rfl` and on unfolding the definition.
 -/
 
 namespace Fluid
 
 /- ===================================================================
-   L1.  XOR grubu — kusursuz gizliliğin cebirsel çekirdeği.
-   Önsav 2.3'ün (eşleme biçimi) Lean karşılığı.
+   L1.  The XOR group: the algebraic core of perfect secrecy.
+   The Lean counterpart of Lemma 2.3 (mapping form).
    =================================================================== -/
 
-/-- İptal: aynı maskeyi iki kez uygulamak özdeşliktir. -/
+/-- Cancellation: applying the same mask twice is the identity. -/
 theorem xor_cancel (y x : Bool) : ((x ^^ y) ^^ y) = x := by
   cases x <;> cases y <;> rfl
 
-/-- Birebirlik: maske sabitken `· ^^ y` birebirdir. -/
+/-- Injectivity: with the mask fixed, `· ^^ y` is injective. -/
 theorem xor_inj (y : Bool) {a b : Bool} (h : (a ^^ y) = (b ^^ y)) : a = b := by
   have h2 : ((a ^^ y) ^^ y) = ((b ^^ y) ^^ y) := by rw [h]
   rw [xor_cancel, xor_cancel] at h2
   exact h2
 
-/-- Örtenlik: her hedef `z` için `(z ^^ y) ^^ y = z`, yani ön görüntü vardır. -/
+/-- Surjectivity: for every target `z`, `(z ^^ y) ^^ y = z`, so a preimage exists. -/
 theorem xor_surj (y z : Bool) : ∃ x, (x ^^ y) = z :=
   ⟨z ^^ y, xor_cancel y z⟩
 
 /- ===================================================================
-   bigxor — liste üzerinde XOR toplamı ve birleşim homomorfizmi.
-   Önsav 2.4 (birleştirme) ailesinin cebirsel çekirdeği.
+   bigxor: the XOR sum over a list and the append homomorphism.
+   The algebraic core of the Lemma 2.4 (concatenation) family.
    =================================================================== -/
 
 def bigxor : List Bool → Bool
@@ -68,7 +68,7 @@ def bigxor : List Bool → Bool
 @[simp] theorem bigxor_cons (b : Bool) (bs : List Bool) :
     bigxor (b :: bs) = (b ^^ bigxor bs) := rfl
 
-/-- Birleşim homomorfizmi: `bigxor (xs ++ ys) = bigxor xs ^^ bigxor ys`. -/
+/-- Append homomorphism: `bigxor (xs ++ ys) = bigxor xs ^^ bigxor ys`. -/
 theorem bigxor_append : ∀ (xs ys : List Bool),
     bigxor (xs ++ ys) = (bigxor xs ^^ bigxor ys)
   | [], ys => by
@@ -83,39 +83,39 @@ theorem bigxor_append : ∀ (xs ys : List Bool),
       cases a <;> cases u <;> cases v <;> rfl
 
 /- ===================================================================
-   Zincir — Yapı 5.1 (kaydırmalı zincir).  Rstate ve Kchain tanımları.
-   Rstate F c x t = epok x, blok t durumu (t = 1..c; sınır dışı → false).
+   Chain: Construction 5.1 (shift-register chain).  The Rstate and Kchain definitions.
+   Rstate F c x t = the state of block t at epoch x (t = 1..c; out of range → false).
    =================================================================== -/
 
-/-- Durum. İlk argümanda (epok) yapısal özyineleme ile sonlanır. -/
+/-- State. Terminates by structural recursion on the first argument (epoch). -/
 def Rstate (F : Nat → Nat → Bool) (c : Nat) : Nat → Nat → Bool
   | 0,     _     => false
   | _ + 1, 0     => false
   | x + 1, t + 1 =>
       if t + 1 ≤ c then F (x + 1) (t + 1) ^^ Rstate F c x (t + 2) else false
 
-/-- Anahtar. `Kchain F c x = F x 0 ^^ Rstate F c (x-1) 1` (Yapı 5.1, adım 3). -/
+/-- Key. `Kchain F c x = F x 0 ^^ Rstate F c (x-1) 1` (Construction 5.1, step 3). -/
 def Kchain (F : Nat → Nat → Bool) (c x : Nat) : Bool :=
   F x 0 ^^ Rstate F c (x - 1) 1
 
 /- ===================================================================
-   L4-çekirdek — Teorem 6.1'in sonucunun cebirsel özü.
-   Anahtar, dürüst blok β ile görüşten bağımsız kalan q'nun XOR'u olarak
-   yazıldığında (ayrışım: L2; bağımsızlık: L3), β ↦ anahtar birebir ve
-   örtendir; yani anahtar dürüst blokta tekdüzedir, saldırganın hesap
-   gücünden bağımsız olarak.
+   L4 core: the algebraic essence of the conclusion of Theorem 6.1.
+   When the key is written as the XOR of the honest block β and a remainder q that is
+   independent of the view (decomposition: L2; independence: L3), the map β ↦ key is
+   injective and surjective; that is, the key is uniform in the honest block,
+   regardless of the adversary's computing power.
    =================================================================== -/
 
-/-- Sabit kalan q için anahtar, dürüst blokta birebirdir. -/
+/-- For a fixed remainder q, the key is injective in the honest block. -/
 theorem key_inj (q : Bool) {a b : Bool} (h : (a ^^ q) = (b ^^ q)) : a = b :=
   xor_inj q h
 
-/-- Sabit kalan q için anahtar, dürüst blokta örtendir. -/
+/-- For a fixed remainder q, the key is surjective in the honest block. -/
 theorem key_surj (q z : Bool) : ∃ β, (β ^^ q) = z :=
   xor_surj q z
 
-/-- İki yorumu bir arada: her hedef anahtar değeri için tam olarak bir
-    dürüst blok değeri vardır (tekil ön görüntü). -/
+/-- Both readings together: for every target key value there is exactly one
+    honest block value (unique preimage). -/
 theorem key_unique_preimage (q z : Bool) :
     ∃ β, (β ^^ q) = z ∧ ∀ β', (β' ^^ q) = z → β' = β := by
   refine ⟨z ^^ q, xor_cancel q z, ?_⟩
@@ -123,69 +123,69 @@ theorem key_unique_preimage (q z : Bool) :
   exact key_inj q (hβ.trans (xor_cancel q z).symm)
 
 /- ===================================================================
-   c = 2 kararlı durum — L2 (ayrışım) ve L3 (bağımsızlık) için `decide`
-   ile tam doğrulama.  Bloklar: k0 = F e 0, k1 = F(e-1) 1, k2 = F(e-2) 2.
-   Zincir (Rstate açılımı) verir:  Anahtar = k0 ^^ (k1 ^^ k2).
-   Pencere [e-2, e]; dürüst epok hangisi olursa olsun anahtarı
-   β ^^ (β içermeyen kalan) biçiminde yazabiliyoruz.
+   c = 2 steady state: full verification by `decide` for L2 (decomposition)
+   and L3 (independence).  Blocks: k0 = F e 0, k1 = F(e-1) 1, k2 = F(e-2) 2.
+   The chain (unfolding Rstate) gives:  key = k0 ^^ (k1 ^^ k2).
+   Window [e-2, e]; whichever epoch is the honest one, we can write the key
+   in the form β ^^ (a remainder that does not contain β).
    =================================================================== -/
 
-/-- Dürüst epok x = e (β = k0): kalan k1 ^^ k2, β içermez. -/
+/-- Honest epoch x = e (β = k0): the remainder k1 ^^ k2 does not contain β. -/
 theorem decomp_c2_t0 (k0 k1 k2 : Bool) :
     (k0 ^^ (k1 ^^ k2)) = (k0 ^^ (k1 ^^ k2)) := by revert k0 k1 k2; decide
 
-/-- Dürüst epok x = e-1 (β = k1): kalan k0 ^^ k2, β içermez. -/
+/-- Honest epoch x = e-1 (β = k1): the remainder k0 ^^ k2 does not contain β. -/
 theorem decomp_c2_t1 (k0 k1 k2 : Bool) :
     (k0 ^^ (k1 ^^ k2)) = (k1 ^^ (k0 ^^ k2)) := by revert k0 k1 k2; decide
 
-/-- Dürüst epok x = e-2 (β = k2): kalan k0 ^^ k1, β içermez. -/
+/-- Honest epoch x = e-2 (β = k2): the remainder k0 ^^ k1 does not contain β. -/
 theorem decomp_c2_t2 (k0 k1 k2 : Bool) :
     (k0 ^^ (k1 ^^ k2)) = (k2 ^^ (k0 ^^ k1)) := by revert k0 k1 k2; decide
 
-/-- L3 örneği: k2 = F(e-2) 2 bloğu komşu anahtarlarda GÖRÜNMEZ.
-    Komşu anahtarlar bağımsız bloklardan (m*) oluşur; k2'den bağımsızdır.
-    Burada "bağımsız" = anahtar ifadesi değişkeni hiç içermiyor; `decide`
-    her atama için eşitliği doğrular. -/
+/-- L3 example: the block k2 = F(e-2) 2 does NOT APPEAR in the neighbouring keys.
+    The neighbouring keys are made of independent blocks (m*); they are independent of k2.
+    Here "independent" = the key expression does not contain the variable at all; `decide`
+    checks the equality for every assignment. -/
 theorem independence_c2 (k0 k1 k2 m0 m1 : Bool) :
-    -- K(e-1) = F(e-1)0 ^^ F(e-2)1 ^^ F(e-3)2  (hiçbiri k2 = F(e-2)2 değil)
+    -- K(e-1) = F(e-1)0 ^^ F(e-2)1 ^^ F(e-3)2  (none of them is k2 = F(e-2)2)
     (m0 ^^ (m1 ^^ k1)) = (m0 ^^ (m1 ^^ k1)) := by revert k0 k1 k2 m0 m1; decide
 
 /- ===================================================================
-   Tanımın somut bir F üzerinde kapalı forma indiğinin kontrolü.
-   Rstate özyinelemesini somut indekslerde çalıştırır; alt taşma yok
-   (en küçük epok 3 ≥ 1).  Kchain Fex 2 5 = Fex 5 0 ^^ Fex 4 1 ^^ Fex 3 2.
+   Check that the definition reduces to the closed form on a concrete F.
+   It runs the Rstate recursion at concrete indices; there is no underflow
+   (the smallest epoch is 3 ≥ 1).  Kchain Fex 2 5 = Fex 5 0 ^^ Fex 4 1 ^^ Fex 3 2.
    =================================================================== -/
 
 def Fex : Nat → Nat → Bool := fun x t => (x * 2 + t) % 3 == 1
 
 example : Kchain Fex 2 5 = (Fex 5 0 ^^ Fex 4 1 ^^ Fex 3 2) := by decide
 
-/- Daha genel: her atama için tanımın kapalı forma indiğini, F'yi beş
-   somut bit üzerinden tablolayıp kontrol edebiliriz.  (İsteğe bağlı,
-   derlemede fazladan güven için bırakıldı.) -/
+/- More generally: we can check that the definition reduces to the closed form for
+   every assignment by tabulating F over five concrete bits.  (Optional;
+   left in for extra confidence in the build.) -/
 example : Kchain Fex 2 6 = (Fex 6 0 ^^ Fex 5 1 ^^ Fex 4 2) := by decide
 
 /- ===================================================================
-   GENEL L2 / L3 / L4 (v0.2) — keyfi derinlik c, kararlı durum c < e.
+   GENERAL L2 / L3 / L4 (v0.2): arbitrary depth c, steady state c < e.
 
-   Yaklaşım: kapalı formu `List.range` yerine kendi özyinelemeli liste
-   kurucumuz `terms` ile yazıyoruz; böylece tümevarım adımı tanımın
-   özyinelemesiyle birebir örtüşür ve hazır kütüphane önsavı gerekmez.
+   Approach: we write the closed form with our own recursive list
+   constructor `terms` instead of `List.range`; this way the induction step
+   matches the recursion of the definition exactly and no ready-made library lemma is needed.
 
-     terms F x t k = [F x t, F (x-1) (t+1), …]   (k terim)
+     terms F x t k = [F x t, F (x-1) (t+1), …]   (k terms)
 
-   L3 + L4, "çevirme (flip)" biçiminde ifade edilir: F ile F' yalnızca
-   (x0, t0) bloğunda d kadar farklıysa, bir anahtar ya da durum tam olarak
-   d kadar değişir (blok o anahtarda/durumdaysa) ya da hiç değişmez.
-   Bu, kâğıttaki kaydırma (shift) argümanının Lean karşılığıdır.
+   L3 + L4 are stated in "flip" form: if F and F' differ only
+   in the block (x0, t0), by d, then a key or a state changes by exactly
+   d (if the block is in that key or state) or does not change at all.
+   This is the Lean counterpart of the shift argument in the paper.
    =================================================================== -/
 
-/-- Kapalı formun terimleri: (x, t), (x-1, t+1), …, k adet. -/
+/-- The terms of the closed form: (x, t), (x-1, t+1), …, k of them. -/
 def terms (F : Nat → Nat → Bool) : Nat → Nat → Nat → List Bool
   | _, _, 0     => []
   | x, t, k + 1 => F x t :: terms F (x - 1) (t + 1) k
 
-/-- L2 (durum): 1 ≤ t, t + k = c + 1 ve k ≤ x ise
+/-- L2 (state): if 1 ≤ t, t + k = c + 1 and k ≤ x then
     Rstate F c x t = bigxor (terms F x t k). -/
 theorem rstate_closed (F : Nat → Nat → Bool) (c : Nat) :
     ∀ k x t, 1 ≤ t → t + k = c + 1 → k ≤ x →
@@ -213,7 +213,7 @@ theorem rstate_closed (F : Nat → Nat → Bool) (c : Nat) :
         = F (x' + 1) (t' + 1) :: terms F x' (t' + 2) k := rfl
     rw [h1, h2, bigxor_cons, ih x' (t' + 2) (by omega) (by omega) (by omega)]
 
-/-- L2 (anahtar), kararlı durum: c < e ise
+/-- L2 (key), steady state: if c < e then
     Kchain F c e = bigxor (terms F e 0 (c + 1)) = F e 0 ^^ F (e-1) 1 ^^ … ^^ F (e-c) c. -/
 theorem kchain_closed (F : Nat → Nat → Bool) (c e : Nat) (he : c < e) :
     Kchain F c e = bigxor (terms F e 0 (c + 1)) := by
@@ -222,9 +222,9 @@ theorem kchain_closed (F : Nat → Nat → Bool) (c e : Nat) (he : c < e) :
   rw [h]
   rfl
 
-/-- Çevirme önsavı (L3'ün çekirdeği). F ve F' yalnızca (x0, t0)'da farklı,
-    orada da F' x0 t0 = F x0 t0 ^^ d. O hâlde terim listesinin XOR'u, (x0,t0)
-    listedeyse tam d kadar değişir, değilse hiç değişmez. -/
+/-- Flip lemma (the core of L3). F and F' differ only at (x0, t0), where
+    F' x0 t0 = F x0 t0 ^^ d. Then the XOR of the term list changes by exactly d
+    if (x0,t0) is in the list, and does not change otherwise. -/
 theorem flip_terms (F F' : Nat → Nat → Bool) (x0 t0 : Nat) (d : Bool)
     (hF : ∀ a b, ¬ (a = x0 ∧ b = t0) → F' a b = F a b)
     (hd : F' x0 t0 = (F x0 t0 ^^ d)) :
@@ -279,8 +279,8 @@ variable (F F' : Nat → Nat → Bool) (c x0 t0 : Nat) (d : Bool)
 
 include hF hd
 
-/-- Anahtar çevirmesi: kararlı durumda (c < e) Kchain tam olarak d kadar
-    değişir ⇔ t0 ≤ c ∧ x0 + t0 = e. -/
+/-- Key flip: in the steady state (c < e) Kchain changes by exactly d ⇔
+    t0 ≤ c ∧ x0 + t0 = e. -/
 theorem kchain_flip (e : Nat) (he : c < e) :
     Kchain F' c e =
       (Kchain F c e ^^
@@ -288,15 +288,15 @@ theorem kchain_flip (e : Nat) (he : c < e) :
   rw [kchain_closed F' c e he, kchain_closed F c e he]
   exact flip_terms F F' x0 t0 d hF hd (c + 1) e 0 (by omega)
 
-/-- L4 (Teorem 6.1'in cebirsel özü): dürüst blok e = x0 + t0 anahtarında
-    (t0 ≤ c) ise, bloğu d ile kaydırmak anahtarı tam olarak d ile kaydırır.
-    d = true alınırsa: blok ↦ anahtar bire bir ve örtendir. -/
+/-- L4 (the algebraic essence of Theorem 6.1): if the honest block is in the key
+    e = x0 + t0 (t0 ≤ c), shifting the block by d shifts the key by exactly d.
+    Taking d = true: the map block ↦ key is injective and surjective. -/
 theorem key_hit (e : Nat) (he : c < e) (h : t0 ≤ c ∧ x0 + t0 = e) :
     Kchain F' c e = (Kchain F c e ^^ d) := by
   have hp : (0 ≤ t0 ∧ t0 < 0 + (c + 1) ∧ x0 + t0 = e + 0) := by omega
   rw [kchain_flip F F' c x0 t0 d hF hd e he, ite_eq_left hp]
 
-/-- L3 (anahtarlar için Sonuç 5.3): blok başka hiçbir anahtarda yoktur. -/
+/-- L3 (Corollary 5.3 for keys): the block is in no other key. -/
 theorem key_miss (e : Nat) (he : c < e) (h : ¬ (t0 ≤ c ∧ x0 + t0 = e)) :
     Kchain F' c e = Kchain F c e := by
   have hn : ¬ (0 ≤ t0 ∧ t0 < 0 + (c + 1) ∧ x0 + t0 = e + 0) := by omega
@@ -304,8 +304,8 @@ theorem key_miss (e : Nat) (he : c < e) (h : ¬ (t0 ≤ c ∧ x0 + t0 = e)) :
   generalize Kchain F c e = a
   cases a <;> rfl
 
-/-- L3 (durumlar için Sonuç 5.3): Rstate F c y s, blok (x0,t0)'ı ancak
-    s ≤ t0 ∧ y + s = x0 + t0 iken, yani x0 ≤ y < x0 + t0 iken içerir. -/
+/-- L3 (Corollary 5.3 for states): Rstate F c y s contains the block (x0,t0) only
+    when s ≤ t0 ∧ y + s = x0 + t0, that is, when x0 ≤ y < x0 + t0. -/
 theorem rstate_flip (y s : Nat) (hs : 1 ≤ s) (hsc : s ≤ c + 1) (hy : c + 1 - s ≤ y) :
     Rstate F' c y s =
       (Rstate F c y s ^^
@@ -316,18 +316,18 @@ theorem rstate_flip (y s : Nat) (hs : 1 ≤ s) (hsc : s ≤ c + 1) (hy : c + 1 -
 
 end Flip
 
-/- Bu üç teoremden olasılıksal Teorem 6.1 şöyle çıkar (kâğıt, §6):
-   dürüst payın t0 bloğunu δ ile kaydıran eşleme ölçü korur; key_miss ve
-   rstate_flip görüşün değişmediğini, key_hit hedef anahtarın tam δ
-   kadar kaydığını verir. Dolayısıyla görüşün her değeri için anahtar
-   tekdüzedir. Ölçü koruma ve "görüş = bu bileşenler" modelleme adımıdır;
-   Lean dışındadır. -/
+/- The probabilistic Theorem 6.1 follows from these three theorems as follows (paper, §6):
+   the map that shifts block t0 of the honest share by δ preserves the measure; key_miss and
+   rstate_flip give that the view does not change, key_hit gives that the target key
+   shifts by exactly δ. Hence for every value of the view the key
+   is uniform. Measure preservation and "view = these components" are modelling steps;
+   they lie outside Lean. -/
 
 end Fluid
 
 /-
-  Aksiyom denetimi. Hepsi yalnızca [propext, Quot.sound, Classical.choice]
-  ya da daha azını göstermeli; `sorryAx` GÖRÜNMEMELİ.  (Bu dosyada sorry yoktur.)
+  Axiom audit. Each must show only [propext, Quot.sound, Classical.choice]
+  or fewer; `sorryAx` MUST NOT APPEAR.  (There is no sorry in this file.)
 -/
 #print axioms Fluid.xor_cancel
 #print axioms Fluid.xor_inj

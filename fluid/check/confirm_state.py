@@ -1,6 +1,6 @@
-"""Teorem 6.1, v0.4 onay değeri C^y = G^y ⊕ H(K̂^y, R^y) görüşteyken: tüketici sınama.
-Blok = (app biti, G biti). Görüş: sızan paylar, bütün C'ler, hedef dışı app anahtarları,
-uç nokta açılışları. Koşul doğruysa K̂^e görüşten bağımsız olmalı."""
+"""Theorem 6.1 with the v0.4 confirmation value C^y = G^y ⊕ H(K̂^y, R^y) in the view: exhaustive check.
+Block = (app bit, G bit). View: leaked shares, all C values, app keys of non-target epochs,
+endpoint exposures. If the condition holds, K̂^e must be independent of the view."""
 import itertools, random, hashlib
 from collections import defaultdict
 Hb = lambda *a: hashlib.sha3_256(repr(a).encode()).digest()[0] & 1
@@ -48,6 +48,6 @@ def run(c, epochs, nch, trials, seed):
             ncond += 1; ok += indep; viol += (not indep)
         else:
             dep += (not indep)
-    return dict(c=c, epok=epochs, kanal=nch, kosul_dogru=ncond, dogrulandi=ok, IHLAL=viol)
-for args in [(1, 3, 1, 40, 1), (2, 3, 1, 30, 2), (1, 2, 2, 40, 3)]:  # 2^24 durum bellek sınırını aşıyor
+    return dict(c=c, epochs=epochs, channels=nch, cond_true=ncond, verified=ok, violations=viol)
+for args in [(1, 3, 1, 40, 1), (2, 3, 1, 30, 2), (1, 2, 2, 40, 3)]:  # 2^24 states exceed the memory limit
     print(run(*args))

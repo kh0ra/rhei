@@ -1,14 +1,14 @@
 """
-interop_kyberpy.py — bizim mlkem.py ile kyber-py'yi birbirine karşı sınar.
+interop_kyberpy.py: tests our mlkem.py and kyber-py against each other.
 
-Çalıştırma (fluid-v04.zip içindeki proto/ klasöründe):
+Run (in the proto/ folder inside fluid-v04.zip):
     python3.11 interop_kyberpy.py
-(kyber-py hangi Python'a kurulduysa onunla çalıştır; pip uyarısı python3.11'i gösteriyor.)
+(run it with whichever Python kyber-py was installed into; the pip warning points to python3.11.)
 
-Üç sınama:
-  1. kyber-py anahtar üretir  → biz kapsülleriz → kyber-py açar
-  2. biz anahtar üretiriz      → kyber-py kapsüller → biz açarız
-  3. (varsa) aynı tohumlarla deterministik üretim: anahtarlar bayt bayt aynı mı
+Three tests:
+  1. kyber-py generates a key  → we encapsulate → kyber-py decapsulates
+  2. we generate a key         → kyber-py encapsulates → we decapsulate
+  3. (if available) deterministic generation from the same seeds: are the keys byte-for-byte identical
 """
 import secrets
 import mlkem
@@ -20,15 +20,15 @@ N = 25
 for name, kp in SETS.items():
     ok1 = ok2 = 0
     for _ in range(N):
-        ek, dk = kp.keygen()                       # kyber-py anahtarı
-        K, c = mlkem.encaps(ek, name)              # bizim kapsülleme
-        ok1 += kp.decaps(dk, c) == K               # kyber-py açar
+        ek, dk = kp.keygen()                       # kyber-py key
+        K, c = mlkem.encaps(ek, name)              # our encapsulation
+        ok1 += kp.decaps(dk, c) == K               # kyber-py decapsulates
 
-        ek2, dk2 = mlkem.keygen(name)              # bizim anahtar
-        K2, c2 = kp.encaps(ek2)                    # kyber-py kapsüller
-        ok2 += mlkem.decaps(dk2, c2, name) == K2   # biz açarız
+        ek2, dk2 = mlkem.keygen(name)              # our key
+        K2, c2 = kp.encaps(ek2)                    # kyber-py encapsulates
+        ok2 += mlkem.decaps(dk2, c2, name) == K2   # we decapsulate
 
-    det = "atlandı (kyber-py iç fonksiyonu yok)"
+    det = "skipped (kyber-py has no internal function)"
     fn = getattr(kp, "_keygen_internal", None)
     if fn:
         same = 0
@@ -37,5 +37,5 @@ for name, kp in SETS.items():
             same += fn(d, z) == mlkem.keygen_internal(d, z, name)
         det = f"{same}/{N}"
 
-    print(f"{name:12s} kyber-py→biz→kyber-py {ok1}/{N} | biz→kyber-py→biz {ok2}/{N} | "
-          f"deterministik aynı anahtar {det}")
+    print(f"{name:12s} kyber-py→us→kyber-py {ok1}/{N} | us→kyber-py→us {ok2}/{N} | "
+          f"deterministic same key {det}")

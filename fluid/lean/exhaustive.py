@@ -1,17 +1,17 @@
-"""Teorem 6.1 icin tuketici sinama (kucuk parametreler, l = 1 bit).
-Her rastgele saldirgan yapisi icin: kosul saglaniyorsa K^e'nin, gorusun her
-degeri icin tam olarak yari yariya 0/1 oldugunu sayarak dogrular."""
+"""Exhaustive check for Theorem 6.1 (small parameters, l = 1 bit).
+For every random adversary structure: if the condition holds, it verifies by counting
+that K^e, for every value of the view, is exactly half 0 and half 1."""
 import itertools, random, sys
 from collections import defaultdict
 
 def run(c, epochs, n, m, trials, seed):
     rng = random.Random(seed)
-    nsh = n + m                      # kanal sayisi (yollar + dugumler)
-    width = c + 1                    # pay basina blok (l = 1)
+    nsh = n + m                      # number of channels (paths + hubs)
+    width = c + 1                    # blocks per share (l = 1)
     nbits = epochs * nsh * width
     ok = viol = cond_true = cond_false = dep_when_false = 0
     for _ in range(trials):
-        # leak[x][k]: epok x'te kanal k sizdiriyor mu
+        # leak[x][k]: does channel k leak in epoch x
         leak = [[rng.random() < 0.6 for _ in range(nsh)] for _ in range(epochs + 1)]
         E = {x for x in range(1, epochs + 1) if rng.random() < 0.2}
         e = rng.randint(1, epochs)
@@ -28,7 +28,7 @@ def run(c, epochs, n, m, trials, seed):
                 for s in sh[x]:
                     for t in range(width):
                         F[x][t] ^= s[t]
-            R = {0: [0] * (c + 1)}   # R[x][t], t = 1..c ; indeks 0 kullanilmaz
+            R = {0: [0] * (c + 1)}   # R[x][t], t = 1..c ; index 0 is unused
             K = {}
             for x in range(1, epochs + 1):
                 prev = R[x - 1]
@@ -58,8 +58,8 @@ def run(c, epochs, n, m, trials, seed):
         else:
             cond_false += 1
             if not indep: dep_when_false += 1
-    return dict(c=c, epochs=epochs, n=n, m=m, kosul_dogru=cond_true, dogrulandi=ok,
-                IHLAL=viol, kosul_yanlis=cond_false, bagimli=dep_when_false)
+    return dict(c=c, epochs=epochs, n=n, m=m, cond_true=cond_true, verified=ok,
+                violations=viol, cond_false=cond_false, dependent=dep_when_false)
 
 if __name__ == '__main__':
     print(run(c=0, epochs=3, n=2, m=1, trials=60, seed=1))
