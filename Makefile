@@ -2,11 +2,11 @@ PYTHON ?= python3
 VENV_PYTHON ?= .venv/bin/python
 KYBER_PYTHON ?= python3
 
-.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-hndl check-oqs check-lean check-interop check-rust check-dualring
+.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-hndl check-oqs check-lean check-interop check-rust check-dualring check-eprint
 
-check: check-fluid check-fluid-real check-rhei check-hndl check-dualring check-oqs check-lean
+check: check-fluid check-fluid-real check-rhei check-hndl check-dualring check-eprint check-oqs check-lean
 
-check-pure: check-fluid check-rhei-ideal check-hndl check-dualring
+check-pure: check-fluid check-rhei-ideal check-hndl check-dualring check-eprint
 
 check-fluid:
 	$(PYTHON) -I fluid/check/mlkem_acvp.py fluid/check/acvp fluid/proto
@@ -37,6 +37,9 @@ check-hndl:
 
 check-dualring:
 	$(PYTHON) dualring/check/dual_ring.py
+
+check-eprint:
+	$(PYTHON) eprint/make_package.py --check
 
 check-oqs:
 	$(VENV_PYTHON) hndl/check/sizes_oqs.py

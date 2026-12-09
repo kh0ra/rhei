@@ -81,6 +81,7 @@ started by hand.
 | `hndl/check/`, `hndl/lean/` | Exhaustive secrecy and allocation checks; Lean 4 arithmetic core |
 | `dualring/` | The dual-ring note and its check |
 | `rust/rhei-kem/` | The Rust crate with its tests and interoperability tools |
+| `eprint/` | Titles, abstracts, categories and keywords of the English editions for a submission to the IACR Cryptology ePrint Archive, generated from the papers; what the archive asks for |
 
 ## License
 
