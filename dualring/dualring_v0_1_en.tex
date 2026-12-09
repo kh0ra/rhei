@@ -127,7 +127,7 @@ the tag Proved, and with it Correction 2, the verdict and the abstract said that
 common error gives a mixed ring break depth 1 whether the two sides of the secret are
 independent or not. Proposition~\ref{prop:mixed}(d) gives this only when the
 error-free equations have full rank. With independent sides one sample has
-$N-|\mathrm{supp}(e)|$ such equations for $N$ unknowns, so it cannot; two samples of
+$M-|\mathrm{supp}(e)|$ such equations for $M$ unknowns, so it cannot; two samples of
 one secret can. The statements are narrowed, and the case of one sample is listed as
 open. (The reason given here was wrong; see Correction 7.)
 
@@ -142,7 +142,7 @@ Lemma~\ref{lem:shared} now proves that it never is.
 \paragraph{Other changes.} Lemma~\ref{lem:shared} gives the resultant as a product
 over the roots of $x^n+1$, with the bound $3^n$. Proposition~\ref{prop:fallen} is
 new: after the first ring has fallen, the second faces the problem of its ring with a
-secret of low entropy; this makes the first open problem precise and connects it with
+secret of reduced entropy (by Correction~8 its errors lose entropy as well); this makes the first open problem precise and connects it with
 earlier work \cite{BBPS19}. The definitions say from which distributions the errors of
 each degree and the mixed samples are drawn. The check program tests the identity
 behind Proposition~\ref{prop:marginal}, the new proposition, the claim on the fixed
