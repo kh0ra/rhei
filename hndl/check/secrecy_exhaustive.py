@@ -175,6 +175,27 @@ def check_used_symbols(prime, max_paths):
     return cases
 
 
+def tier_schemes(prime, paths, recorded, leak, everlasting, dividend):
+    units = [[int(j == i) for j in range(paths)] for i in range(paths)]
+    found = 0
+    for entries in itertools.product(range(prime), repeat=(everlasting + dividend) * paths):
+        keys = [list(entries[k * paths:(k + 1) * paths]) for k in range(everlasting + dividend)]
+        if not all(rank([units[i] for i in leaked] + keys, prime) == leak + everlasting + dividend
+                   for leaked in itertools.combinations(range(paths), leak)):
+            continue
+        if all(rank([units[i] for i in read] + keys[everlasting:] + keys[:everlasting], prime)
+               == rank([units[i] for i in read] + keys[everlasting:], prime) + everlasting
+               for read in itertools.combinations(range(paths), recorded)):
+            found += 1
+    return found
+
+
+def check_tiers():
+    assert tier_schemes(2, 3, 2, 1, 1, 0) > 0 and tier_schemes(3, 3, 2, 1, 1, 0) > 0
+    assert tier_schemes(2, 3, 2, 1, 1, 1) == 0 and tier_schemes(3, 3, 2, 1, 1, 1) == 0
+    assert tier_schemes(3, 4, 2, 1, 2, 1) == 0 and tier_schemes(3, 4, 2, 1, 1, 2) == 0
+
+
 def is_mds(matrix, prime):
     return all(rank([[row[j] for j in chosen] for row in matrix], prime) == len(matrix)
                for chosen in itertools.combinations(range(len(matrix[0])), len(matrix)))
@@ -218,6 +239,9 @@ if __name__ == "__main__":
     used = check_used_symbols(5, 4) + check_used_symbols(7, 5)
     print(f"used symbols: {used} leak sets; jointly secret exactly while leaks <= unused coefficients, "
           f"and then each one stays secret when all the others are known")
+    check_tiers()
+    print("tiers: with 3 and 4 paths over F_2 and F_3 no linear scheme with one symbol per path "
+          "lies beyond the line of separate sharings")
     stream = sum(check_streaming(prime) for prime in (7, 11, 13))
     print(f"streaming generator: {stream} prefixes are MDS and causal")
     print(f"streaming, enumeration: {check_streaming_enumeration()} inputs, keys independent of any 2 recorded")
