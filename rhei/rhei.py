@@ -1,10 +1,11 @@
 """
-rhei.py: Rhei, a dialectic KEM with a learned threshold (prototype v0.1)
+rhei.py: Rhei, a dialectic KEM with an adaptive threshold (prototype v0.2)
 
 In every epoch the session secret S is shared with k_x-of-n Shamir; each share is
-encapsulated under a structurally different KEM family. k_x is chosen by an online
-learning algorithm (Hedge) that is updated by authenticated signals, and it never
-drops below the security floor k_min.
+encapsulated under a structurally different KEM family. k_x is computed by a
+deterministic rule from chained status bulletins signed by a board of authorities:
+the smallest usable threshold whose residual break depth is still tau*. The Hedge
+learner of v0.1 is kept as a baseline only.
 
 RESEARCH CODE. The ML-KEM component is real (FIPS 203, NIST ACVP 240/240).
 FrodoKEM, sntrup761, HQC and Classic McEliece are real components through liboqs
