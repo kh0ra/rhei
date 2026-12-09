@@ -1,8 +1,18 @@
 {
- "aileler": {
+ "auxiliary": {
+  "liboqs-kats.json": {
+   "download_sha256": "172820c5d6410fe7b5957315fc212d4dd818113cad958f0e35d3af85cb61a62e",
+   "source": "https://raw.githubusercontent.com/open-quantum-safe/liboqs/0.16.0/tests/KATs/kem/kats.json"
+  },
+  "pqclean-mceliece460896-META.yml": {
+   "download_sha256": "818efa08bd176bdd0f7054a1a97c3765720c694fd7a57d19ffa3790007aa3639",
+   "source": "https://raw.githubusercontent.com/PQClean/PQClean/1eacfdafc15ddc5d5759d0b85b4cef26627df181/crypto_kem/mceliece460896/META.yml"
+  }
+ },
+ "families": {
   "Classic-McEliece-460896": {
-   "arsiv_uyesi": "mceliece-kat-20221023/KAT/kem/mceliece460896/kat_kem.rsp",
-   "bloklar": [
+   "archive_member": "mceliece-kat-20221023/KAT/kem/mceliece460896/kat_kem.rsp",
+   "blocks": [
     "03124a66e44aea18a3c1fcd63be22f2217ec5514b7d84166b1da71094c251769",
     "0ef5b06baf5b9886acd5a353e3572778f20ce82b0ff42eb164154dbd34b9ee59",
     "f8064c2c6ac1247aac5e4dd3cbe9bfb441bcd60e7df13fe7f1ee22e4c0ec6f06",
@@ -14,17 +24,17 @@
     "ef2140e0ec84a8024bf8a11d4ad3b3557aa8cf4e5afdbdfd7ac2d0b44f98ce9b",
     "40a45b7e024f70deac34d0355471082956cc13291f7b245f884936e5655edc7f"
    ],
-   "indirilen": "mceliece-kat-20221023.tar.gz",
-   "indirilen_sha256": "e63963668d05b78c37bf33994579a12e5792ca086d8d7f2a65df1abc3739dbc3",
-   "kaynak": "https://classic.mceliece.org/nist/mceliece-kat-20221023.tar.gz",
-   "liboqs_tek": "03124a66e44aea18a3c1fcd63be22f2217ec5514b7d84166b1da71094c251769",
-   "liboqs_tum": "9aa66c72b1e53ae09faf8f8d3e91d9bb94fddc9b0f6e2f93d6626489eb74186a",
+   "download": "mceliece-kat-20221023.tar.gz",
+   "download_sha256": "e63963668d05b78c37bf33994579a12e5792ca086d8d7f2a65df1abc3739dbc3",
+   "liboqs_all": "9aa66c72b1e53ae09faf8f8d3e91d9bb94fddc9b0f6e2f93d6626489eb74186a",
+   "liboqs_single": "03124a66e44aea18a3c1fcd63be22f2217ec5514b7d84166b1da71094c251769",
+   "official_matches_liboqs": true,
    "pqclean_nistkat": "03124a66e44aea18a3c1fcd63be22f2217ec5514b7d84166b1da71094c251769",
    "prng": "nist-ctr-drbg",
-   "resmi_liboqs_ayni": true
+   "source": "https://classic.mceliece.org/nist/mceliece-kat-20221023.tar.gz"
   },
   "FrodoKEM-976-SHAKE": {
-   "bloklar": [
+   "blocks": [
     "4699638b07d1831a4c90719c8c5a2112d48fedc8a997ee2f2b52038fc1dde6f2",
     "22b977566da0bbc97d131beee64c2b766184bf6c713909a564b28e99568aa143",
     "2b4f712741a853840327f427511e13b4d615b693f103f0d3d71b97d9172d49c0",
@@ -126,16 +136,16 @@
     "c503a6b71ff1040419e87a200e34d0ea53a0b42861b06aa3c71734161da213c6",
     "563c210b7da5025d5eb536df04ad78aca52a5b68b7efc056103b2bb709bc89ff"
    ],
-   "indirilen": "frodo976shake.rsp",
-   "indirilen_sha256": "e29858b32dbd88f926e2a45d3d464812642e1df7cd45fcf9c3db4b4c683f45f0",
-   "kaynak": "https://raw.githubusercontent.com/microsoft/PQCrypto-LWEKE/a2f9dec8917ccc3464b3378d46b140fa7353320d/FrodoKEM/KAT/PQCkemKAT_31296_shake.rsp",
-   "liboqs_tek": "4699638b07d1831a4c90719c8c5a2112d48fedc8a997ee2f2b52038fc1dde6f2",
-   "liboqs_tum": "57a952206ee7058482b5490b8f18c5e6ac43d6ffc416639e4dcf8926f1f8ed9c",
+   "download": "frodo976shake.rsp",
+   "download_sha256": "e29858b32dbd88f926e2a45d3d464812642e1df7cd45fcf9c3db4b4c683f45f0",
+   "liboqs_all": "57a952206ee7058482b5490b8f18c5e6ac43d6ffc416639e4dcf8926f1f8ed9c",
+   "liboqs_single": "4699638b07d1831a4c90719c8c5a2112d48fedc8a997ee2f2b52038fc1dde6f2",
+   "official_matches_liboqs": true,
    "prng": "nist-ctr-drbg",
-   "resmi_liboqs_ayni": true
+   "source": "https://raw.githubusercontent.com/microsoft/PQCrypto-LWEKE/a2f9dec8917ccc3464b3378d46b140fa7353320d/FrodoKEM/KAT/PQCkemKAT_31296_shake.rsp"
   },
   "HQC-3": {
-   "bloklar": [
+   "blocks": [
     "b88d4cfe517446854b5d3c85e6602518a526c5eb95571348ce4ab5915faa05b6",
     "95fcc3f836586325672c10f4a73db6023b691e027e8b08aeaa1511f046d1544f",
     "2501748116a7efc0dac6c85cfd5cd84cbf81f831e443e463ad50f168b022468a",
@@ -237,17 +247,16 @@
     "ae187494d47d9fb2c1bcf705beba95489d76659ce70b0857c0d2298ef396b0cf",
     "638a3bc321adebdc2b34f127d312c279f347fbab2df192cafcdd1e7619637d99"
    ],
-   "indirilen": "hqc3.rsp",
-   "indirilen_sha256": "edbb4725ddc4e882fea460c9d04ca6499266be3d6cacd2909c05c744fc45901b",
-   "kaynak": "https://gitlab.com/pqc-hqc/hqc/-/raw/161cd4fdf6b4a5198cf40b3a1243f9f27f13e03d/kats/ref/hqc-3/PQCkemKAT_4602.rsp",
-   "liboqs_tek": "b88d4cfe517446854b5d3c85e6602518a526c5eb95571348ce4ab5915faa05b6",
-   "liboqs_tum": "afe6382bfec5426317ca6c986731433fafb95bc08cc6d0b273c3736fcd8b3205",
+   "download": "hqc3.rsp",
+   "download_sha256": "edbb4725ddc4e882fea460c9d04ca6499266be3d6cacd2909c05c744fc45901b",
+   "liboqs_all": "afe6382bfec5426317ca6c986731433fafb95bc08cc6d0b273c3736fcd8b3205",
+   "liboqs_single": "b88d4cfe517446854b5d3c85e6602518a526c5eb95571348ce4ab5915faa05b6",
+   "official_matches_liboqs": true,
    "prng": "hqc-shake256",
-   "resmi_liboqs_ayni": true
+   "source": "https://gitlab.com/pqc-hqc/hqc/-/raw/161cd4fdf6b4a5198cf40b3a1243f9f27f13e03d/kats/ref/hqc-3/PQCkemKAT_4602.rsp"
   },
   "sntrup761": {
-   "acma_dosyasi": "sntrup761_acma.rsp",
-   "bloklar": [
+   "blocks": [
     "2eba10673b9077530ba9c063d22f2534e415a6da42985c333c6baee133cc0ff1",
     "966f99907effda383b4e0cff90d6c0407fccd7f3d0f8702d2400bac7bda0e769",
     "edb15296c188ae2f394b40506cef6731d098595679cb20a9ed3160f32dd04a28",
@@ -349,23 +358,14 @@
     "f054cde9c095fc70d83054492a41f3820207eb4d52eb0b31a57e8e3d5b414c65",
     "292075d04a0cfa0f4a6575a12fd2a0ae741d43852401c7ab93a298e7bb1b7fd3"
    ],
-   "indirilen": "sntrup761.rsp.html",
-   "indirilen_sha256": "347e53921848a218889766714cabeee0dde308a33711b879c75ed2253be8e749",
-   "kaynak": "https://ntruprime.cr.yp.to/nist/ntruprime-20201007/KAT/kem/sntrup761/kat_kem.rsp.html",
-   "liboqs_tek": "afc42c3a5b10f4ef69654250097ebda9b9564570f4086744b24a6daf2bd1f89a",
-   "liboqs_tum": "36e1e53d4e6e295e8fb804449958ad9a3719aa350e91933c65791b9117382d57",
+   "decaps_file": "sntrup761_decaps.rsp",
+   "download": "sntrup761.rsp.html",
+   "download_sha256": "347e53921848a218889766714cabeee0dde308a33711b879c75ed2253be8e749",
+   "liboqs_all": "36e1e53d4e6e295e8fb804449958ad9a3719aa350e91933c65791b9117382d57",
+   "liboqs_single": "afc42c3a5b10f4ef69654250097ebda9b9564570f4086744b24a6daf2bd1f89a",
+   "official_matches_liboqs": false,
    "prng": "nist-ctr-drbg",
-   "resmi_liboqs_ayni": false
-  }
- },
- "yardimci": {
-  "liboqs-kats.json": {
-   "indirilen_sha256": "172820c5d6410fe7b5957315fc212d4dd818113cad958f0e35d3af85cb61a62e",
-   "kaynak": "https://raw.githubusercontent.com/open-quantum-safe/liboqs/0.16.0/tests/KATs/kem/kats.json"
-  },
-  "pqclean-mceliece460896-META.yml": {
-   "indirilen_sha256": "818efa08bd176bdd0f7054a1a97c3765720c694fd7a57d19ffa3790007aa3639",
-   "kaynak": "https://raw.githubusercontent.com/PQClean/PQClean/1eacfdafc15ddc5d5759d0b85b4cef26627df181/crypto_kem/mceliece460896/META.yml"
+   "source": "https://ntruprime.cr.yp.to/nist/ntruprime-20201007/KAT/kem/sntrup761/kat_kem.rsp.html"
   }
  }
 }

@@ -36,7 +36,7 @@ def deterministic_rng(read):
         yield
     finally:
         if _native.OQS_randombytes_switch_algorithm(b"system") != 0:
-            raise RuntimeError("liboqs sistem rastgelelik kaynağına geri dönülemedi")
+            raise RuntimeError("could not switch liboqs back to the system random source")
 
 
 class OQSComponent:

@@ -1,16 +1,16 @@
 """
-rhei.py — Rhei: öğrenen eşikli diyalektik KEM (prototip v0.1)
+rhei.py: Rhei, a dialectic KEM with a learned threshold (prototype v0.1)
 
-Her epokta oturum sırrı S, k_x-de-n Shamir ile paylaşılır; her pay yapısı farklı
-bir KEM ailesiyle kapsüllenir. k_x, kimliği doğrulanmış sinyallerle güncellenen
-bir çevrimiçi öğrenme algoritmasıyla (Hedge) seçilir ve hiçbir zaman güvenlik
-tabanı k_min'in altına inmez.
+In every epoch the session secret S is shared with k_x-of-n Shamir; each share is
+encapsulated under a structurally different KEM family. k_x is chosen by an online
+learning algorithm (Hedge) that is updated by authenticated signals, and it never
+drops below the security floor k_min.
 
-ARAŞTIRMA KODUDUR. ML-KEM bileşeni gerçektir (FIPS 203, NIST ACVP 240/240).
-FrodoKEM, sntrup761, HQC ve Classic McEliece liboqs üzerinden gerçek bileşendir
-(oqs_components.py; resmî vektörler check/kat_oqs.py). İzojeni bileşeni ideal KEM
-olarak soyutlanmıştır. RHEI_IDEAL=1 verilirse liboqs bileşenleri de ideal olur.
-Sabit zamanlı değildir.
+RESEARCH CODE. The ML-KEM component is real (FIPS 203, NIST ACVP 240/240).
+FrodoKEM, sntrup761, HQC and Classic McEliece are real components through liboqs
+(oqs_components.py; official vectors in check/kat_oqs.py). The isogeny component is
+abstracted as an ideal KEM. With RHEI_IDEAL=1 the liboqs components become ideal too.
+Not constant time.
 """
 from __future__ import annotations
 import hashlib, itertools, math, os, secrets
@@ -23,11 +23,11 @@ if not IDEAL_ONLY:
         import oqs_components
     except ImportError as missing:
         raise ImportError(
-            "liboqs-python bulunamadı. Gerçek bileşenler için proje sanal ortamıyla çalıştırın "
-            "(../.venv/bin/python); yalnız ideal bileşenlerle çalışmak için RHEI_IDEAL=1 verin."
+            "liboqs-python not found. Run with the project virtual environment for real "
+            "components (../.venv/bin/python), or set RHEI_IDEAL=1 for ideal components only."
         ) from missing
 
-# ------------------------------------------------------------------ yardımcılar
+# ------------------------------------------------------------------ helpers
 def xor(a, b): return bytes(x ^ y for x, y in zip(a, b))
 def shake(*parts, n=32):
     m = hashlib.shake_256()
@@ -73,8 +73,8 @@ def shamir_recover(pts):
         for q in range(L): out[q] ^= _gmul(pts[xi][q], lam)
     return bytes(out)
 
-# ------------------------------------------------------------------ bileşen KEM'ler
-BREAK_LOG = []   # simülasyon: kırılmış ailelerin kapsüllenen anahtarları saldırgana gider
+# ------------------------------------------------------------------ component KEMs
+BREAK_LOG = []   # simulation: encapsulated keys of broken families go to the adversary
 
 class MLKEMComponent:
     real = True
@@ -84,7 +84,7 @@ class MLKEMComponent:
     def decaps(self, sk, c): return mlkem.decaps(sk, c, self.name)
 
 class IdealComponent:
-    """İdeal KEM: kapsüllenen anahtar, aile kırılmadıkça yalnızca sk sahibine açıktır."""
+    """Ideal KEM: the encapsulated key is known only to the sk holder unless the family is broken."""
     real = False
     _store = {}
     def __init__(self, name): self.name = name
@@ -95,24 +95,24 @@ class IdealComponent:
         IdealComponent._store[(pk, c)] = K
         return K, c
     def decaps(self, sk, c):
-        return IdealComponent._store.get((sk, c), shake(b"ret", sk, c))  # örtük ret
+        return IdealComponent._store.get((sk, c), shake(b"reject", sk, c))  # implicit rejection
 
 def _liboqs_component(name):
     return IdealComponent(name) if IDEAL_ONLY else oqs_components.OQSComponent(name)
 
-# Yapı ekseni: her ailenin öldürücü kümesi (bilinen keşif olayları)
+# Structure axis: the kill set of each family (known discovery events)
 PORTFOLIO = [
-    (MLKEMComponent("ML-KEM-768"), {"genel-kafes", "modül/devirli-yapı"}),
-    (_liboqs_component("FrodoKEM-976-SHAKE"), {"genel-kafes"}),
-    (_liboqs_component("sntrup761"), {"genel-kafes", "NTRU-Prime-yapısı"}),
-    (_liboqs_component("HQC-3"), {"genel-kod", "yarı-devirli-kod"}),
-    (_liboqs_component("Classic-McEliece-460896"), {"genel-kod", "Goppa-ayırt-edici"}),
-    (IdealComponent("izojeni"),     {"izojeni-yapısı"}),
+    (MLKEMComponent("ML-KEM-768"), {"generic-lattice", "module/cyclic-structure"}),
+    (_liboqs_component("FrodoKEM-976-SHAKE"), {"generic-lattice"}),
+    (_liboqs_component("sntrup761"), {"generic-lattice", "NTRU-Prime-structure"}),
+    (_liboqs_component("HQC-3"), {"generic-code", "quasi-cyclic-code"}),
+    (_liboqs_component("Classic-McEliece-460896"), {"generic-code", "Goppa-distinguisher"}),
+    (IdealComponent("isogeny"),     {"isogeny-structure"}),
 ]
 
 def tau_k(kill_sets, k):
-    """Eşikli kırılma derinliği: en az k ailenin öldürücü kümesini vuran en küçük
-    keşif kümesinin boyutu (kaba kuvvet; küçük portföyler için)."""
+    """Threshold break depth: the size of the smallest discovery set that hits the kill
+    sets of at least k families (brute force; for small portfolios)."""
     events = sorted(set().union(*kill_sets))
     for size in range(0, len(events) + 1):
         for D in itertools.combinations(events, size):
@@ -125,13 +125,13 @@ def tau_k(kill_sets, k):
 class RheiCiphertext:
     x: int
     k: int
-    parts: list          # [(c_i, body_i) ya da None]
+    parts: list          # [(c_i, body_i) or None]
     tag: bytes
 
 def _bind(x, k, parts):
-    """Anahtar ve etiket, KEM şifreli metinlerine (c_i) bağlanır, pay gövdelerine
-    değil: bozuk bir gövde yalnızca yanlış bir pay üretir ve etiket aramasında
-    elenir; c_i'ler bağlı olduğu için bileşen karıştırma saldırısı kapalıdır."""
+    """The key and the tag are bound to the KEM ciphertexts (c_i), not to the share
+    bodies: a corrupted body only yields a wrong share and is filtered out by the tag
+    search; because the c_i are bound, the component mix-and-match attack is closed."""
     return sha3(b"rhei-ct", x, k, *[p[0] for p in parts])
 
 def rhei_encaps(comps, pks, x, k):
@@ -142,7 +142,7 @@ def rhei_encaps(comps, pks, x, k):
     for i, (comp, pk) in enumerate(zip(comps, pks)):
         K_i, c_i = comp.encaps(pk)
         BREAK_LOG.append((x, comp.name, K_i, c_i))
-        body = xor(shares[i], shake(b"rhei-pay", x, i, k, n, K_i))
+        body = xor(shares[i], shake(b"rhei-share", x, i, k, n, K_i))
         parts.append((c_i, body))
     h = _bind(x, k, parts)
     key = shake(b"rhei-key", S, h)
@@ -150,12 +150,12 @@ def rhei_encaps(comps, pks, x, k):
     return key, RheiCiphertext(x, k, parts, tag)
 
 def rhei_decaps(comps, sks, ct: RheiCiphertext, unavailable=frozenset()):
-    """Erişilebilir bileşenlerden payları çıkarır; etiketi tutan bir k-altkümesi
-    bulana dek dener (bozuk payları ayıklayan sağlam çözme)."""
+    """Recovers the shares from the reachable components and tries k-subsets until one
+    verifies the tag (robust decoding that filters out corrupted shares)."""
     n = len(comps)
     full = [p for p in ct.parts]
     if any(p is None for p in full):
-        raise ValueError("eksik bileşen metni: taşıma hatası, yeniden gönderim gerekir")
+        raise ValueError("missing component ciphertext: transport error, retransmission needed")
     h = _bind(ct.x, ct.k, full)
     shares = {}
     for i, (comp, sk) in enumerate(zip(comps, sks)):
@@ -163,41 +163,41 @@ def rhei_decaps(comps, sks, ct: RheiCiphertext, unavailable=frozenset()):
             continue
         c_i, body = full[i]
         K_i = comp.decaps(sk, c_i)
-        shares[i + 1] = xor(body, shake(b"rhei-pay", ct.x, i, ct.k, n, K_i))
+        shares[i + 1] = xor(body, shake(b"rhei-share", ct.x, i, ct.k, n, K_i))
     if len(shares) < ct.k:
-        raise ValueError(f"yetersiz sağlıklı bileşen: {len(shares)} < k={ct.k}")
+        raise ValueError(f"not enough healthy components: {len(shares)} < k={ct.k}")
     for sub in itertools.combinations(sorted(shares), ct.k):
         S = shamir_recover({j: shares[j] for j in sub})
         if sha3(b"rhei-tag", S, h)[:16] == ct.tag:
             return shake(b"rhei-key", S, h)
-    raise ValueError("hiçbir k-altkümesi etiketi doğrulamadı")
+    raise ValueError("no k-subset verified the tag")
 
-# ------------------------------------------------------------------ yetkili sinyaller
+# ------------------------------------------------------------------ authority signals
 class Authorities:
-    """t-de-N yetkili kurul; her sinyal t farklı hash tabanlı imza ister."""
+    """t-of-N authority board; every signal needs t distinct hash-based signatures."""
     def __init__(self, N=3, t=2, height=6):
         self.signers = [hashsig.Signer(height) for _ in range(N)]
         self.roots = [s.root for s in self.signers]
         self.t = t
     def issue(self, sig_type, comp_idx, x, who=None):
-        msg = sha3(b"rhei-sinyal", sig_type, comp_idx, x)
+        msg = sha3(b"rhei-signal", sig_type, comp_idx, x)
         idxs = who if who is not None else range(self.t)
-        return {"tür": sig_type, "bileşen": comp_idx, "x": x,
-                "imzalar": [(j, self.signers[j].sign(msg)) for j in idxs]}
+        return {"type": sig_type, "component": comp_idx, "x": x,
+                "signatures": [(j, self.signers[j].sign(msg)) for j in idxs]}
 
 def verify_signal(sig, roots, t):
-    msg = sha3(b"rhei-sinyal", sig["tür"], sig["bileşen"], sig["x"])
-    good = {j for j, s in sig.get("imzalar", [])
+    msg = sha3(b"rhei-signal", sig["type"], sig["component"], sig["x"])
+    good = {j for j, s in sig.get("signatures", [])
             if 0 <= j < len(roots) and hashsig.verify(roots[j], msg, s)}
     return len(good) >= t
 
-# ------------------------------------------------------------------ öğrenen eşik
+# ------------------------------------------------------------------ learned threshold
 @dataclass
 class ThresholdLearner:
-    """Hedge (çarpımsal ağırlıklar) — uzmanlar k ∈ {k_min..n}.
-    Kayıp: gizlilik  α·[b+μ ≥ k]  +  erişilebilirlik  β·[f > n−k], [0,1]'e normalize.
-    b: doğrulanmış kırılma sayısı, f: doğrulanmış kullanım dışı/şema hatası sayısı,
-    μ: açıklanmamış kırılmalar için güvenlik payı."""
+    """Hedge (multiplicative weights); experts k in {k_min..n}.
+    Loss: secrecy  alpha*[b+mu >= k]  +  availability  beta*[f > n-k], normalised to [0,1].
+    b: number of verified breaks, f: number of verified deprecations or scheme failures,
+    mu: safety margin for undisclosed breaks."""
     n: int
     k_min: int
     T: int
@@ -213,14 +213,14 @@ class ThresholdLearner:
         return (self.alpha * (b + self.mu >= k) + self.beta * (f > self.n - k)) / (self.alpha + self.beta)
     def choose(self, coin: bytes, f_known: int):
         tot = sum(self.w.values())
-        u = int.from_bytes(sha3(b"rhei-zar", coin)[:8], "big") / 2**64 * tot
+        u = int.from_bytes(sha3(b"rhei-coin", coin)[:8], "big") / 2**64 * tot
         acc = 0.0
         for k in self.ks:
             acc += self.w[k]
             if u <= acc: break
-        cap = self.n - f_known                 # bilinen sağlıksız aileler: uygulanabilirlik
+        cap = self.n - f_known                 # known unhealthy families: feasibility
         if cap < self.k_min:
-            raise RuntimeError(f"güvenlik tabanı karşılanamıyor: sağlıklı {cap} < k_min {self.k_min}")
+            raise RuntimeError(f"security floor cannot be met: healthy {cap} < k_min {self.k_min}")
         return min(k, cap)
     def update(self, b, f):
         for k in self.ks:

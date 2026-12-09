@@ -151,29 +151,29 @@ def decapsulates_to_official_secret(name, vector):
 
 def run(reference_dir):
     self_check()
-    reference = json.load(open(os.path.join(reference_dir, "ozetler.json")))["aileler"]
+    reference = json.load(open(os.path.join(reference_dir, "digests.json")))["families"]
     total = passed = 0
     all_own_kats_match = True
     for name, entry in sorted(reference.items()):
         prng_class = PRNGS[entry["prng"]]
         master = prng_class(bytes(range(48)))
         blocks = [kat_block(name, count, master.read(48), prng_class)
-                  for count in range(len(entry["bloklar"]))]
-        own_kat_matches = (sha256_hex(blocks[0]) == entry["liboqs_tek"]
-                           and sha256_hex("\n".join(blocks)) == entry["liboqs_tum"])
+                  for count in range(len(entry["blocks"]))]
+        own_kat_matches = (sha256_hex(blocks[0]) == entry["liboqs_single"]
+                           and sha256_hex("\n".join(blocks)) == entry["liboqs_all"])
         all_own_kats_match &= own_kat_matches
-        if entry["resmi_liboqs_ayni"]:
-            mode = "tam yeniden üretim"
-            checks = [sha256_hex(block) == expected for block, expected in zip(blocks, entry["bloklar"])]
+        if entry["official_matches_liboqs"]:
+            mode = "full regeneration"
+            checks = [sha256_hex(block) == expected for block, expected in zip(blocks, entry["blocks"])]
         else:
-            mode = "kapsül açma"
+            mode = "decapsulation"
             checks = [decapsulates_to_official_secret(name, vector)
-                      for vector in decapsulation_vectors(os.path.join(reference_dir, entry["acma_dosyasi"]))]
-        print(f"{name:26s} resmî vektör ({mode}): {sum(checks)}/{len(checks)} | "
-              f"liboqs öz KAT: {'tuttu' if own_kat_matches else 'TUTMADI'}")
+                      for vector in decapsulation_vectors(os.path.join(reference_dir, entry["decaps_file"]))]
+        print(f"{name:26s} official vectors ({mode}): {sum(checks)}/{len(checks)} | "
+              f"liboqs own KAT: {'match' if own_kat_matches else 'MISMATCH'}")
         total += len(checks)
         passed += sum(checks)
-    print(f"liboqs {oqs.oqs_version()} | TOPLAM {passed}/{total}")
+    print(f"liboqs {oqs.oqs_version()} | TOTAL {passed}/{total}")
     return passed == total and all_own_kats_match
 
 

@@ -9,26 +9,26 @@ FIELDS = ("count", "seed", "pk", "sk", "ct", "ss")
 
 SOURCES = {
     "FrodoKEM-976-SHAKE": {
-        "indirilen": "frodo976shake.rsp",
-        "kaynak": "https://raw.githubusercontent.com/microsoft/PQCrypto-LWEKE/"
+        "download": "frodo976shake.rsp",
+        "source": "https://raw.githubusercontent.com/microsoft/PQCrypto-LWEKE/"
                   "a2f9dec8917ccc3464b3378d46b140fa7353320d/FrodoKEM/KAT/PQCkemKAT_31296_shake.rsp",
         "prng": "nist-ctr-drbg",
     },
     "sntrup761": {
-        "indirilen": "sntrup761.rsp.html",
-        "kaynak": "https://ntruprime.cr.yp.to/nist/ntruprime-20201007/KAT/kem/sntrup761/kat_kem.rsp.html",
+        "download": "sntrup761.rsp.html",
+        "source": "https://ntruprime.cr.yp.to/nist/ntruprime-20201007/KAT/kem/sntrup761/kat_kem.rsp.html",
         "prng": "nist-ctr-drbg",
     },
     "HQC-3": {
-        "indirilen": "hqc3.rsp",
-        "kaynak": "https://gitlab.com/pqc-hqc/hqc/-/raw/"
+        "download": "hqc3.rsp",
+        "source": "https://gitlab.com/pqc-hqc/hqc/-/raw/"
                   "161cd4fdf6b4a5198cf40b3a1243f9f27f13e03d/kats/ref/hqc-3/PQCkemKAT_4602.rsp",
         "prng": "hqc-shake256",
     },
     "Classic-McEliece-460896": {
-        "indirilen": "mceliece-kat-20221023.tar.gz",
-        "kaynak": "https://classic.mceliece.org/nist/mceliece-kat-20221023.tar.gz",
-        "arsiv_uyesi": "mceliece-kat-20221023/KAT/kem/mceliece460896/kat_kem.rsp",
+        "download": "mceliece-kat-20221023.tar.gz",
+        "source": "https://classic.mceliece.org/nist/mceliece-kat-20221023.tar.gz",
+        "archive_member": "mceliece-kat-20221023/KAT/kem/mceliece460896/kat_kem.rsp",
         "prng": "nist-ctr-drbg",
     },
 }
@@ -47,10 +47,10 @@ def sha256_hex(data):
 
 
 def response_text(raw, source):
-    if "arsiv_uyesi" in source:
+    if "archive_member" in source:
         return None
     text = raw.decode("utf-8")
-    if source["indirilen"].endswith(".html"):
+    if source["download"].endswith(".html"):
         listing = text.split("<pre>\n", 1)[1].rsplit("</pre>", 1)[0]
         text = html.unescape(listing.split("\n", 1)[1])
     return text
@@ -86,39 +86,39 @@ def decapsulation_lines(block):
 
 def main(download_dir, out_dir):
     liboqs = json.load(open(os.path.join(download_dir, "liboqs-kats.json")))
-    out = {}
+    families = {}
     for name, source in SOURCES.items():
-        path = os.path.join(download_dir, source["indirilen"])
+        path = os.path.join(download_dir, source["download"])
         raw = open(path, "rb").read()
         text = response_text(raw, source)
         if text is None:
-            text = archive_member_text(path, source["arsiv_uyesi"])
+            text = archive_member_text(path, source["archive_member"])
         found = list(blocks(text))
         digests = [sha256_hex(block.encode("ascii")) for block in found]
         entry = dict(source)
-        entry["indirilen_sha256"] = sha256_hex(raw)
-        entry["bloklar"] = digests
-        entry["liboqs_tek"] = liboqs[name]["single"]
-        entry["liboqs_tum"] = liboqs[name]["all"]
-        entry["resmi_liboqs_ayni"] = (
-            digests[0] == entry["liboqs_tek"]
-            and sha256_hex("\n".join(found).encode("ascii")) == entry["liboqs_tum"])
+        entry["download_sha256"] = sha256_hex(raw)
+        entry["blocks"] = digests
+        entry["liboqs_single"] = liboqs[name]["single"]
+        entry["liboqs_all"] = liboqs[name]["all"]
+        entry["official_matches_liboqs"] = (
+            digests[0] == entry["liboqs_single"]
+            and sha256_hex("\n".join(found).encode("ascii")) == entry["liboqs_all"])
         if name == "Classic-McEliece-460896":
             entry["pqclean_nistkat"] = pqclean_nistkat(
                 os.path.join(download_dir, "pqclean-mceliece460896-META.yml"))
             assert digests[0] == entry["pqclean_nistkat"], name
-        if not entry["resmi_liboqs_ayni"]:
-            entry["acma_dosyasi"] = f"{name}_acma.rsp"
-            open(os.path.join(out_dir, entry["acma_dosyasi"]), "w", encoding="ascii").write(
+        if not entry["official_matches_liboqs"]:
+            entry["decaps_file"] = f"{name}_decaps.rsp"
+            open(os.path.join(out_dir, entry["decaps_file"]), "w", encoding="ascii").write(
                 "".join(decapsulation_lines(block) for block in found))
-        out[name] = entry
-        durum = "aynı" if entry["resmi_liboqs_ayni"] else "FARKLI (kapsül açma vektörleri ayrıca yazıldı)"
-        print(f"{name:26s} {len(digests):3d} resmî blok; liboqs 0.16.0 yayımlı özetleriyle: {durum}")
+        families[name] = entry
+        verdict = "identical" if entry["official_matches_liboqs"] else "DIFFERENT (decapsulation vectors written)"
+        print(f"{name:26s} {len(digests):3d} official blocks; versus liboqs 0.16.0 published digests: {verdict}")
     auxiliary = {
-        name: {"kaynak": url, "indirilen_sha256": sha256_hex(open(os.path.join(download_dir, name), "rb").read())}
+        name: {"source": url, "download_sha256": sha256_hex(open(os.path.join(download_dir, name), "rb").read())}
         for name, url in AUXILIARY.items()}
-    with open(os.path.join(out_dir, "ozetler.json"), "w") as handle:
-        json.dump({"aileler": out, "yardimci": auxiliary}, handle, indent=1, sort_keys=True)
+    with open(os.path.join(out_dir, "digests.json"), "w") as handle:
+        json.dump({"families": families, "auxiliary": auxiliary}, handle, indent=1, sort_keys=True)
         handle.write("\n")
 
 
