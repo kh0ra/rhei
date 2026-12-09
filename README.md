@@ -1,6 +1,7 @@
 # Rhei: research on key establishment under diversified assumptions
 
-Three research papers with their reference code and checks, and one Rust crate.
+Three research papers and one short note, with their reference code and checks, and
+one Rust crate.
 The common idea: do not rest a key on one hardness assumption. Spread it over
 structurally different families and over several paths, and say exactly how many
 discoveries, recordings and failures the key survives.
@@ -15,6 +16,7 @@ no side-channel protection. The papers are not peer reviewed.
 | `fluid/` | Fluid Layered Key Establishment, version 0.5.2 | Two parties derive a key over several network paths bound to different KEM families and over relay hubs with one-time pads; a shift-register chain carries secrecy across epochs. |
 | `rhei/` | Rhei, version 0.3 | A KEM combiner: the session secret is shared with a threshold scheme over several KEM families, and the threshold follows signed status bulletins about broken families. |
 | `hndl/` | Harvest now, decrypt later, version 0.2.3 | A model of an adversary who records traffic today and breaks families later: how many key symbols stay secret for ever, and how to allocate paths to families. |
+| `dualring/` | The dual-ring core, version 0.1 | A short note that defines the problem of one secret in two rings with opposed algebra and proves what follows from the definition: a common secret is a weakest link, a glued secret is secret sharing by another name. No hardness claim. |
 | `rust/rhei-kem/` | none | A Rust port of the KEM layer of Rhei (unit weights) that matches the Python reference byte for byte. |
 
 Every paper exists in English and in Turkish with the same statements:
@@ -24,6 +26,7 @@ Every paper exists in English and in Turkish with the same statements:
 | Fluid | `fluid/fluid_layered_key_establishment_v0_5_en.pdf` | `fluid/akiskan_katmanli_model_v0_5.pdf` |
 | Rhei | `rhei/rhei_v0_3_en.pdf` | `rhei/rhei_v0_3.pdf` |
 | Harvest now, decrypt later | `hndl/hndl_v0_2_en.pdf` | `hndl/hndl_v0_2.pdf` |
+| The dual-ring core | `dualring/dualring_v0_1_en.pdf` | `dualring/dualring_v0_1.pdf` |
 
 The LaTeX sources are next to the PDFs. The version on the title page of a paper can
 be ahead of the number in its file name.
@@ -54,14 +57,14 @@ the same liboqs.
 
 | Command | Needs | What it runs |
 |---|---|---|
-| `make check-pure` | Python 3 | Fluid: official ML-KEM vectors, the scenarios with ideal channels in place of the liboqs families, the ramp and view checks and the mirror of the Lean statements. Rhei with ideal liboqs families: tests and the threshold, simulator, weighted rule, board and decoder checks. Harvest note: secrecy, allocation and scenario checks. |
+| `make check-pure` | Python 3 | Fluid: official ML-KEM vectors, the scenarios with ideal channels in place of the liboqs families, the ramp and view checks and the mirror of the Lean statements. Rhei with ideal liboqs families: tests and the threshold, simulator, weighted rule, board and decoder checks. Harvest note: secrecy, allocation and scenario checks. Dual-ring note: the algebra on toy parameters. |
 | `make check` | the virtual environment, Lean | Everything above, the Fluid scenarios and the Rhei tests with real components, the official vectors of the liboqs components, the component sizes, and the Lean files. |
 | `make check-interop KYBER_PYTHON=/path/to/python` | a Python with kyber-py | ML-KEM of this repository against kyber-py. |
 | `make check-rust` | Rust, liboqs, the virtual environment | The tests of the crate and the interoperability check with the Python reference in both directions. |
 
 A target passes when `make` exits with status 0. The expected last line of each
 program is listed in the README of its directory: `fluid/proto/README.md`,
-`rhei/README.md`, `hndl/README.md` and `rust/rhei-kem/README.md`.
+`rhei/README.md`, `hndl/README.md`, `dualring/README.md` and `rust/rhei-kem/README.md`.
 
 The workflow in `.github/workflows/checks.yml` runs `make check-pure` when it is
 started by hand.
@@ -76,6 +79,7 @@ started by hand.
 | `rhei/check/` | Official vectors and exhaustive checks of the rules and of the decoders |
 | `hndl/hndl.py`, `hndl/test_hndl.py` | Model code of the harvest note and its scenarios |
 | `hndl/check/`, `hndl/lean/` | Exhaustive secrecy and allocation checks; Lean 4 arithmetic core |
+| `dualring/` | The dual-ring note and its check |
 | `rust/rhei-kem/` | The Rust crate with its tests and interoperability tools |
 
 ## License

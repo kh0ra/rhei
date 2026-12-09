@@ -1,0 +1,377 @@
+% Çift halkalı çekirdek, tanım ve ilk gözlemler, v0.1
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\IfFileExists{babel-tr.ini}{\usepackage[turkish,provide=*]{babel}}{}
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\AtBeginDocument{%
+  \renewcommand{\contentsname}{İçindekiler}%
+  \renewcommand{\abstractname}{Özet}%
+  \renewcommand{\refname}{Kaynakça}%
+  \renewcommand{\proofname}{Kanıt}%
+  \renewcommand{\tablename}{Çizelge}%
+}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Teorem}[section]
+\newtheorem{lemma}[theorem]{Önsav}
+\newtheorem{proposition}[theorem]{Önerme}
+\newtheorem{corollary}[theorem]{Sonuç}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Tanım}
+\newtheorem{construction}[theorem]{Algoritma}
+\newtheorem{assumption}[theorem]{Varsayım}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Not}
+
+\newcommand{\status}[1]{\textsf{\small[#1]}}
+\newcommand{\getsr}{\leftarrow}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\Ro}{\mathrm{H}}
+\newcommand{\Go}{\mathrm{G}}
+\newcommand{\Enc}{\mathsf{Encaps}}
+\newcommand{\Dec}{\mathsf{Decaps}}
+\newcommand{\hit}{\mathrm{vur}}
+\newcommand{\cov}{\mathrm{kap}}
+\newcommand{\cM}{\mathcal{M}}
+\newcommand{\ctx}{\mathit{ctx}}
+\newcommand{\ct}{\mathit{ct}}
+\newcommand{\key}{\mathit{key}}
+\newcommand{\Adv}{\mathrm{Adv}}
+\newcommand{\sezgi}{\par\smallskip\noindent\emph{Sezgi.}\ }
+
+\setlist{itemsep=2pt,topsep=4pt}
+\emergencystretch=2em
+
+\title{Çift halkalı çekirdek\\[4pt]\large Zıt iki halkada tek sır: tanım ve ilk gözlemler}
+\author{Baturalp Güvenç}
+\date{Sürüm 0.1, 10 Aralık 2026\\[2pt]
+\small İnceleme için. Hakem denetiminden geçmemiştir; üretimde kullanılmaz. CC BY 4.0 ile lisanslıdır.}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Rhei projesinin ilk planı \cite{Rhei03} izlemediği bir yönü anıyordu: \emph{çift halkalı
+çekirdek}, yani ``tek bir sırrı cebiri zıt iki halkada kodlayan problem''. Bu not o
+sözü kesinleştirir ve yalnızca tanımdan çıkanları söyler. Zıt bir halka çiftini (biri
+tümüyle ayrışan, öteki ayrışmayan bir modülle), onları Çin kalan teoremiyle birleştiren
+halkayı ve ``tek sır'' sözünün iki okumasını tanımlıyoruz: iki halkada da görünen
+\emph{ortak} sır ve her halkanın yalnızca bir izdüşümünü gördüğü \emph{yapışık} sır.
+Şunları kanıtlıyoruz: ortak sır en zayıf halkadır, hiçbir zaman bir güvence değildir;
+yapışık biçimde karar problemi de en zayıf halkadır, arama problemi ise iki izdüşüm
+çözülünce çözülür; tek bir izdüşüm küçük bir sırrın bir kısmını belirsiz bırakır ve bu
+kısım tam olarak sayılabilir; halkalardan birinin kod, ötekinin kafes halkası olduğu
+karma biçimde kod tarafı sırrın desteğini gösterir. Hiçbir zorluk ifadesi kanıtlamıyor
+ve hiçbir parametre önermiyoruz. Projenin amacı, yani bir cebirsel yapının düşmesine
+karşı korunma bakımından yapışık çekirdek, bağımsız anahtarlı bir birleştiricinin
+yaptığını yapar; birleştirici ise yeni bir varsayım istemez. Yeni olan, bir açık
+problemler listesidir.
+\end{abstract}
+
+\section{Ne istendi}
+
+Rhei \cite{Rhei03}, bir anahtarı bir ailenin düşmesine karşı, onu bağımsız anahtarlı
+birkaç anahtar kapsülleme mekanizması arasında paylaştırarak korur; bu, çoklu şifreleme
+geleneğidir \cite{DK05}. Çift halkalı çekirdek başka bir şey ister: tek sırrı aynı anda
+iki halkada yaşayan tek bir cebirsel nesne; halkalar öyle seçilecek ki birinin cebirine
+yönelen bir saldırı ötekinde tutunacak bir şey bulamasın. İki halka doğal adaydır.
+Hatalı öğrenmenin halka biçimindeki \cite{LPR10} $\mathbb Z_q[x]/(x^n+1)$ halkası, bu
+türden bir halkanın taşıyabileceği kadar çok yapı taşır: alışılmış modüllerde
+$\mathbb Z_q$ halkasının $n$ kopyasına ayrışır. NTRU Prime \cite{BCLV17}
+$\mathbb Z_q[x]/(x^p-x-1)$ halkası ise olabildiğince az yapı taşısın diye seçilmiştir:
+modül ayrışmaz ve halka bir cisimdir.
+
+Notun üç kısmı var: tanımlar (§\ref{sec:defs}), tanımlardan çıkanlar (§\ref{sec:obs})
+ve çekirdeğin bu proje için ne olabileceği ve ne olamayacağı, açık problemlerle
+birlikte (§\ref{sec:verdict}). İfadeler temel düzeydedir. Değerleri, sözün birbirine
+zıt davranan iki okumasını ayırmalarındadır. Her ifade bir durum etiketi taşır:
+\status{Kanıtlı}, \status{Sınandı} (\texttt{check/dual\_ring.py} programının oyuncak
+parametrelerde denetlediği) ya da \status{Açık}.
+
+\section{Tanımlar}\label{sec:defs}
+
+Polinomlar kuvvet tabanında yazılır. $v\in\mathbb Z[x]$ için $\|v\|$, katsayıların
+mutlak değerce en büyüğüdür. $f$ monik olmak üzere $\mathbb Z_q[x]/(f)$ halkasının bir
+öğesi, derecesi $\deg f$ değerinden küçük ve katsayıları $(-q/2,q/2]$ aralığında olan
+temsilcisiyle özdeşleştirilir; $v\in\mathbb Z[x]$ için $v\bmod f$, tamsayılar üzerinde
+$f$ ile bölmenin kalanıdır.
+
+\begin{definition}[Zıt çift]\label{def:pair}
+$n$ ikinin bir kuvveti, $p$ ise $n<p<2n$ olan bir asal olsun; $q$,
+$q\equiv1\pmod{2n}$ olan ve $f_2=x^p-x-1$ polinomunu modülo $q$ indirgenemez bırakan
+bir asal olsun. $f_1=x^n+1$, $R_1=\mathbb Z_q[x]/(f_1)$ ve $R_2=\mathbb Z_q[x]/(f_2)$
+alalım. $(R_1,R_2)$ çiftine \emph{zıt çift} diyoruz.
+\end{definition}
+
+\begin{lemma}\label{lem:opposed}\status{Kanıtlı; Sınandı}
+Zıt bir çiftte $f_1$ polinomunun $\mathbb Z_q$ içinde $n$ ayrı kökü vardır; dolayısıyla
+$R_1\cong\mathbb Z_q^{\,n}$ olur. $R_2$, $q^p$ öğeli bir cisimdir. $f_1$ ile $f_2$
+modülo $q$ aralarında asaldır.
+\end{lemma}
+\begin{proof}
+$\mathbb Z_q^{*}$ grubu devirlidir ve mertebesi $q-1$ değerini $2n$ böler; $\zeta$,
+mertebesi $2n$ olan bir öğe olsun. O zaman $\zeta^n$ öğesinin mertebesi $2$ olur, yani
+$\zeta^n=-1$; $\zeta$ öğesinin $n$ tek kuvveti $x^n+1$ polinomunun ayrı kökleridir.
+$\mathbb Z_q[x]$ halkasının $p$ dereceli indirgenemez bir polinoma bölümü $q^p$ öğeli
+bir cisimdir. Derecesi $p\ge2$ olan indirgenemez bir polinomun kökü yoktur; bu yüzden
+doğrusal çarpanların bir çarpımıyla ortak çarpanı olamaz.
+\end{proof}
+
+\begin{definition}[Çift halka]\label{def:ring}
+Zıt bir çift için $N=n+p$ ve $R=\mathbb Z_q[x]/(f_1f_2)$ alalım. \emph{İzdüşüm},
+$\varphi:R\to R_1\times R_2$, $\varphi(a)=(a\bmod f_1,\ a\bmod f_2)$ eşlemesidir;
+$\varphi(a)$ değerinin $i$. bileşenini $a_i$ ile gösteririz.
+\end{definition}
+
+\begin{definition}[Ortak sır problemi]\label{def:common}
+$\beta\ge1$ olsun; $s\in\mathbb Z[x]$, derecesi $n$ değerinden küçük ve $\|s\|\le\beta$
+olan bir polinom olsun. Bir \emph{örnek}, $a_i$ öğeleri $R_i$ içinde tekdüze, $e_i$
+öğeleri bağımsız, derecesi $\deg f_i$ değerinden küçük ve $\|e_i\|\le\beta$ olmak üzere
+$\bigl((a_1,a_1s+e_1),(a_2,a_2s+e_2)\bigr)$ çiftidir. Arama problemi örneklerden $s$
+sırrını bulmaktır; karar problemi örnekleri $R_1^2\times R_2^2$ kümesinin tekdüze
+öğelerinden ayırmaktır.
+\end{definition}
+
+\begin{definition}[Yapışık problem]\label{def:glued}
+$s\in\mathbb Z[x]$, derecesi $N$ değerinden küçük ve $\|s\|\le\beta$ olan bir polinom
+olsun. Bir \emph{örnek}, $a$ öğesi $R$ içinde tekdüze, $e$ öğesi derecesi $N$ değerinden
+küçük ve $\|e\|\le\beta$ olmak üzere $(a,\,as+e)\in R^2$ çiftidir. Arama problemi $s$
+sırrını bulmaktır; karar problemi örnekleri $R^2$ kümesinin tekdüze öğelerinden
+ayırmaktır. $i$. \emph{izdüşüm problemi}, örneklerin yerine $R_i^2$ içindeki
+$(a_i,(as+e)_i)$ görüntülerinin konduğu ve $s\bmod f_i$ değerinin arandığı aynı
+problemdir.
+\end{definition}
+
+\begin{definition}[Karma çift halka]\label{def:mixed}
+$q$ tek bir asal, $g\in\mathbb F_2[x]$ ve $f\in\mathbb Z_q[x]$ aynı $N$ dereceli monik
+polinomlar olsun; $F\in\mathbb Z_{2q}[x]$, $F\equiv g\pmod 2$ ve $F\equiv f\pmod q$
+olan monik polinom olsun. \emph{Karma çift halka} $\mathbb Z_{2q}[x]/(F)$ halkasıdır;
+\emph{kod tarafı} $\mathbb F_2[x]/(g)$, \emph{kafes tarafı} $\mathbb Z_q[x]/(f)$
+halkasıdır. Bir örnek, $a$ tekdüze, $s$ ile $e$ ise katsayıları $\{-1,0,1\}$ içinde
+olan ve az sayıda sıfırdan farklı katsayı taşıyan öğeler olmak üzere $(a,\,as+e)$
+çiftidir.
+\end{definition}
+
+Karma halkada iki taraf, hem karakteristikte hem de küçük hatanın ne olduğunda
+ayrılır: kod tarafında, HQC'nin yarı devirli kodlarındaki \cite{NISTHQC25} gibi, az
+sayıda sıfırdan farklı katsayı; kafes tarafında küçük katsayılar.
+
+\section{Tanımlardan çıkanlar}\label{sec:obs}
+
+\begin{lemma}[İzdüşüm]\label{lem:crt}\status{Kanıtlı; Sınandı}
+$\varphi$ bir halka izomorfizmasıdır. Dolayısıyla $a$ öğesi $R$ içinde tam olarak $a_1$
+ile $a_2$ tekdüze ve bağımsızken tekdüzedir; $b=as+e$ eşitliği $R$ içinde tam olarak
+$i=1,2$ için $R_i$ içinde $b_i=a_i\,(s\bmod f_i)+(e\bmod f_i)$ eşitlikleri sağlanırken
+sağlanır.
+\end{lemma}
+\begin{proof}
+Önsav~\ref{lem:opposed} gereği $f_1$ ile $f_2$, $\mathbb Z_q$ cismi üzerinde aralarında
+asaldır ve Çin kalan teoremi izomorfizmayı verir. Birebir örten bir eşleme tekdüze
+dağılımı tekdüze dağılıma götürür. Son iddia, homomorfizmayı iki yana uygular ve
+tamsayılar üzerinde $f_i$ ile indirgemenin ardından $q$ ile indirgemenin $R_i$
+içindeki indirgeme olduğunu kullanır.
+\end{proof}
+
+\begin{lemma}[Genleşme]\label{lem:expansion}\status{Kanıtlı; Sınandı}
+$v\in\mathbb Z[x]$, derecesi $N$ değerinden küçük bir polinom olsun. O zaman
+$\|v\bmod f_1\|\le3\|v\|$ ve $\|v\bmod f_2\|\le3\|v\|$ olur ve iki sınıra da ulaşılır.
+\end{lemma}
+\begin{proof}
+$f_1$ modülünde $x^{n+j}\equiv-x^j$ ve $x^{2n+j}\equiv x^j$ olur ve $N<3n$; bu yüzden
+kalanda $x^j$ teriminin katsayısı $v_j-v_{n+j}+v_{2n+j}$ olur (derecenin ötesindeki
+katsayılar sıfırdır). $f_2$ modülünde $x^{p+j}\equiv x^{j+1}+x^j$ olur ve
+$j\le n-1\le p-2$ için iki üs de $p$ değerinin altındadır; bu yüzden kalanda $x^i$
+teriminin katsayısı $v_i+v_{p+i}+v_{p+i-1}$ olur. Her biri en çok üç katsayının işaretli
+toplamıdır ve işaretlerin uygun bir seçimi $3\|v\|$ değerini verir.
+\end{proof}
+
+\begin{proposition}[Ortak sır en zayıf halkadır]\label{prop:weakest}\status{Kanıtlı}
+Bir algoritma, Tanım~\ref{def:common} sırrını yalnızca $i$. halkanın örneklerinden
+$\varepsilon_i$ olasılıkla bulsun ya da onları tekdüzeden $\varepsilon_i$ üstünlükle
+ayırsın. O zaman aynı çalışma süresine sahip bir algoritma ortak sır arama problemini
+en az $\max(\varepsilon_1,\varepsilon_2)$ olasılıkla, karar problemini de bu üstünlükle
+çözer. Aynısı, tek bir sırrın bağımsız rastgelelik kullanan herhangi iki kodlaması için
+geçerlidir.
+\end{proposition}
+\begin{proof}
+Öteki halkanın örnekleri atılır. Karar problemi için, tekdüze örneklerin tutulan
+bileşenlerinin tekdüze olduğuna dikkat edelim.
+\end{proof}
+\sezgi Aynı sır iki kilide yazılırsa hırsız zayıf olanı açar. İkinci halka bir engel
+değil, bir fırsat ekler. Oyuncak program bu apaçık yönü doğrular: yalnızca birinci
+halkanın üç örneğinden üçlü sırlar üzerinde yapılan arama, her parametre kümesinin 60
+denemesinin hepsinde doğru sırrı verir.
+
+\begin{proposition}[Yapışık problem]\label{prop:glued}\status{Kanıtlı}
+\begin{enumerate}[label=(\alph*)]
+  \item İzdüşüm örnekleri, $a_i$ öğesi $R_i$ içinde tekdüze, $s_i=s\bmod f_i$,
+        $e_i=e\bmod f_i$, $\|s_i\|\le3\beta$ ve $\|e_i\|\le3\beta$ olmak üzere
+        $(a_i,\ a_is_i+e_i)$ biçimindedir ($3\beta<q/2$ varsayıyoruz).
+  \item \emph{Karar en zayıf halkadır.} $i$. izdüşüm probleminin örneklerini $R_i^2$
+        kümesinin tekdüze öğelerinden $\varepsilon$ üstünlükle ayıran bir algoritma,
+        yapışık örnekleri $R^2$ kümesinin tekdüze öğelerinden $\varepsilon$ üstünlükle
+        ayırır.
+  \item \emph{Aramayı iki izdüşüm çözer.} İki izdüşüm arama problemini de çözen
+        algoritmalar yapışık arama problemini çözer.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) Önsav~\ref{lem:crt} ve~\ref{lem:expansion}. (b) $\varphi$ uygulanır ve $i$. bileşen
+tutulur; Önsav~\ref{lem:crt} gereği tekdüze örnekler tekdüze kalır. (c) İki algoritma
+iki izdüşüme uygulanır ve sonuç çiftinde $\varphi$ terslenir.
+\end{proof}
+\sezgi Her halka sırrın kendi gölgesini görür. Nesneyi gürültüden ayırmak için tek bir
+gölgeyi tanımak yeter; sırrı baştan kurmak için ikisi de gerekir. Buradaki hiçbir şey,
+sırrı bulmanın iki izdüşüm probleminden zor olanı kadar zor olduğunu söylemez; bu,
+§\ref{sec:verdict} içindeki ilk açık problemdir.
+
+\begin{proposition}[Tek izdüşüm küçük bir sırrı belirlemez]\label{prop:fibre}
+\status{Kanıtlı; Sınandı}
+$q>6$ olsun; $s$, derecesi $N$ değerinden küçük ve katsayıları $\{-1,0,1\}$ içinde olan
+bir polinom olsun. $R_1$ içinde $s'\equiv s$ olan böyle $s'$ polinomlarının sayısı
+$\prod_{j<n}c_j$ olur; burada
+\[
+  c_j=\begin{cases}
+    3-|s_j-s_{n+j}| & p-n\le j<n \text{ ise},\\[2pt]
+    \#\{(u,v)\in\mathbb Z^2:\ s_j+u,\ s_{n+j}+u+v,\ s_{2n+j}+v\in\{-1,0,1\}\} & j<p-n \text{ ise}.
+  \end{cases}
+\]
+\end{proposition}
+\begin{proof}
+$d=s'-s$ farkı için $\|d\|\le2$ olur; Önsav~\ref{lem:expansion} gereği
+$\|d\bmod f_1\|\le6<q$, dolayısıyla $R_1$ içinde $d\equiv0$ olması, $f_1$ polinomunun
+$d$ polinomunu tamsayılar üzerinde bölmesi demektir: $g\in\mathbb Z[x]$, derecesi $p$
+değerinden küçük olmak üzere $d=(x^n+1)\,g$. Katsayılar karşılaştırılırsa $j<n$ için
+$d_j=g_j$; $j<p-n$ için $d_{n+j}=g_{n+j}+g_j$ ve $p-n\le j<n$ için $d_{n+j}=g_j$;
+$j<p-n$ için de $d_{2n+j}=g_{n+j}$ bulunur. Yani koordinatlar birbirini etkilemeyen
+$n$ zincire ayrılır: iki koordinatlı bir zincirde tek serbest tamsayı $u=g_j$, üç
+koordinatlı bir zincirde iki serbest tamsayı $u=g_j$, $v=g_{n+j}$ vardır ve $s'$ tam
+olarak $s+d$ polinomunun her koordinatı $\{-1,0,1\}$ içindeyken uygundur.
+\end{proof}
+\sezgi $x^n+1$ modülünün kendisi küçük bir polinomdur; bu yüzden onun küçük bir katını
+eklemek sırrı değiştirir ama birinci halkadaki gölgesini değiştirmez. Tekdüze üçlü bir
+sırda iki koordinatlı bir zincir ortalama $\tfrac13\log_23+\tfrac49\approx0{,}97$ biti
+gizli tutar. Program formülü iki oyuncak çiftin bütün üçlü sırlarında doğrular ve
+bilinmeyen kalanı ölçer: $(n,p)=(4,5)$ için $14{,}26$ bitin birinci izdüşüm verilince
+$5{,}15$, ikinci verilince $2{,}85$ biti; $(4,7)$ için $17{,}43$ bitin $7{,}66$ ve
+$2{,}85$ biti. İkinci izdüşüm için bir formülümüz yok. Yani iki gölge bağıntılıdır: her
+biri ötekini daraltır, hiçbiri ötekini sabitlemez.
+
+\begin{proposition}[Karma halka]\label{prop:mixed}\status{Kanıtlı; Sınandı}
+\begin{enumerate}[label=(\alph*)]
+  \item Katsayıların modülo $2$ ve modülo $q$ indirgenmesi, $\mathbb Z_{2q}[x]/(F)$
+        halkasından $\mathbb F_2[x]/(g)\times\mathbb Z_q[x]/(f)$ üzerine bir
+        izomorfizmadır.
+  \item Katsayıları $\{-1,0,1\}$ içinde olan $s$ için $s\bmod2$, $s$ polinomunun
+        desteğinin göstergesidir; $e\bmod2$ polinomunun Hamming ağırlığı $e$
+        polinomunun sıfırdan farklı katsayılarının sayısıdır.
+  \item Kod tarafının arama problemini çözen bir algoritma sırrın desteğini bulur. O
+        zaman kafes tarafında $N$ bilinmeyen katsayı yerine $|\mathrm{supp}(s)|$
+        bilinmeyen işaret kalır.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) $2$ ile $q$ aralarında asal olduğundan $\mathbb Z_{2q}\cong\mathbb Z_2\times\mathbb Z_q$;
+izomorfizma polinomlara katsayı katsayı genişler ve $F$ idealini $g$ ile $f$
+ideallerinin çarpımı üzerine götürür. (b) $-1\equiv1\pmod2$. (c) (a) gereği bir
+örneğin kod tarafı, $\mathbb F_2[x]/(g)$ üzerinde sırrı $s\bmod2$ olan bir örnektir; bu
+da (b) gereği destektir. Destek bilinince $s$, işaretleri bilinmeyen
+$|\mathrm{supp}(s)|$ tek terimlinin toplamıdır.
+\end{proof}
+\sezgi Bu, ``cebiri zıt iki halkada tek sır'' sözünün en keskin biçimidir:
+$\mathbb Z_{2q}$ üzerindeki tek bir denklem aynı anda hem bir kod çözme problemi hem bir
+kafes problemidir. Aynı zamanda Önerme~\ref{prop:weakest} sonucunun da en keskin
+biçimidir: kodu çözen, kafes sırrının çoğunu ele geçirmiş olur.
+
+\section{Çekirdek ne olabilir, ne olamaz}\label{sec:verdict}
+
+\begin{remark}[Yapışık biçimin kullanımı]\label{rem:use}
+$R$ üzerinde bir anahtar kapsülleme, $R$ halkasının karar problemine dayanmazdı; o en
+zayıf halkadır (Önerme~\ref{prop:glued}(b)). Bir ileti çiftini $(m_1,m_2)$, izdüşümleri
+$\lfloor q/2\rfloor m_1$ ve $\lfloor q/2\rfloor m_2$ olan $R$ öğesi olarak kodlar, onu
+\cite{LPR10} içindeki gibi şifreler, her izdüşümü ayrı çözer (izdüşümde her küçük öğe
+en çok üç katına büyümüştür, Önsav~\ref{lem:expansion}) ve anahtarı iki iletiden
+türetirdi. Birinci halkayı kıran bir saldırgan o zaman $m_1$ iletisini öğrenir; $m_2$
+ise ikinci halkanın onu sakladığı kadar gizli kalır. Bu, Çin kalan teoremiyle sır
+paylaşımıdır; iki pay tek bir anahtardan gelir. Parametre belirtmiyor ve bu konuda
+hiçbir şey kanıtlamıyoruz.
+\end{remark}
+
+\begin{remark}[Rhei'nin terimleriyle]\label{rem:rhei}
+Öldürücü kümelerin diliyle \cite{Rhei03,HNDL02} zıt bir çiftin iki halkası, genel
+kafeslere karşı bir keşifle birlikte, birinin yapısına karşı bir keşifle ayrı ayrı
+düşer: öldürücü kümeler $\{$genel kafes, devirli yapı$\}$ ve $\{$genel kafes,
+$x^p-x-1$ yapısı$\}$ olur ve çiftin kırılma derinliği $1$'dir. Yapışık çekirdek
+yalnızca yapısal keşiflere karşı korur. Karma bir halkanın derinliği, iki tarafının
+sırları bağımsız olsaydı, kafeslere karşı kodlar olarak $2$ olurdu; ortak sırla
+derinliği en kötü anlamda $1$'dir (Önerme~\ref{prop:mixed}).
+\end{remark}
+
+\paragraph{Hüküm.} İki halkada görünen bir sır hiçbir zaman bir güvence değildir
+(Önerme~\ref{prop:weakest}). Yapışık bir sır, bir birleştiricinin verdiği türden bir
+güvencedir: halka başına bir pay olmak üzere iki pay. Rhei bunu bağımsız anahtarlarla,
+istenen sayıda aile ve istenen eşik için, yeni bir varsayım olmadan zaten sağlıyor. Bu
+ölçüye göre yapışık çekirdek iki anahtar ve iki nesne yerine tek anahtar ve tek cebirsel
+nesne sunar; bedelini de bağıntılı izdüşümlerle öder (Önerme~\ref{prop:fibre}).
+Birleştiriciden daha zor kırıldığı bir anlam bilmiyoruz. İlginçliği bir araştırma
+problemi olmasındadır; bu projede birleştiricinin yerini alacak bir şey değildir.
+
+\paragraph{Açık problemler.} \status{Açık}
+\begin{enumerate}
+  \item Yapışık arama problemi, iki izdüşüm probleminden zor olanı kadar zor mudur?
+  \item İzdüşüm problemlerinin sırları ve hataları, $R_i$ halkasının bağımsız küçük
+        öğeleri değil, $R$ halkasının küçük öğelerinin indirgemeleridir. Hatalı
+        öğrenmenin halka biçimi için bilinen indirgemeler \cite{LPR10} bunlara
+        genişler mi?
+  \item Bir izdüşüm kırıldıktan sonra Önerme~\ref{prop:fibre} içindeki bağıntı ötekine
+        karşı işe yarar mı? Lif, kendi başına bir kafes problemidir.
+  \item İzdüşüm almanın ötesinde, indirgenebilir $f_1f_2$ modülünü doğrudan kullanan
+        saldırılar var mıdır?
+  \item Not~\ref{rem:use} doğrultusunda parametreler ve bir anahtar kapsülleme;
+        boyutların iki bağımsız örnekle karşılaştırması.
+  \item İki tarafı bağımsız küçük sırlar taşıyan ve tamsayılar üzerinde Çin kalan
+        teoremiyle yapıştırılan karma bir halka, tek denklem olarak yazılmış bir
+        birleştiriciden başka bir şey midir?
+\end{enumerate}
+
+\paragraph{Sınama.} \status{Sınandı} \texttt{check/dual\_ring.py},
+$(n,p,q)=(4,5,89)$ ve $(4,7,641)$ çiftlerini kullanır; $q$ uygun en küçük asaldır.
+Şunları doğrular: Önsav~\ref{lem:opposed}; izdüşümün tam ranklı olduğu ve 200 rastgele
+çarpımı koruduğu; Önsav~\ref{lem:expansion}, $19\,683$ ve $177\,147$ üçlü öğenin
+hepsinde ve iki halkada da $3$ değerine ulaşılarak; 100 izdüşüm örneğinin biçimi;
+Önerme~\ref{prop:fibre} formülü, her üçlü sır için (en büyük lifler birinci halkada
+$189$ ve $1\,029$, ikincide $41$); ve modülü $34$, derecesi $7$ olan karma halkada
+Önerme~\ref{prop:mixed}, 200 örnekte. Program araştırma kodudur; cebiri sınar,
+güvenliği değil.
+
+\begin{thebibliography}{9}\small
+\bibitem{BCLV17} D.~J.~Bernstein, C.~Chuengsatiansup, T.~Lange, C.~van~Vredendaal. NTRU Prime: reducing attack surface at low cost. \emph{SAC}, 2017.
+
+\bibitem{DK05} Y.~Dodis, J.~Katz. Chosen-ciphertext security of multiple encryption. \emph{TCC}, 2005.
+
+\bibitem{HNDL02} B.~Güvenç. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler altında kalıcı anahtar kapasitesi. Sürüm 0.2.3, 2026.
+
+\bibitem{LPR10} V.~Lyubashevsky, C.~Peikert, O.~Regev. On ideal lattices and learning with errors over rings. \emph{EUROCRYPT}, 2010.
+
+\bibitem{NISTHQC25} National Institute of Standards and Technology. NIST selects HQC as fifth algorithm for post-quantum encryption. News release, March 2025.
+
+\bibitem{Rhei03} B.~Güvenç. Rhei: uyarlanan eşikli diyalektik KEM. Sürüm 0.3, 2026.
+\end{thebibliography}
+\end{document}
