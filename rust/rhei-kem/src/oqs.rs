@@ -60,6 +60,7 @@ unsafe extern "C" {
         ciphertext: *const u8,
         secret_key: *const u8,
     ) -> c_int;
+    fn OQS_randombytes(random_array: *mut u8, bytes_to_read: usize);
     fn OQS_randombytes_custom_algorithm(algorithm: extern "C" fn(*mut u8, usize));
     fn OQS_randombytes_switch_algorithm(algorithm: *const c_char) -> c_int;
 }
@@ -93,6 +94,11 @@ extern "C" fn read_from_installed_reader(buffer: *mut u8, length: usize) {
 pub fn liboqs_version() -> String {
     let _guard = liboqs();
     unsafe { CStr::from_ptr(OQS_version()) }.to_string_lossy().into_owned()
+}
+
+pub(crate) fn random_bytes(out: &mut [u8]) {
+    let _guard = liboqs();
+    unsafe { OQS_randombytes(out.as_mut_ptr(), out.len()) }
 }
 
 fn succeeded(status: c_int) -> Result<(), Error> {
@@ -325,6 +331,7 @@ mod tests {
                         let (_, c) = comp.encaps_derand(pk, &mut stream(&[i])).unwrap();
                         assert_eq!(&c, &expected[usize::from(i)]);
                         comp.encaps(pk).unwrap();
+                        random_bytes(&mut [0u8; 32]);
                     }
                 });
             }
