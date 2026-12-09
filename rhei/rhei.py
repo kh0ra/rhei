@@ -6,14 +6,26 @@ bir KEM ailesiyle kapsüllenir. k_x, kimliği doğrulanmış sinyallerle güncel
 bir çevrimiçi öğrenme algoritmasıyla (Hedge) seçilir ve hiçbir zaman güvenlik
 tabanı k_min'in altına inmez.
 
-ARAŞTIRMA KODUDUR. ML-KEM bileşeni gerçektir (FIPS 203, NIST ACVP 240/240);
-FrodoKEM, sntrup761, HQC, Classic McEliece ve izojeni bileşenleri ideal KEM
-olarak soyutlanmıştır. Sabit zamanlı değildir.
+ARAŞTIRMA KODUDUR. ML-KEM bileşeni gerçektir (FIPS 203, NIST ACVP 240/240).
+FrodoKEM, sntrup761, HQC ve Classic McEliece liboqs üzerinden gerçek bileşendir
+(oqs_components.py; resmî vektörler check/kat_oqs.py). İzojeni bileşeni ideal KEM
+olarak soyutlanmıştır. RHEI_IDEAL=1 verilirse liboqs bileşenleri de ideal olur.
+Sabit zamanlı değildir.
 """
 from __future__ import annotations
-import hashlib, itertools, math, secrets
+import hashlib, itertools, math, os, secrets
 from dataclasses import dataclass, field
 import mlkem, hashsig
+
+IDEAL_ONLY = os.environ.get("RHEI_IDEAL") == "1"
+if not IDEAL_ONLY:
+    try:
+        import oqs_components
+    except ImportError as missing:
+        raise ImportError(
+            "liboqs-python bulunamadı. Gerçek bileşenler için proje sanal ortamıyla çalıştırın "
+            "(../.venv/bin/python); yalnız ideal bileşenlerle çalışmak için RHEI_IDEAL=1 verin."
+        ) from missing
 
 # ------------------------------------------------------------------ yardımcılar
 def xor(a, b): return bytes(x ^ y for x, y in zip(a, b))
@@ -85,13 +97,16 @@ class IdealComponent:
     def decaps(self, sk, c):
         return IdealComponent._store.get((sk, c), shake(b"ret", sk, c))  # örtük ret
 
+def _liboqs_component(name):
+    return IdealComponent(name) if IDEAL_ONLY else oqs_components.OQSComponent(name)
+
 # Yapı ekseni: her ailenin öldürücü kümesi (bilinen keşif olayları)
 PORTFOLIO = [
     (MLKEMComponent("ML-KEM-768"), {"genel-kafes", "modül/devirli-yapı"}),
-    (IdealComponent("FrodoKEM-976"), {"genel-kafes"}),
-    (IdealComponent("sntrup761"),   {"genel-kafes", "NTRU-Prime-yapısı"}),
-    (IdealComponent("HQC-192"),     {"genel-kod", "yarı-devirli-kod"}),
-    (IdealComponent("McEliece-460896"), {"genel-kod", "Goppa-ayırt-edici"}),
+    (_liboqs_component("FrodoKEM-976-SHAKE"), {"genel-kafes"}),
+    (_liboqs_component("sntrup761"), {"genel-kafes", "NTRU-Prime-yapısı"}),
+    (_liboqs_component("HQC-3"), {"genel-kod", "yarı-devirli-kod"}),
+    (_liboqs_component("Classic-McEliece-460896"), {"genel-kod", "Goppa-ayırt-edici"}),
     (IdealComponent("izojeni"),     {"izojeni-yapısı"}),
 ]
 

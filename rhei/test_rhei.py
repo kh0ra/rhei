@@ -8,8 +8,24 @@ comps = [c for c, _ in PORTFOLIO]
 kills = [k for _, k in PORTFOLIO]
 names = [c.name for c in comps]
 n = len(comps)
+real_count = sum(c.real for c in comps)
 
 def section(t): print(f"\n=== {t} ===")
+
+section("0. Bileşenler")
+if rhei.IDEAL_ONLY:
+    print(f"  {real_count} gerçek, {n - real_count} ideal (RHEI_IDEAL=1: liboqs bileşenleri ATLANDI)")
+else:
+    print(f"  {real_count} gerçek, {n - real_count} ideal (liboqs {rhei.oqs_components.LIBOQS_VERSION})")
+    ours, theirs = comps[0], rhei.oqs_components.OQSComponent("ML-KEM-768")
+    for _ in range(10):
+        pk_o, sk_o = ours.keygen()
+        K_t, c_t = theirs.encaps(pk_o)
+        pk_t, sk_t = theirs.keygen()
+        K_o, c_o = ours.encaps(pk_t)
+        assert ours.decaps(sk_o, c_t) == K_t and theirs.decaps(sk_t, c_o) == K_o
+    print("  mlkem.py ile liboqs ML-KEM-768 iki yönde 10/10 uyumlu")
+assert real_count == (1 if rhei.IDEAL_ONLY else n - 1)
 
 # ---------------------------------------------------------------- 1. eşikli kırılma derinliği
 section("1. Eşikli kırılma derinliği τ_k (portföy: " + ", ".join(names) + ")")
@@ -79,7 +95,7 @@ assert res == [True, False, False, False]
 # ---------------------------------------------------------------- 5. simülasyon
 section("5. 600 epok: kırılmalar, kullanım dışı kalma, ağ saldırganı")
 T = 600
-secret_broken = {1: {"FrodoKEM-976"}, 500: {"sntrup761"}}     # saldırganın gizli kırdıkları
+secret_broken = {1: {names[1]}, 500: {names[2]}}     # saldırganın gizli kırdıkları
 public_events = {150: ("kırıldı", 0), 300: ("kullanım-dışı", 4), 420: ("kırıldı", 3)}
 
 def run(policy, net_seed, forge, drop_rate, real_crypto=False, k_min=K_MIN):
@@ -145,6 +161,6 @@ bound = math.sqrt(T * math.log(m) / 2)
 print(f"  pişmanlık: Rhei kaybı {alg:.1f}, en iyi sabit k={best_k} kaybı {best:.1f}, "
       f"fark {alg - best:.1f} ≤ Hedge sınırı √(T·ln m/2) = {bound:.1f}")
 print(f"  gerçek kriptografiyle çalıştırılan epok: {ok_A}/{T // 10} başarılı "
-      f"(ML-KEM gerçek), süre {time.time() - t0:.1f} sn")
+      f"({real_count} gerçek bileşen), süre {time.time() - t0:.1f} sn")
 assert alg - best <= bound + 1e-9 and ok_A == T // 10
 print("\nTÜM SINAMALAR GEÇTİ")
