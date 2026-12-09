@@ -60,7 +60,7 @@
 
 \title{Çift halkalı çekirdek\\[4pt]\large Zıt iki halkada tek sır: tanım ve ilk gözlemler}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.1.1, 10 Aralık 2026\\[2pt]
+\date{Sürüm 0.1.2, 10 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.\\
 CC BY 4.0 ile lisanslıdır.}
 
@@ -76,18 +76,55 @@ tümüyle ayrışan, öteki ayrışmayan bir modülle), onları Çin kalan teore
 halkayı ve ``tek sır'' sözünün iki okumasını tanımlıyoruz: iki halkada da görünen
 \emph{ortak} sır ve her halkanın yalnızca bir izdüşümünü gördüğü \emph{yapışık} sır.
 Şunları kanıtlıyoruz: ortak sır en zayıf halkadır, hiçbir zaman bir güvence değildir;
-yapışık biçimde karar problemi de en zayıf halkadır, buna karşılık her izdüşüm tek
-başına kendi halkasının yalın problemi kadar zordur; küçük bir sırrın iki izdüşümü
-bağımlıdır, çünkü ikisi de sırrı, iki modülün tamsayılar üzerinde ürettiği ideale göre
-gösterir; halkalardan birinin kod, ötekinin kafes halkası olduğu karma biçimde ise kod
-tarafını çözen, kafes sırrını doğrusal cebirle elde eder. Hiçbir zorluk ifadesi
-kanıtlamıyor ve hiçbir parametre önermiyoruz. Yapışık bir sırrın bir halkanın
-düşmesinden sağ çıkıp çıkmadığı açıktır. Projenin amacı, yani bir cebirsel yapının
-düşmesine karşı korunma bakımından yapışık çekirdek en iyi durumda, bağımsız anahtarlı
-bir birleştiricinin yeni bir varsayım olmadan zaten yaptığını yapabilir.
+yapışık biçimde karar problemi de en zayıf halkadır, buna karşılık katsayıları bağımsız
+sırlar ve hatalar için her izdüşüm tek başına kendi halkasının yalın problemi kadar
+zordur; küçük bir sırrın iki izdüşümü bağımlıdır, çünkü ikisi de sırrı, iki modülün
+tamsayılar üzerinde ürettiği ideale göre gösterir ve bu idealin bölüm halkasının her
+zaman birden çok öğesi vardır; bir halka düştükten sonra ötekine, sırrının entropisi
+düşük bir problem kalır; halkalardan birinin kod, ötekinin kafes halkası olduğu karma
+biçimde ise kod tarafını çözen hataların yerini öğrenir, ardından hatasız denklemler
+tam ranklı olur olmaz kafes sırrı doğrusal cebirle bulunur. Mutlak bir zorluk ifadesi
+kanıtlamıyoruz (yalnızca az önce anılan göreli olanı) ve hiçbir parametre önermiyoruz.
+Yapışık bir sırrın bir halkanın düşmesinden sağ çıkıp çıkmadığı açıktır. Projenin amacı,
+yani bir cebirsel yapının düşmesine karşı korunma bakımından yapışık çekirdek en iyi
+durumda, bağımsız anahtarlı bir birleştiricinin yeni bir varsayım olmadan zaten
+yaptığını yapabilir.
 \end{abstract}
 
-\section*{Sürüm notları: v0.1 $\to$ v0.1.1}
+\section*{Sürüm notları}
+
+\subsection*{v0.1.1 $\to$ v0.1.2}
+
+İkinci bir bağımsız inceleme, sürüm 0.1.1'de yanlış bir teorem ya da bozuk bir kanıt
+adımı bulmadı; bir özetin önermesinden fazlasını söylediği üç yer buldu.
+
+\paragraph{Düzeltme 5 (karma halka ve tek örnek).} Kanıtlı etiketini taşıyan
+Not~\ref{rem:rhei}, onunla birlikte Düzeltme 2, hüküm ve özet, ortak bir hatanın karma
+bir halkaya, sırrın iki tarafı bağımsız olsun ya da olmasın, 1 kırılma derinliği
+verdiğini söylüyordu. Önerme~\ref{prop:mixed}(d) bunu yalnızca hatasız denklemler tam
+ranklıyken verir. Bağımsız taraflarla tek bir örnekte $N$ bilinmeyen için
+$N-|\mathrm{supp}(e)|$ böyle denklem vardır; yani tek örnek yetmez, aynı sırrın iki
+örneği yetebilir. İfadeler daraltıldı ve tek örnek durumu açık olarak listelendi.
+
+\paragraph{Düzeltme 6 (varsayımları olmadan yazılan özetler).} Özet, sürüm notları ve
+hüküm, Önerme~\ref{prop:marginal} sonucunu katsayıların bağımsız olduğu varsayımı
+olmadan yazıyordu; sabit ağırlıklı sırlar kapsanmaz. Özet, o önermenin yanında, hiçbir
+zorluk ifadesi kanıtlanmadığını söylüyordu. Ayrıca iki izdüşümün bağımlılığını, bölümün
+aşikâr olmadığını göstermeden iki modülün idealinden çıkarıyordu;
+Önsav~\ref{lem:shared} artık bölümün hiçbir zaman aşikâr olmadığını kanıtlar.
+
+\paragraph{Öteki değişiklikler.} Önsav~\ref{lem:shared} bileşkeyi $x^n+1$ polinomunun
+kökleri üzerinden bir çarpım olarak ve $3^n$ sınırıyla verir.
+Önerme~\ref{prop:fallen} yenidir: birinci halka düştükten sonra ikincinin önünde, kendi
+halkasının düşük entropili bir sırla problemi vardır; bu, ilk açık problemi
+kesinleştirir ve onu önceki çalışmalara bağlar \cite{BBPS19}. Tanımlar, her derecedeki
+hataların ve karma örneklerin hangi dağılımlardan çekildiğini söyler. Sınama programı,
+Önerme~\ref{prop:marginal} ardındaki özdeşliği, yeni önermeyi, sabit koordinatlar
+iddiasını her lif için ve idealin indisini bağımsız hesaplanan bir bileşkeyle
+karşılaştırarak sınar; yaklaşık altı saniyede çalışır (sürüm 0.1.1'in README dosyası
+beş diyordu, kırk sürüyordu).
+
+\subsection*{v0.1 $\to$ v0.1.1}
 
 Sürüm 0.1, yazıldığı gün bağımsız bir incelemeye gitti. İnceleme dört hata ve birkaç
 boşluk buldu; hepsi burada düzeltildi.
@@ -104,7 +141,8 @@ göre gösterir (Önsav~\ref{lem:shared}). Bu ifadeler artık açık olarak işa
 halkanın iki tarafının sırları bağımsız olsaydı kırılma derinliğinin 2 olacağını
 söylüyordu. Derinliğin 1 olması için ortak bir hata yeter: kod tarafı her hatanın
 desteğini gösterir ve kafes tarafı tam doğrusal denklemlerden oluşan bir sisteme
-dönüşür (Önerme~\ref{prop:mixed}(c) ve (d)).
+dönüşür (Önerme~\ref{prop:mixed}(c) ve (d)). Bu da tek örnek için fazla güçlüydü;
+bkz. Düzeltme 5.
 
 \paragraph{Düzeltme 3 (genleşme önsavının kanıtı).} $x^p-x-1$ modülündeki katsayıların
 formülü sabit katsayıda yanlıştı. Önsav~\ref{lem:expansion} sınırı etkilenmedi.
@@ -149,8 +187,8 @@ polinom ve halka problemlerinin zayıf örneklerine bilinen saldırılar
 bir kökünde değer almayla $\mathbb F_q$ cismine taşır ve o kökün mertebesi küçükken
 çalışır. İndirgenebilir bir modül, daha küçük halkalar üzerine homomorfizmaları
 kuruluşu gereği sağlar; Önerme~\ref{prop:glued}(b) bu ilkedir. Üçüncüsü, halka
-probleminin karar biçiminin her sayı cismi ve her modül için en kötü durum dayanağı
-vardır \cite{PRS17}. Bu notun problemleri, hataları katsayı katsayı küçük olan polinom
+probleminin karar biçimine, her sayı cismi ve her modül için, en kötü durum kafes
+problemlerinden bir kuantum indirgemesi vardır \cite{PRS17}. Bu notun problemleri, hataları katsayı katsayı küçük olan polinom
 biçimleridir ve ikisi arasındaki geçişi incelemiyoruz.
 
 Notun üç kısmı var: tanımlar (§\ref{sec:defs}), tanımlardan çıkanlar (§\ref{sec:obs})
@@ -205,9 +243,10 @@ $\varphi:R\to R_1\times R_2$, $\varphi(a)=(a\bmod f_1,\ a\bmod f_2)$ eşlemesidi
 $\varphi(a)$ değerinin $i$. bileşenini $a_i$ ile gösteririz.
 \end{definition}
 
-Aşağıdaki üç problemde $\chi_s$ ve $\chi_e$, $\|v\|\le\beta$ olan ve derecesi tanımın
-söylediği gibi olan $v$ tamsayı polinomları üzerinde dağılımlardır; bir \emph{örnek
-kümesi}, $\chi_s$ dağılımından çekilen tek bir $s$ sırrı ile $m$ örnekten oluşur ve her
+Aşağıdaki problemlerde $\chi_s$ ve $\chi_e$, derecesi $N$ değerinden küçük ve
+$\|v\|\le\beta$ olan $v$ tamsayı polinomları üzerinde dağılımlardır; bir tanım daha
+küçük bir derece istediğinde çekilen polinomun ilk katsayıları alınır. Bir \emph{örnek
+kümesi}, $\chi_s$ dağılımından çekilen tek bir $s$ sırrı ile $m$ örnekten oluşur; her
 örnek için halka öğeleri taze ve tekdüze, hatalar $\chi_e$ dağılımından taze çekilir.
 
 \begin{definition}[Ortak sır problemi]\label{def:common}
@@ -233,8 +272,10 @@ $q$ tek bir asal, $g\in\mathbb F_2[x]$ ve $f\in\mathbb Z_q[x]$ aynı $N$ derecel
 polinomlar olsun; $F\in\mathbb Z_{2q}[x]$, $F\equiv g\pmod 2$ ve $F\equiv f\pmod q$
 olan monik polinom olsun. \emph{Karma çift halka} $\mathbb Z_{2q}[x]/(F)$ halkasıdır;
 \emph{kod tarafı} $\mathbb F_2[x]/(g)$, \emph{kafes tarafı} $\mathbb Z_q[x]/(f)$
-halkasıdır. Bir örnek, $a$ tekdüze, $s$ ile $e$ ise katsayıları $\{-1,0,1\}$ içinde
-olan ve seyrek düşünülen öğeler olmak üzere $(a,\,as+e)$ çiftidir. \emph{Kod tarafı
+halkasıdır. Bir örnek, $a$ tekdüze, $s$ öğesi $\chi_s$ ve $e$ öğesi $\chi_e$
+dağılımından çekilmiş olmak üzere $(a,\,as+e)$ çiftidir; burada bu dağılımlar,
+derecesi $N$ değerinden küçük ve katsayıları $\{-1,0,1\}$ içinde olan, amaçlanan
+kullanımda seyrek polinomlar üzerindedir. \emph{Kod tarafı
 arama problemi}, modülo $2$ indirgenmiş örneklerden $s\bmod2$ değerini bulmaktır.
 \end{definition}
 
@@ -337,7 +378,8 @@ değerini çıkar. Tekdüze çiftler tekdüze çiftlere gider.
 \end{proof}
 \sezgi Tek başına alındığında her gölge, kendi halkasının yalın probleminden kolay
 değildir: sırrın öteki halkadan gelen kısmı, bir çözücünün kendisinin de ekleyebileceği
-bir şeydir. Önerme, iki gölge birlikteyken hiçbir şey söylemez.
+bir şeydir. Önerme, iki gölge birlikteyken hiçbir şey söylemez. Kanıt katsayıların
+bağımsızlığını kullanır; katsayıları bağımsız olmayan sabit ağırlıklı sırları kapsamaz.
 
 \begin{proposition}[Tek izdüşüm küçük bir sırrı belirlemez]\label{prop:fibre}
 \status{Kanıtlı; Sınandı}
@@ -378,28 +420,97 @@ $(n,p)=(4,5)$ için $14{,}26$ bitin birinci izdüşüm verilince $5{,}15$, ikinc
 $2{,}85$ biti; $(4,7)$ için $17{,}43$ bitin $7{,}66$ ve $2{,}85$ biti.
 
 \begin{lemma}[İki izdüşümün de gösterdiği]\label{lem:shared}\status{Kanıtlı; Sınandı}
-$I$, $\mathbb Z[x]$ halkasının $f_1$ ile $f_2$ tarafından üretilen ideali olsun.
-$\mathbb Z[x]/I$ halkası sonludur ve $|\mathrm{Res}(f_1,f_2)|$ öğesi vardır; derecesi
-$N$ değerinden küçük ve $3\|s\|<q/2$ olan $s$ için $s$ polinomunun $\mathbb Z[x]/I$
-içindeki sınıfı yalnızca $s_1$ değerinden de yalnızca $s_2$ değerinden de
-hesaplanabilir.
+$I$, $\mathbb Z[x]$ halkasının $f_1$ ile $f_2$ tarafından üretilen ideali olsun ve
+$\ell=p-n$ alalım.
+\begin{enumerate}[label=(\alph*)]
+  \item $\mathbb Z[x]/I$ halkası sonludur ve $|\mathrm{Res}(f_1,f_2)|$ öğesi vardır;
+        $|\mathrm{Res}(f_1,f_2)|=\prod_\zeta|\zeta^{\ell}+\zeta+1|$ olur; çarpım
+        $x^n+1$ polinomunun $n$ karmaşık kökü $\zeta$ üzerindendir. Özel olarak
+        $1<|\mathrm{Res}(f_1,f_2)|\le3^n$ olur.
+  \item Derecesi $N$ değerinden küçük ve $3\|s\|<q/2$ olan $s$ için $s$ polinomunun
+        $\mathbb Z[x]/I$ içindeki sınıfı yalnızca $s_1$ değerinden de yalnızca $s_2$
+        değerinden de hesaplanabilir.
+\end{enumerate}
 \end{lemma}
 \begin{proof}
-$3\|s\|<q/2$ olduğundan $R_i$ içindeki $s_i$ öğesi $s\bmod f_i$ tamsayı polinomunu
+(b) $3\|s\|<q/2$ olduğundan $R_i$ içindeki $s_i$ öğesi $s\bmod f_i$ tamsayı polinomunu
 belirler (Önsav~\ref{lem:expansion}); bu polinom $s$ polinomundan $f_i$ polinomunun bir
-katı kadar ayrılır, yani $s$ ile aynı sınıftadır. $\mathbb Z[x]/(f_1)$, rankı $n$ olan
-serbest bir $\mathbb Z$-modülüdür ve $I$ onun içinde $f_2$ ile çarpmanın görüntüsüdür.
-Bu görüntünün indisi çarpmanın determinantının mutlak değeridir; o da bileşkedir
-(resultant). Sıfır değildir: monik $f_1$ ile $f_2$ polinomlarının rasyonel sayılar
-üzerindeki ortak bir çarpanı modülo $q$ da ortak bir çarpan olurdu.
+katı kadar ayrılır, yani $s$ ile aynı sınıftadır.
+
+(a) $\mathbb Z[x]/(f_1)$, rankı $n$ olan serbest bir $\mathbb Z$-modülüdür ve $I$
+idealinin onun içindeki görüntüsü, $f_2$ ile çarpmanın görüntüsüdür. Bu görüntünün
+indisi çarpmanın determinantının mutlak değeridir; o da bileşkedir (resultant):
+$\prod_\zeta f_2(\zeta)$. $\zeta^n=-1$ olduğundan
+$f_2(\zeta)=-(\zeta^{\ell}+\zeta+1)$ olur ve her çarpanın mutlak değeri en çok $3$
+olur. Bileşke sıfır değildir: $f_1$ ile $f_2$ monik olduğundan bileşkenin modülo $q$
+indirgemesi, indirgemelerinin bileşkesidir; onlar da aralarında asaldır
+(Önsav~\ref{lem:opposed}).
+
+Geriye bileşkenin $\pm1$ olmadığını göstermek kalıyor. $n$ ikinin bir kuvveti
+olduğundan $x^n+1$ rasyonel sayılar üzerinde indirgenemezdir ve bileşke, tek bir
+$\zeta$ kökü için, $u=\zeta^{\ell}+\zeta+1$ öğesinin $\mathbb Q(\zeta)$ cismindeki
+normudur. $\ell=1$ ise $1+2\zeta$ öğesinin normu $2^n+1$ olur. Değilse $\ell\ge3$
+olur, çünkü $\ell=p-n$ tektir. Normun $\pm1$ olduğunu varsayalım; o zaman $u$ ile
+karmaşık eşleniği $\bar u$, $\mathbb Z[\zeta]$ halkasının birimleridir. Karmaşık
+eşlenik alma, $\mathbb Q(\zeta)$ cisminin öteki otomorfizmalarla değişmeli bir
+otomorfizmasıdır; bu yüzden $u/\bar u$, bütün eşleniklerinin mutlak değeri $1$ olan
+bir cebirsel tamsayıdır. Kronecker'in bir teoremi \cite{Kro1857} gereği bir birim
+köküdür; $\mathbb Q(\zeta)$ cisminin birim kökleri de $\zeta$ öğesinin kuvvetleridir:
+bir $t$ için $u=\zeta^t\bar u$, yani
+\[1+\zeta+\zeta^{\ell}=\zeta^{t}+\zeta^{t-1}+\zeta^{t-\ell}.\]
+$\zeta^n=-1$ olan $\mathbb Z[\zeta]$ halkasının $1,\zeta,\dots,\zeta^{n-1}$ tabanında
+sol yanın $0$, $1$ ve $\ell$ yerlerindeki katsayısı $1$'dir. Sağ yan işaretli üç taban
+öğesinin toplamıdır; bu yüzden $t$, $t-1$, $t-\ell$ üsleri bir sırayla modülo $2n$
+olarak $0$, $1$, $\ell$ değerlerine denktir. $t\equiv0$ ise $t-1\equiv2n-1$ olur; bu,
+üçünden hiçbiri değildir. $t\equiv\ell$ ise $\ell-1$, $0$ ya da $1$ olur; bu
+$\ell\ge3$ ile çelişir. $t\equiv1$ ise $t-\ell\equiv\ell$, yani modülo $2n$ olarak
+$2\ell\equiv1$ olur; bu olanaksızdır.
 \end{proof}
 \sezgi İki halka, modüllerinin aralarında asal olduğu modülo $q$ dünyasında yapıştırılır.
-Küçüklüğün yaşadığı tamsayılar üzerinde ise aralarında asal değillerdir:
-$(n,p)=(4,5)$ için bileşke 17'dir, iki polinomun modülo $17$ ortak kökü $8$'dir ve iki
-gölge de $s(8)\bmod17$ değerini gösterir; $(4,7)$ için bileşke $9$'dur. Bu, tekdüze
-üçlü bir sırrın $4{,}09$ ve $3{,}17$ bitidir ve bağımlılığın yalnızca bir kısmıdır: iki
-izdüşümün ölçülen karşılıklı bilgisi $14{,}26$ bitin $6{,}26$, $17{,}43$ bitin $6{,}92$
-bitidir.
+Küçüklüğün yaşadığı tamsayılar üzerinde ise aralarında asal değillerdir ve orada
+paylaştıklarını iki gölge de gösterir: $(n,p)=(4,5)$ için bileşke 17'dir, iki polinomun
+modülo $17$ ortak kökü $8$'dir ve iki gölge de $s(8)\bmod17$ değerini gösterir; $(4,7)$
+için bileşke $9$'dur. Bu, tekdüze üçlü bir sırrın $4{,}09$ ve $3{,}17$ bitidir ve
+bağımlılığın yalnızca bir kısmıdır: iki izdüşümün ölçülen karşılıklı bilgisi $14{,}26$
+bitin $6{,}26$, $17{,}43$ bitin $6{,}92$ bitidir. Kriptografik büyüklükteki üslerde
+ortak halka büyüktür: $(n,p)=(512,761)$ için bileşke $240{,}1$ bittir.
+
+\begin{proposition}[Bir halka düştükten sonra]\label{prop:fallen}\status{Kanıtlı; Sınandı}
+$3\beta<q/2$ olsun ve $s_1$ bilinsin. $\tilde s=s\bmod f_1$ ve $g=(s-\tilde s)/f_1$
+alalım.
+\begin{enumerate}[label=(\alph*)]
+  \item $g$, derecesi $p$ değerinden küçük ve $\|g\|\le2\beta$ olan bir tamsayı
+        polinomudur: $p-n\le j<p$ için $g_j=s_{n+j}$, $j<p-n$ için
+        $g_j=s_{n+j}-s_{2n+j}$ olur. Yani $g$ ile $s$ polinomunun üst $p$ katsayısı
+        birbirini belirler.
+  \item $(a_2,b_2)\mapsto(a_2f_1,\;b_2-a_2\tilde s)$ eşlemesi $R_2^2$ kümesinin birebir
+        örten bir eşlemesidir; ikinci izdüşüm probleminin örneklerini, $a'$ öğesi $R_2$
+        içinde tekdüze olmak üzere $(a',\,a'g+e_2)$ örneklerine çevirir ve
+        $s=\tilde s+f_1g$ olur.
+\end{enumerate}
+Yani birinci halka düştükten sonra $s$ sırrını bulmak, $R_2$ halkasının $g$ sırrı için
+arama problemidir; $g$ sırrının dağılımı, $s_1$ verildiğinde $s$ polinomunun üst
+katsayılarının dağılımıdır.
+\end{proposition}
+\begin{proof}
+$\tilde s$, $s_1$ değerinden bilinir (Önsav~\ref{lem:expansion}) ve $f_1$, tamsayılar
+üzerinde $s-\tilde s$ polinomunu böler. (a) $s-\tilde s=(x^n+1)\,g$ eşitliğinde,
+$\tilde s$ polinomunun katsayısı olmayan $n,\dots,N-1$ yerlerindeki katsayıları
+karşılaştıralım: $n+j$ yerindeki katsayı $g_j+g_{n+j}$ olur ve $n+j\ge p$ için
+$g_{n+j}=0$ olur. (b) $R_2$ içinde $s_2=\tilde s+f_1g$, dolayısıyla
+$b_2-a_2\tilde s=(a_2f_1)\,g+e_2$ olur. $f_1$ ile $f_2$ modülo $q$ aralarında asal
+olduğundan $f_1$, $R_2$ cisminin bir birimidir; bu yüzden $a_2f_1$ tekdüzedir ve eşleme
+birebir örtendir.
+\end{proof}
+\sezgi Birinci halka düştükten sonra ikinciden $s$ sırrını değil $g$ bölümünü
+saklaması istenir; $g$ hakkında belirsiz olan da, birinci gölgenin $s$ hakkında
+belirsiz bıraktığıdır: ilk oyuncak çiftte $14{,}26$ bitin $5{,}15$ biti. Sırrının
+entropisi azalmış halka problemleri incelenmiştir. Bir idealin bir yan kümesinden
+çekilen sırlar için (bu, sırrın bazı Çin kalan koordinatlarının bilindiği durumdur)
+\cite{BBPS19}, problemin çözülebilir olup olmadığını gürültünün büyüklüğündeki bir
+eşiğin belirlediğini bulur ve sırrın entropisinin yüksek olmasının tek başına
+yetmediğini gösterir. $g$ dağılımının böyle bir eşiğin hangi yanına düştüğünü
+incelemedik; bu, ilk açık problemdir.
 
 \begin{proposition}[Karma halka]\label{prop:mixed}\status{Kanıtlı; Sınandı}
 \begin{enumerate}[label=(\alph*)]
@@ -415,9 +526,12 @@ bitidir.
         $\mathbb Z_q$ üzerinde, $s$ polinomunun desteğindeki katsayılarında tam bir
         doğrusal denklem verir: $(as)_k=b_k$. Bu denklemler tam ranklıysa $s$
         polinomunu belirler.
-  \item Aynısı, sırrın iki tarafı bağımsızken, yani $s\bmod2$ ile $s\bmod q$ bağımsız
-        çekilirken de, hata ortak olduğu sürece geçerlidir: temiz koordinatlar o zaman
-        $s\bmod q$ polinomunun $N$ katsayısında doğrusal denklemlerdir.
+  \item Aynısı, sırrın iki tarafının bağımsız olduğu, yani $s\in\mathbb Z_{2q}[x]$
+        için $s\bmod2$ ile $s\bmod q$ değerlerinin bağımsız çekildiği varyantta da,
+        hata ortak olduğu sürece geçerlidir. Bir örneğin hatasız koordinatları o zaman
+        $s\bmod q$ polinomunun $N$ katsayısında $N-|\mathrm{supp}(e)|$ doğrusal
+        denklemdir: hatası sıfır olmadıkça tek örnek $s\bmod q$ değerini belirlemez;
+        aynı sırrın iki örneği belirleyebilir.
 \end{enumerate}
 \end{proposition}
 \begin{proof}
@@ -428,15 +542,16 @@ ideallerinin çarpımı üzerine götürür. (b) $-1\equiv1\pmod2$. (c) (a) gere
 bu, $e\bmod2$ değerini verir; o da (b) gereği $e$ polinomunun desteğidir. Kafes tarafı
 $b\bmod q=(a\bmod q)(s\bmod q)+(e\bmod q)$ olur ve $e$ polinomunun desteği dışındaki
 bir koordinatta hata yoktur. (d) Bilinmeyenleri desteğe kısıtlamak dışında, (c) içinde
-$s\bmod q$ ile $s\bmod2$ arasındaki ilişki kullanılmadı.
+$s\bmod q$ ile $s\bmod2$ arasındaki ilişki kullanılmadı; bu kısıt olmadan $N$
+bilinmeyen vardır ve bu, hatası sıfır olmayan tek bir örneğin denklemlerinden çoktur.
 \end{proof}
 \sezgi Bu, ``cebiri zıt iki halkada tek sır'' sözünün en keskin biçimidir:
 $\mathbb Z_{2q}$ üzerindeki tek bir denklem aynı anda hem bir kod çözme problemi hem bir
 kafes problemidir. Aynı zamanda Önerme~\ref{prop:weakest} sonucunun da en keskin
-biçimidir: kodu çözen kafes sırrını da elde eder, çünkü seyrek bir hata denklemlerin
-nerede tam olduğunu söyler. Programın oyuncak halkasında tek örnek 200 denemenin
-198'inde sırrın tamamını verir; bağımsız taraflarla iki örnek 200 denemenin 200'ünde
-kafes tarafını verir.
+biçimidir: kodu çözen, hata seyrek olduğu için, denklemlerin nerede tam olduğunu
+öğrenir. Programın oyuncak halkasında tek örnek 200 denemenin 198'inde sırrın tamamını
+verir. Bağımsız taraflarla iki örnek 200 denemenin 200'ünde kafes tarafını verir; tek
+örnek ise 49'unda verir ve bunların hepsi hatası sıfır olan 50 denemenin içindedir.
 
 \section{Çekirdek ne olabilir, ne olamaz}\label{sec:verdict}
 
@@ -454,65 +569,82 @@ değerinin bir kısmını bilir (Önsav~\ref{lem:shared}) ve geri kalan ilk aç�
 Parametre belirtmiyoruz.
 \end{remark}
 
-\begin{remark}[Rhei'nin terimleriyle]\label{rem:rhei}\status{Karma halka için Kanıtlı; yapışık çekirdek için Açık}
+\begin{remark}[Rhei'nin terimleriyle]\label{rem:rhei}\status{Bir önermeye dayanan yerlerde Kanıtlı; ötekilerde Açık}
 Öldürücü kümelerin diliyle \cite{Rhei03,HNDL02} zıt bir çiftin iki halkası, genel
 kafeslere karşı bir keşifle birlikte, birinin yapısına karşı bir keşifle ayrı ayrı
 düşer: öldürücü kümeler $\{$genel kafes, devirli yapı$\}$ ve $\{$genel kafes,
 $x^p-x-1$ yapısı$\}$ olur ve çiftin kırılma derinliği $1$'dir. Yapışık çekirdek en çok
-yapısal keşiflere karşı koruyabilir; koruyup korumadığı açıktır. Karma bir halkanın
-derinliği, sırrın iki tarafı bağımsız olsun ya da olmasın, hata ortak olduğu anda
-$1$'dir (Önerme~\ref{prop:mixed}(c) ve (d)). Bağımsız sırlar ve bağımsız hatalarla bir
-örnek tam olarak, her taraf için bir tane olmak üzere bağımsız iki örnektir
-(Önerme~\ref{prop:mixed}(a)): derinliği $2$'dir ve tek denklem olarak yazılmış bir
-birleştiricidir.
+yapısal keşiflere karşı koruyabilir; koruyup korumadığı açıktır. Ortak hatalı karma bir
+halkanın derinliği, bir sır hatasız denklemleri tam ranklı kılacak kadar örnekte
+göründüğünde $1$'dir (Önerme~\ref{prop:mixed}(c) ve (d)): ortak sırla çoğu zaman tek
+örnek yeter, bağımsız taraflarla iki örnek gerekir. Bağımsız taraflar ve sır başına tek
+örnekle kod tarafını çözmek yine hatanın desteğini gösterir ve kafes sırrının $N$
+katsayısı için $N-|\mathrm{supp}(e)|$ tam denklem bırakır; kafes tarafının o zaman düşüp
+düşmediği açıktır. Bağımsız sırlar ve bağımsız hatalarla bir örnek tam olarak, her
+taraf için bir tane olmak üzere bağımsız iki örnektir (Önerme~\ref{prop:mixed}(a)):
+derinliği $2$'dir ve tek denklem olarak yazılmış bir birleştiricidir.
 \end{remark}
 
 \paragraph{Hüküm.} \status{Açık} İki halkada görünen bir sır hiçbir zaman bir güvence
-değildir (Önerme~\ref{prop:weakest}); karma biçimde bunun için ortak bir hata yeter
-(Önerme~\ref{prop:mixed}). Yapışık bir sır, halka başına bir tane olmak üzere iki
-izdüşüme ayrılır; ama bir birleştiricinin paylarından farklı olarak bunlar bağımlıdır:
-$(4,5)$ çiftinde birincisi, ikincisinin $11{,}41$ bitinden $5{,}15$ bitini bırakır. Her
-izdüşüm tek başına kendi halkasının yalın problemi kadar zordur
-(Önerme~\ref{prop:marginal}); bir halkanın düşmesinden bir şeyin sağ çıkıp çıkmadığı
-açıktır. Rhei bu korumayı bağımsız anahtarlarla, istenen sayıda aile ve istenen eşik
-için, yeni bir varsayım olmadan zaten sağlıyor; tek bir cebirsel nesne için de orta
-çarpımlı problemin \cite{RSSS17} istenen türden bir kanıtı zaten var: büyük bir ailenin
-tek bir polinomu zor olduğu sürece zorluk. Yapışık çekirdeğin ikisini de geçmesi
-gerekirdi ve geçtiği bir anlam bilmiyoruz. İlginçliği bir araştırma problemi
-olmasındadır; bu projede birleştiricinin yerini alacak bir şey değildir.
+değildir (Önerme~\ref{prop:weakest}); karma biçimde, bir sır iki örnekte kullanılınca
+bunun için ortak bir hata yeter (Önerme~\ref{prop:mixed}). Yapışık bir sır, halka
+başına bir tane olmak üzere iki izdüşüme ayrılır; ama bir birleştiricinin paylarından
+farklı olarak bunlar bağımlıdır: $(4,5)$ çiftinde birincisi, ikincisinin $11{,}41$
+bitinden $5{,}15$ bitini bırakır. Katsayılar bağımsızken her izdüşüm tek başına kendi
+halkasının yalın problemi kadar zordur (Önerme~\ref{prop:marginal}); bir halka
+düştükten sonra ötekinin önünde düşük entropili bir sır vardır
+(Önerme~\ref{prop:fallen}) ve dayanıp dayanmadığı açıktır. Rhei bu korumayı bağımsız
+anahtarlarla, istenen sayıda aile ve istenen eşik için, yeni bir varsayım olmadan zaten
+sağlıyor; tek bir cebirsel nesne için de orta çarpımlı problemin \cite{RSSS17} istenen
+türden bir kanıtı zaten var: büyük bir ailenin tek bir polinomu zor olduğu sürece
+zorluk. Yapışık çekirdeğin ikisini de geçmesi gerekirdi ve geçtiği bir anlam
+bilmiyoruz. İlginçliği bir araştırma problemi olmasındadır; bu projede birleştiricinin
+yerini alacak bir şey değildir.
 
 \paragraph{Açık problemler.} \status{Açık}
 \begin{enumerate}
-  \item \emph{Bir halka düşmüşken.} $s_1$ verildiğinde ikinci izdüşümden $s$ sırrını
-        bulmak ne kadar zordur? Adaylar Önerme~\ref{prop:fibre}(a) lifini oluşturur ve
-        Önsav~\ref{lem:shared} gereği $s_2$ değerinin bir kısmı bilinir.
+  \item \emph{Bir halka düşmüşken.} Önerme~\ref{prop:fallen} gereği bu, $R_2$
+        halkasının $g$ sırrı için arama problemidir; $g$ sırrının entropisi, $s_1$
+        değerinin $s$ polinomuna bıraktığı entropidir. $g$ dağılımı için zor mudur?
+        İlk bakılacak yer, entropisi azalmış sırlar üzerine sonuçlardır \cite{BBPS19}.
   \item \emph{İki halka da ayaktayken.} Yapışık arama problemi, iki izdüşüm probleminden
         zor olanı kadar zor mudur? Önerme~\ref{prop:marginal} her izdüşümü tek başına
         kapsar ve bağımlılıklarını görmez. $\varphi$ iki yönde de hesaplanabildiği
         için yapışık örneklere her saldırı, izdüşüm çiftine bir saldırıdır; soru, çifte
         yapılan bir saldırının iki ayrı saldırıdan iyi olanından daha iyi olup
         olamayacağıdır.
-  \item \emph{Bağımlılığın büyüklüğü.} $|\mathrm{Res}(f_1,f_2)|$ ve iki izdüşümün
-        karşılıklı bilgisi $n$ ve $p$ ile nasıl büyür?
+  \item \emph{Bağımlılığın büyüklüğü.} Önsav~\ref{lem:shared} sınıfı, en çok $3^n$
+        öğeli bir halkadadır; $(512,761)$ üsleri için $2^{240{,}1}$ öğeli. Küçük bir
+        sırrın ne kadarını taşır ve iki izdüşümün karşılıklı bilgisi $n$ ve $p$ ile
+        nasıl büyür?
   \item \emph{Bir şema.} Not~\ref{rem:use} doğrultusunda parametreler ve bir anahtar
         kapsülleme; boyutların iki bağımsız örnekle ve orta çarpımlı problemden
         \cite{RSSS17} kurulan bir şemayla karşılaştırması.
+  \item \emph{Tek örnekli karma halka.} Bağımsız taraflar, ortak bir hata ve sır başına
+        tek örnekle (Not~\ref{rem:rhei}): kod tarafı çözülünce kafes tarafı düşer mi?
 \end{enumerate}
 
 \paragraph{Sınama.} \status{Sınandı} \texttt{check/dual\_ring.py},
 $(n,p,q)=(4,5,89)$ ve $(4,7,641)$ çiftlerini kullanır; $q$ uygun en küçük asaldır.
 Şunları doğrular: Önsav~\ref{lem:opposed}; izdüşümün tam ranklı olduğu ve 200 rastgele
 çarpımı koruduğu; Önsav~\ref{lem:expansion}, $19\,683$ ve $177\,147$ üçlü öğenin
-hepsinde ve iki halkada da $3$ değerine ulaşılarak; 100 izdüşüm örneğinin biçimi;
-Önerme~\ref{prop:fibre} içindeki iki sayım, her üçlü sır için (en büyük lifler birinci
-halkada $189$ ve $1\,029$, ikincide $41$); Önsav~\ref{lem:shared}, her üçlü sır için,
-$17$ ve $9$ sınıfla; ve modülü $34$, derecesi $7$ olan karma halkada
+hepsinde ve iki halkada da $3$ değerine ulaşılarak; 100 izdüşüm örneğinin biçimi; her
+üçlü sır için, Önerme~\ref{prop:marginal} kanıtının dayandığı $s\bmod f_i=s'+t$
+özdeşliği, Önerme~\ref{prop:fibre} içindeki iki sayım (en büyük lifler birinci halkada
+$189$ ve $1\,029$, ikincide $41$), (b) şıkkındaki sabit koordinatlar,
+Önerme~\ref{prop:fallen}(a) ve Önsav~\ref{lem:shared}(b), $17$ ve $9$ sınıfla; program
+bu sayıları (a) şıkkındaki çarpımdan da elde eder; Önerme~\ref{prop:fallen}(b), 100
+örnekte; Önsav~\ref{lem:shared}(a) içindeki çarpımın, $n\le64$ olan 30 üs çiftinin
+hepsinde $1$'den büyük olduğu (en küçük değer $(2,3)$ için $5$) ve $(512,761)$ için
+$240{,}1$ bit olduğu; ve modülü $34$, derecesi $7$ olan karma halkada
 Önerme~\ref{prop:mixed}(a) ve (b), 200 örnekte, (c) ve (d) ise doğrusal denklemler
-çözülerek. Önerme~\ref{prop:weakest}, \ref{prop:glued} ve~\ref{prop:marginal}
-indirgemelerdir ve örneklerin biçimi dışında sınanmaz. Program araştırma kodudur;
-cebiri sınar, güvenliği değil.
+çözülerek. Önerme~\ref{prop:weakest}, üçlü sırlar üzerinde bir aramayla, her çift için
+60 denemeyle sınanır; Önerme~\ref{prop:glued} bir indirgemedir ve yalnızca örneklerin
+biçimi üzerinden sınanır. Program araştırma kodudur; cebiri sınar, güvenliği değil.
 
 \begin{thebibliography}{99}\small
+\bibitem{BBPS19} M.~Bolboceanu, Z.~Brakerski, R.~Perlman, D.~Sharma. Order-LWE and the hardness of Ring-LWE with entropic secrets. \emph{ASIACRYPT}, 2019.
+
 \bibitem{BCLV17} D.~J.~Bernstein, C.~Chuengsatiansup, T.~Lange, C.~van~Vredendaal. NTRU Prime: reducing attack surface at low cost. \emph{SAC}, 2017.
 
 \bibitem{DK05} Y.~Dodis, J.~Katz. Chosen-ciphertext security of multiple encryption. \emph{TCC}, 2005.
@@ -524,6 +656,8 @@ cebiri sınar, güvenliği değil.
 \bibitem{FIPS203} National Institute of Standards and Technology. Module-lattice-based key-encapsulation mechanism standard. FIPS~203, August 2024.
 
 \bibitem{HNDL02} B.~Güvenç. Scythe. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler altında kalıcı anahtar kapasitesi. Sürüm 0.2.4, 2026.
+
+\bibitem{Kro1857} L.~Kronecker. Zwei Sätze über Gleichungen mit ganzzahligen Coefficienten. \emph{J.\ reine angew.\ Math.} 53, 1857.
 
 \bibitem{LPR10} V.~Lyubashevsky, C.~Peikert, O.~Regev. On ideal lattices and learning with errors over rings. \emph{EUROCRYPT}, 2010.
 

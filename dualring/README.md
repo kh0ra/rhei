@@ -1,8 +1,9 @@
-# The dual-ring core v0.1.1: one secret in two opposed rings
+# The dual-ring core v0.1.2: one secret in two opposed rings
 
 This is research material and is not for production use. The note defines a problem
-and proves elementary facts about it. It makes no hardness claim and proposes no
-parameters.
+and proves elementary facts about it. It proves no absolute hardness statement, only
+that each projection alone is as hard as the plain problem of its ring, and proposes
+no parameters.
 
 | File | Contents |
 |---|---|
@@ -14,7 +15,7 @@ parameters.
 
 | Command (from the repository root) | Expected |
 |---|---|
-| `python3 dualring/check/dual_ring.py` | last line `DUAL RING CHECKS PASSED` (about 5 s) |
+| `python3 dualring/check/dual_ring.py` | last line `DUAL RING CHECKS PASSED` (about 6 s) |
 
 ## The note in short
 
@@ -22,22 +23,25 @@ parameters.
 
 - A common secret, visible in both rings, is a weakest link: it is at most as hard to
   find as in the easier ring. In the mixed form, where one side is a code ring and the
-  other a lattice ring, whoever solves the code side has the lattice secret by linear
-  algebra, because a sparse error shows where the equations are exact. This holds even
-  when the two sides of the secret are independent, as long as the error is common.
+  other a lattice ring, whoever solves the code side learns where the errors are, and
+  the lattice secret then follows by linear algebra as soon as the error-free
+  equations have full rank: usually from one sample when the secret is common, from
+  two samples of one secret when its two sides are independent. With independent
+  sides and one sample per secret the question is open.
 - A glued secret lives in the product of the two rings and each ring sees a
-  projection. Telling samples from noise needs only one projection. Each projection
-  alone is as hard as the plain problem of its ring, but the two projections are
-  dependent: both show the secret modulo the ideal that the two polynomials generate
-  over the integers, and on the toy pairs they share 6 to 7 of 14 to 17 bits. Whether
-  anything survives the fall of one ring is open.
+  projection. Telling samples from noise needs only one projection. When the
+  coefficients of the secret and of the errors are independent, each projection alone
+  is as hard as the plain problem of its ring. But the two projections are dependent:
+  both show the secret modulo the ideal that the two polynomials generate over the
+  integers, a ring that always has more than one element (17 and 9 elements on the toy
+  pairs, 240 bits for the exponents 512 and 761), and on the toy pairs they share 6 to
+  7 of 14 to 17 bits. After one ring has fallen the other faces its own problem with a
+  secret of low entropy; whether it holds is open.
 
 For the purpose of the project, protection against the fall of one algebraic structure,
 the glued form can at best do what a combiner with independent keys (Rhei) already does
 without a new assumption, and the literature has a single-secret problem with a proof
-of that kind (middle-product learning with errors). The note lists what is open; every
-hardness question is.
+of that kind (middle-product learning with errors).
 
-Version 0.1.1 corrects four errors of version 0.1 that an independent review found on
-the day the note was written; the release notes at the top of the note list them. The
-file names keep `v0_1`.
+Two independent reviews on the day the note was written found six things to correct;
+the release notes at the top of the note list them. The file names keep `v0_1`.
