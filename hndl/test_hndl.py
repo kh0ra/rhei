@@ -1,0 +1,204 @@
+import math
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "rhei"))
+os.environ["RHEI_IDEAL"] = "1"
+import hndl
+import rhei
+
+NAMES = [component.name for component, _ in rhei.PORTFOLIO]
+KILL_SETS = [set(kills) for _, kills in rhei.PORTFOLIO]
+PRIME = 257
+PATHS, SILENCED, RECORDED, EPOCHS = 12, 2, 9, 600
+PUBLIC = {150: "module/cyclic-structure", 420: "quasi-cyclic-code"}
+SECRET = {1: "quasi-cyclic-code", 425: "generic-lattice"}
+
+
+def expect_failure(action):
+    try:
+        action()
+    except ValueError:
+        return
+    raise AssertionError("expected a failure")
+
+
+def scenario_capacity(rng):
+    design = hndl.epoch_design(PATHS, SILENCED, RECORDED, 2, KILL_SETS)
+    length, privacy = int(design["capacity"]), design["leaks"]
+    assert (length, privacy) == (2, 8)
+    for _ in range(200):
+        key = [rng.randrange(PRIME) for _ in range(length)]
+        coins = [rng.randrange(PRIME) for _ in range(privacy)]
+        shares = hndl.ramp_split(key, coins, PATHS, PRIME)
+        delivered = rng.sample(range(PATHS), PATHS - SILENCED)
+        assert hndl.ramp_recover({i + 1: shares[i] for i in delivered}, length, privacy, PRIME) == key
+    short = {i + 1: shares[i] for i in range(PATHS - SILENCED - 1)}
+    expect_failure(lambda: hndl.ramp_recover(short, length, privacy, PRIME))
+    loads = {NAMES[family]: load for family, load in design["loads"].items()}
+    print(f"[1] epoch capacity: {PATHS} paths, {SILENCED} silenced, {RECORDED} recorded, depth 2")
+    print(f"    loads {loads}")
+    print(f"    worst-case leaks {privacy}, key {length} symbols; 200/200 recovered, {len(short)} shares refused")
+
+
+def scenario_allocation():
+    print("[2] allocation against an adversary that records every path (leaking paths)")
+    print("    paths  depth  one per family  optimal  game value")
+    for paths in (6, 12):
+        for d in (1, 2):
+            uniform = hndl.coverage([paths // 6] * 6, KILL_SETS, d)
+            best = hndl.coverage(hndl.best_allocation(paths, KILL_SETS, d), KILL_SETS, d)
+            value, _ = hndl.game_value(KILL_SETS, d)
+            assert best == paths * value < uniform
+            print(f"    {paths:<6} {d:<6} {uniform:<15} {best:<8} {value}")
+
+
+def scenario_graded():
+    loads = hndl.best_allocation(PATHS, KILL_SETS, 1)
+    profile = hndl.durability(PATHS, SILENCED, RECORDED, loads, KILL_SETS)
+    assert profile == [math.inf, 2, 1, 1, 1, 1, 0, 0, 0, 0]
+    print(f"[3] graded keys: discoveries survived by each of the {len(profile)} key symbols of an epoch")
+    print(f"    {profile}")
+
+
+def uniform_loads(alive):
+    base, extra = divmod(PATHS, len(alive))
+    return {family: base + int(position < extra) for position, family in enumerate(alive)}
+
+
+def plan(announced, depth, uniform):
+    if not uniform:
+        design = hndl.epoch_design(PATHS, SILENCED, RECORDED, depth, KILL_SETS, announced)
+        return design["loads"], design["leaks"], PATHS - SILENCED - design["leaks"]
+    alive = hndl.surviving(KILL_SETS, announced)
+    loads = uniform_loads(alive)
+    privacy = hndl.worst_case_leaks([loads[family] for family in alive],
+                                    [KILL_SETS[family] for family in alive], RECORDED, depth)
+    return loads, privacy, PATHS - SILENCED - privacy
+
+
+def timeline(depth, uniform, final):
+    plans, produced, exposed, covered = {}, 0, 0, 0
+    for x in range(1, EPOCHS + 1):
+        announced = frozenset(name for epoch, name in PUBLIC.items() if epoch <= x)
+        if announced not in plans:
+            plans[announced] = plan(announced, depth, uniform)
+        loads, privacy, length = plans[announced]
+        actual = min(RECORDED, sum(load for family, load in loads.items() if KILL_SETS[family] & final))
+        lost = min(length, max(0, actual - privacy))
+        assert length - lost >= PATHS - SILENCED - RECORDED
+        if len(final - announced) <= depth:
+            assert lost == 0
+            covered += 1
+        produced += length
+        exposed += lost
+    return produced, exposed, covered
+
+
+def scenario_timeline():
+    final = set(PUBLIC.values()) | set(SECRET.values())
+    everything = set().union(*KILL_SETS)
+    floor = EPOCHS * (PATHS - SILENCED - RECORDED)
+    policies = [("depth 3 (everlasting only)", 3, False), ("depth 2", 2, False), ("depth 1", 1, False),
+                ("depth 1, spread evenly", 1, True), ("depth 0 (nothing breaks)", 0, False)]
+    expected = [(600, 0, 600, 0), (1200, 0, 451, 600), (3600, 838, 181, 3000),
+                (2400, 838, 181, 1800), (6000, 3238, 0, 5400)]
+    print(f"[4] {EPOCHS} epochs; public discoveries at {sorted(PUBLIC)}, secret ones at {sorted(SECRET)}")
+    print("    policy                      produced  exposed  covered  exposed if all break")
+    for (name, depth, uniform), wanted in zip(policies, expected):
+        produced, exposed, covered = timeline(depth, uniform, final)
+        worst = timeline(depth, uniform, everything)[1]
+        assert produced - worst == floor
+        assert (produced, exposed, covered, worst) == wanted, (name, produced, exposed, covered, worst)
+        print(f"    {name:<27} {produced:<9} {exposed:<8} {covered:<8} {worst}")
+    print(f"    every policy keeps the everlasting floor of {floor} symbols")
+
+
+def scenario_chain(rng):
+    paths, silenced, privacy, depth, epochs = 6, 1, 2, 2, 30
+    length = int(hndl.capacity(paths, silenced, privacy, depth))
+    bad = {5, 6, 12, 13, 14, 20, 21, 22, 23}
+    good = [x not in bad for x in range(1, epochs + 1)]
+    sender = receiver = [(0,) * length] * depth
+    known, exposed = {}, []
+    for x in range(1, epochs + 1):
+        fresh = [tuple(rng.randrange(PRIME) for _ in range(length)) for _ in range(depth + 1)]
+        secret = [symbol for block in fresh for symbol in block]
+        shares = hndl.ramp_split(secret, [rng.randrange(PRIME) for _ in range(privacy)], paths, PRIME)
+        delivered = rng.sample(range(paths), paths - silenced)
+        recovered = hndl.ramp_recover({i + 1: shares[i] for i in delivered}, len(secret), privacy, PRIME)
+        blocks = [tuple(recovered[t * length:(t + 1) * length]) for t in range(depth + 1)]
+        sent_key, sender = hndl.chain_step(sender, fresh, PRIME)
+        received_key, receiver = hndl.chain_step(receiver, blocks, PRIME)
+        assert sent_key == received_key
+        if not good[x - 1]:
+            known[x] = fresh
+        first = max(1, x - depth)
+        if all(epoch in known for epoch in range(first, x + 1)):
+            guess = tuple(sum(known[x - back][back][symbol] for back in range(x - first + 1)) % PRIME
+                          for symbol in range(length))
+            assert guess == sent_key
+            exposed.append(x)
+    protected = hndl.protected_epochs(good, depth)
+    assert exposed == [x for x in range(1, epochs + 1) if x not in protected] == [14, 22, 23]
+    print(f"[5] chain of depth {depth}: {epochs} epochs, {len(bad)} fully recorded; keys agree in {epochs}/{epochs}")
+    print(f"    exposed epochs {exposed} as predicted; rate {length} symbol per epoch instead of {depth + 1}")
+
+
+def scenario_streaming(rng):
+    budget, uses, block = 40, 100, 10
+    rows = hndl.streaming_generator(budget, uses, PRIME)
+    symbols = [rng.randrange(PRIME) for _ in range(uses)]
+    times = (40, 41, 70, 100)
+    counts = [len(hndl.streaming_keys(rows, symbols[:time], PRIME)) for time in times]
+    assert counts == [0, 1, 30, 60]
+    tapes = [list(range(budget)), list(range(uses - budget, uses))]
+    tapes += [rng.sample(range(uses), budget) for _ in range(6)]
+    for tape in tapes:
+        unseen = [i for i in range(uses) if i not in tape]
+        hndl.solve([[row[i] if i < len(row) else 0 for i in unseen] for row in rows], [0] * len(rows), PRIME)
+    print(f"[6] total recording budget {budget} of {uses} symbols: keys ready at times {times}: {counts}")
+    print(f"    {len(rows)} keys independent of each of {len(tapes)} tapes (first, last, random)")
+    print(f"    a stateless scheme on blocks of {block} loses every key of {budget // block} blocks to one tape")
+
+
+def scenario_lifetime(rng):
+    print("[7] design depth for a secrecy lifetime (expected number of discoveries mu)")
+    print("    mu     eps=0.05  eps=0.01")
+    table = {mean: (hndl.design_depth(mean, 0.05), hndl.design_depth(mean, 0.01)) for mean in (0.1, 0.5, 1.0, 2.0, 4.0)}
+    assert table == {0.1: (1, 1), 0.5: (2, 3), 1.0: (3, 4), 2.0: (5, 6), 4.0: (8, 9)}
+    for mean, (loose, strict) in table.items():
+        print(f"    {mean:<6} {loose:<9} {strict}")
+    assert hndl.design_depth(1.0, 0.05, held=1) == 4
+    loads = hndl.best_allocation(PATHS, KILL_SETS, 1)
+    names, trials, mean = hndl.events(KILL_SETS), 20000, 1.0
+    print(f"    {trials} sampled futures with mu = {mean}: depth, bound, observed exposure")
+    for d in (0, 1, 2):
+        privacy = hndl.worst_case_leaks(loads, KILL_SETS, RECORDED, d)
+        exposed = 0
+        for _ in range(trials):
+            arrivals, clock = 0, rng.expovariate(1.0)
+            while clock <= mean:
+                arrivals, clock = arrivals + 1, clock + rng.expovariate(1.0)
+            found = rng.sample(names, min(arrivals, len(names)))
+            leaks = min(RECORDED, sum(loads[family] for family in hndl.hit(KILL_SETS, found)))
+            assert arrivals > d or leaks <= privacy
+            exposed += leaks > privacy
+        bound = hndl.poisson_tail(mean, d)
+        assert exposed / trials <= bound + 4 * math.sqrt(bound * (1 - bound) / trials)
+        print(f"    {d}      {bound:.4f}  {exposed / trials:.4f}")
+
+
+if __name__ == "__main__":
+    rng = random.Random(2026)
+    scenario_capacity(rng)
+    scenario_allocation()
+    scenario_graded()
+    scenario_timeline()
+    scenario_chain(rng)
+    scenario_streaming(rng)
+    scenario_lifetime(rng)
+    print("ALL TESTS PASSED")

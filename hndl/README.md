@@ -1,0 +1,54 @@
+# Harvest now, decrypt later v0.1: everlasting key capacity
+
+RESEARCH CODE; not for production use (not constant time, no side-channel protection).
+
+A model of the adversary that records traffic today and reads it when the key
+encapsulation family falls. Two budgets: it records at most `r` of the `n` paths of an
+epoch, and over time it obtains at most `d` discoveries, each of which breaks every
+family whose kill set contains it. The note connects the multi-path layer of Fluid
+(`../fluid`) with the kill sets and the threshold rule of Rhei (`../rhei`).
+
+| File | Contents |
+|---|---|
+| `hndl_v0_1_en.pdf` / `.tex` | Definitions, theorems and proofs |
+| `hndl_v0_1.pdf` / `.tex` | The same paper in Turkish |
+| `hndl.py` | The model: coverage, capacity, allocation game, graded keys, ramp scheme, chain, streaming generator, lifetime |
+| `test_hndl.py` | Seven scenarios, including a 600-epoch timeline on the portfolio of Rhei |
+| `check/secrecy_exhaustive.py` | Exhaustive and rank-based checks of the secrecy theorems on small fields |
+| `check/allocation_game.py` | Exhaustive check of the allocation theorems on small kill-set configurations |
+
+## Running
+
+No dependencies beyond Python 3 and the `rhei/` directory next to this one (the
+portfolio and the depth rule are imported from `rhei.py` in ideal mode, so liboqs is
+not needed).
+
+| Command (from the repository root) | Expected |
+|---|---|
+| `python3 hndl/check/secrecy_exhaustive.py` | SECRECY CHECKS PASSED |
+| `python3 hndl/check/allocation_game.py` | ALLOCATION CHECKS PASSED |
+| `python3 hndl/test_hndl.py` | ALL TESTS PASSED |
+
+## Main results
+
+1. A path leaks only if it was recorded and its family is broken, so the worst-case
+   number of leaking paths is `min(r, cov_d(a))`, and the key capacity of an epoch with
+   `s` silenced paths is `n - s - min(r, cov_d(a))` symbols. The part `n - s - r` is
+   everlasting; the rest lasts until the discoveries exceed `d`.
+2. One transmission yields graded keys: every key symbol has its own durability.
+3. Binding paths to families is a zero-sum game. For one discovery its value is one
+   over the fractional hitting number of the kill sets. One share per family is not
+   optimal: in the portfolio of Rhei one discovery reads half of the paths instead of a
+   third.
+4. Tolerating `c` consecutive lost epochs costs a factor `c + 1` in rate, and the chain
+   of Fluid meets this bound.
+5. Under a total recording budget of `M` symbols exactly `t - M` everlasting key
+   symbols exist after `t` transmitted symbols, by a causal Reed-Solomon construction.
+6. If discoveries arrive as a Poisson process, a key protected at depth `d` outlives a
+   lifetime `L` except with probability `P[Poisson(rate * L) > d]`.
+
+## Limits
+
+The recording budget counts whole symbols, not arbitrary functions of the traffic; the
+kill sets and the arrival rate of discoveries are assumptions; `best_allocation` is a
+brute-force search meant for small portfolios. See the last section of the paper.
