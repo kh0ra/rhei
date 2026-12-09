@@ -161,13 +161,23 @@ fn substituted_key_pair_is_rejected_and_one_failing_component_is_absorbed() {
     let (_, foreign_sk) = p.comps[2].keypair().unwrap();
     let mut truncated_sk = p.sks[2].clone();
     truncated_sk.pop();
-    for failing in [foreign_sk, truncated_sk] {
+    let mut bad_hash_sk = p.sks[0].clone();
+    bad_hash_sk[3 * 384 + 1184] ^= 1;
+    let (cpa_key, cpa_ct) = encaps(&p.comps, &p.pks, 8, 3).unwrap();
+    for (index, failing, others) in [(2, foreign_sk, [0, 1]), (2, truncated_sk, [0, 1]), (0, bad_hash_sk, [1, 2])] {
         let mut sks = p.sks.clone();
-        sks[2] = failing;
+        sks[index] = failing;
         let result = cca_decaps(&p.comps, &p.pks, &sks, &ct, &[], None);
-        assert_eq!(result.as_ref(), Ok(&key));
-        let result = cca_decaps(&p.comps, &p.pks, &sks, &ct, &[0, 1], None);
-        assert_eq!(result.err(), Some(Error::Rejected));
+        assert_eq!(result.as_ref(), Ok(&key), "component {index}");
+        let result = cca_decaps(&p.comps, &p.pks, &sks, &ct, &others, None);
+        assert_eq!(result.err(), Some(Error::Rejected), "component {index}");
+        let cpa = decaps(&p.comps, &sks, &cpa_ct, &[], None);
+        let expected = match index {
+            0 => Err(Error::Liboqs),
+            _ if sks[2].len() != p.sks[2].len() => Err(Error::InvalidLength),
+            _ => Ok(&cpa_key),
+        };
+        assert_eq!(cpa.as_ref().map_err(|e| *e), expected, "component {index}");
     }
 }
 

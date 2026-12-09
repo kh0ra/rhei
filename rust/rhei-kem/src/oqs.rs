@@ -320,6 +320,20 @@ mod tests {
     }
 
     #[test]
+    fn ml_kem_checks_its_inputs_like_mlkem_py() {
+        let (comp, pk, sk) = &keys()[0];
+        let mut bad_pk = pk.clone();
+        bad_pk[0] = 0xff;
+        bad_pk[1] |= 0x0f;
+        assert_eq!(comp.encaps(&bad_pk).err(), Some(Error::Liboqs));
+        assert_eq!(comp.encaps_derand(&bad_pk, &mut stream(b"a")).err(), Some(Error::Liboqs));
+        let (_, c) = comp.encaps(pk).unwrap();
+        let mut bad_sk = sk.clone();
+        bad_sk[3 * 384 + 1184] ^= 1;
+        assert_eq!(comp.decaps(&bad_sk, &c).err(), Some(Error::Liboqs));
+    }
+
+    #[test]
     fn concurrent_callers_never_share_the_installed_reader() {
         let (comp, pk, _) = &keys()[0];
         let expected: Vec<Vec<u8>> = (0..64u8).map(|i| comp.encaps_derand(pk, &mut stream(&[i])).unwrap().1).collect();
