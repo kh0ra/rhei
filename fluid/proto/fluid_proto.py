@@ -1,5 +1,5 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.5.1)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.5.2)
 
 RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
 Numbers of definitions, constructions and results refer to the paper of the same version
@@ -103,6 +103,8 @@ class MLKEMComponent:
         return mlkem.decaps(sk, c, self.name)
 
 def real_kem(family):
+    if not isinstance(family, str):
+        raise ValueError(f"a family is named by a string, not {type(family).__name__}")
     if family in mlkem.PARAMS:
         return MLKEMComponent(family)
     if family in LIBOQS_FAMILIES:
@@ -271,9 +273,16 @@ def split_key(K, newR=None):
 class Abort(Exception):
     pass
 
+def _adversary_entries(adv, n, m):
+    on_paths = adv.recorded_paths | adv.modify | adv.replace_key
+    on_hubs = set(adv.hubs) | set(adv.tamper)
+    if any(not 0 <= i < n for i, _ in on_paths) or any(not 0 <= j < m for j, _ in on_hubs):
+        raise ValueError(f"adversary entries must name one of the {n} paths or {m} hubs")
+
 def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
               initiator="A", sid=None):
     """One key exchange. Returns (K_A, K_B). Raises Abort on a verification failure."""
+    _adversary_entries(adv, len(paths), len(hubs))
     if initiator in log.revoked or B.name in log.revoked:
         raise Abort(f"revoked identity: {initiator}")
     if A.epoch != B.epoch:
@@ -403,6 +412,7 @@ def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
         raise Abort("epoch mismatch")
     width = (A.c + 1) * ELL
     SA, SB = secrets.token_bytes(width), secrets.token_bytes(width)
+    _ramp_parameters(N, t, 1)
     _channels(N, drop, leak)
     shA, shB = shamir_split(SA, t, N), shamir_split(SB, t, N)
     recvB = {j + 1: shA[j] for j in range(N) if j not in drop}

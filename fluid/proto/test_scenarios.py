@@ -140,10 +140,17 @@ def t_hub_audit():
     sent, delivered = [p for (k, i, ep, p) in adv.view if k == "net" and i == hub.idx and ep == 1]
     assert hub.commits[1] == h(delivered) and hub.commits[1] != h(hub.last_u)
     honest = audit_hub(hub, 1, delivered, 1.0, b"seed")
-    lie = audit_hub(hub, 1, sent, 1.0, b"seed")
-    assert honest == "clean" and lie == "slashed" and hub.bond == 300
+    mismatch = audit_hub(hub, 1, sent, 1.0, b"seed")
+    assert honest == "clean" and mismatch == "slashed" and hub.bond == 300
+    A2, B2, paths2, hubs2, adv2, log2, _ = setup()
+    adv2.tamper[(hubs2[0].idx, 1)] = bytes([1]) + bytes((A2.c + 1) * ELL - 1)
+    caught = _expect_abort(lambda: run_epoch(A2, B2, paths2, hubs2, adv2, log2))
+    forwarded = [p for (k, i, ep, p) in adv2.view if k == "net" and i == hubs2[0].idx and ep == 1][-1]
+    assert audit_hub(hubs2[0], 1, forwarded, 1.0, b"seed") == "clean" and hubs2[0].bond == 500
     return ("the hub commits to the ciphertext it sends on, a value on the network and not a hash of the "
-            "share; the ciphertext the receiver got is clean, any other is binary proof: bond 500 to 300")
+            "share; the ciphertext the receiver got is clean, and a receipt that differs from the commitment "
+            "is slashed, bond 500 to 300; a hub that modifies the share before it commits passes the audit "
+            f"and is caught only by the tag ({caught})")
 
 def t_window_recovery():
     """c=2: after a compromise, secrecy returns from the first epoch that does not leak."""
@@ -520,6 +527,13 @@ def t_rejected_inputs():
     import fluid_proto as fp
     A, B = _pair()
     N, recover_from, used, typo = 5, 3, 2, "ML-KEM-786"
+
+    def stray_entries():
+        A2, B2, paths, hubs, adv, log, _ = setup(n=2, m=1)
+        adv.replace_key.add((7, 1))
+        adv.tamper[(9, 1)] = bytes(1)
+        run_epoch(A2, B2, paths, hubs, adv, log)
+
     refused = {
         "ramp epoch with used = 0": lambda: run_epoch_ramp(A, B, N, recover_from, 0),
         "tamper index outside the channels": lambda: run_epoch_ramp(A, B, N, recover_from, used, tamper={N}),
@@ -530,6 +544,9 @@ def t_rejected_inputs():
         "negative path index of an allocation": lambda: family_of_allocation(["a", "b"], [1, 1])(-1, 1),
         "misspelled family name": lambda: real_kem(typo),
         "path bound to a misspelled family": lambda: PathChannel(0, Adversary(), lambda i, x: typo).send(1, b"share"),
+        "threshold above the number of channels": lambda: run_epoch_threshold(A, B, N, N + 1),
+        "family that is not a name": lambda: real_kem(["ML-KEM-768"]),
+        "adversary entry for a path and a hub that do not exist": stray_entries,
     }
     reasons = [_expect_value_error(action) for action in refused.values()]
     assert real_kem("isogeny") is None and A.epoch == B.epoch == 0
