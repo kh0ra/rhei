@@ -51,7 +51,7 @@
 
 \title{The dual-ring core\\[4pt]\large One secret in two opposed rings: definition and first observations}
 \author{Baturalp Güvenç}
-\date{Version 0.1, 10 December 2026\\[2pt]
+\date{Version 0.1.1, 10 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use. Licensed under CC BY 4.0.}
 
 \begin{document}
@@ -67,15 +67,53 @@ completely, one that is inert), the ring that glues them by the Chinese remainde
 theorem, and two readings of ``one secret'': a \emph{common} secret that is visible in
 both rings, and a \emph{glued} secret of which each ring sees a projection. We prove
 that a common secret is a weakest link, never a hedge; that in the glued form the
-decision problem is a weakest link too, while the search problem is solved by solving
-both projections; that one projection leaves part of a small secret undetermined, with
-an exact count; and that in a mixed form, where one ring is a code ring and the other
-a lattice ring, the code side shows the support of the secret. We prove no hardness
-statement and propose no parameters. For the purpose of the project, protection
-against the fall of one algebraic structure, the glued core does what a combiner with
-independent keys does, which needs no new assumption; what is new is a list of open
-problems.
+decision problem is a weakest link too, while each projection alone is as hard as the
+plain problem of its ring; that the two projections of a small secret are dependent,
+because both show the secret modulo the ideal that the two moduli generate over the
+integers; and that in a mixed form, where one ring is a code ring and the other a
+lattice ring, whoever solves the code side has the lattice secret by linear algebra.
+We prove no hardness statement and propose no parameters. Whether a glued secret
+survives the fall of one ring is open. For the purpose of the project, protection
+against the fall of one algebraic structure, the glued core can at best do what a
+combiner with independent keys already does without a new assumption.
 \end{abstract}
+
+\section*{Release notes: v0.1 $\to$ v0.1.1}
+
+Version 0.1 went to an independent review on the day it was written. The review found
+four errors and several gaps; all are corrected here.
+
+\paragraph{Correction 1 (the hedge).} The abstract and the verdict of version 0.1 said
+that the glued core does what a combiner with independent keys does, and
+Remark~\ref{rem:use} said that after the first ring is broken the second message is
+as hidden as the second ring keeps it. Nothing in the note supported this. The two
+projections of a small secret are dependent: on the first toy pair their mutual
+information is 6.26 of 14.26 bits, and both show the secret modulo the ideal of the
+two polynomials (Lemma~\ref{lem:shared}). The statements are now marked open.
+
+\paragraph{Correction 2 (the mixed ring with independent secrets).}
+Remark~\ref{rem:rhei} said that a mixed ring would have break depth 2 if its two sides
+had independent secrets. A common error is enough for depth 1: the code side shows
+the support of every error, and the lattice side becomes a system of exact linear
+equations (Proposition~\ref{prop:mixed}(c) and (d)).
+
+\paragraph{Correction 3 (proof of the expansion lemma).} The formula for the
+coefficients modulo $x^p-x-1$ was wrong at the constant coefficient. The bound of
+Lemma~\ref{lem:expansion} was not affected.
+
+\paragraph{Correction 4 (the usual moduli).} The introduction said that $x^n+1$ splits
+into linear factors for the usual moduli. For the modulus of ML-KEM it splits into
+$n/2$ quadratic factors.
+
+\paragraph{Other changes.} Proposition~\ref{prop:glued}(c) now has probabilities, and
+the sentence that rebuilding the secret needs both projections, which was not proved,
+is gone. Proposition~\ref{prop:marginal} is new: each projection alone is as hard as
+the plain problem of its ring; this answers an open problem of version 0.1.
+Proposition~\ref{prop:fibre} now counts the fibre of the second projection too. The
+definitions name distributions and the number of samples. Three open problems of
+version 0.1 were answered or ill posed and are restated. Earlier work that bears on
+the question is cited \cite{RSSS17,EHL14,ELOS15,PRS17}. Remarks and the verdict carry
+status tags. The check program tests the new statements.
 
 \section{What was asked}
 
@@ -85,17 +123,37 @@ multiple encryption \cite{DK05}. The dual-ring core asks for something else: one
 algebraic object whose single secret lives in two rings at once, chosen so that an
 attack on the algebra of one ring finds nothing to hold on to in the other. Two rings
 are natural candidates. The ring $\mathbb Z_q[x]/(x^n+1)$ of ring learning with errors
-\cite{LPR10} has as much structure as a ring of this kind can have: for the usual
-moduli it splits into $n$ copies of $\mathbb Z_q$. The ring
+\cite{LPR10} has as much structure as a ring of this kind can have: for
+$q\equiv1\pmod{2n}$ it splits into $n$ copies of $\mathbb Z_q$ (the modulus of ML-KEM
+\cite{FIPS203}, $q=3329$ with $n=256$, gives $n/2$ quadratic factors instead). The ring
 $\mathbb Z_q[x]/(x^p-x-1)$ of NTRU Prime \cite{BCLV17} was chosen to have as little as
 possible: the modulus is inert and the ring is a field.
+
+\paragraph{Earlier work.} Three lines of work bear on the question. First, the
+middle-product learning with errors problem \cite{RSSS17} is a single problem, defined
+without reference to a polynomial, to which the polynomial problem reduces for every
+monic $f$ whose constant coefficient is coprime to $q$, with a loss that grows with
+the expansion factor of $f$; an encryption scheme built on it is secure if the
+polynomial problem is hard for at least one $f$ of an exponentially large family.
+That is a proved hedge across rings with one secret, and a dual-ring core has to be
+measured against it. Second, the known attacks on weak instances of the polynomial
+and ring problems \cite{EHL14,ELOS15} transfer the samples to $\mathbb F_q$ by a ring
+homomorphism, evaluation at a root of the polynomial modulo $q$, and work when that
+root has small order. A reducible modulus supplies homomorphisms onto smaller rings
+by construction; Proposition~\ref{prop:glued}(b) is this principle. Third, the
+decision version of the ring problem has worst-case support for every number field
+and modulus \cite{PRS17}. The problems of this note are polynomial versions with
+errors that are small coefficient by coefficient, and we do not examine the passage
+between the two.
 
 The note has three parts: definitions (§\ref{sec:defs}), what follows from them
 (§\ref{sec:obs}), and what the core can and cannot be for this project, with the open
 problems (§\ref{sec:verdict}). The statements are elementary. Their value is that
-they separate two readings of the phrase that behave in opposite ways. Every
-statement carries a status tag: \status{Proved}, \status{Tested} (checked by the
-program \texttt{check/dual\_ring.py} on toy parameters) or \status{Open}.
+they separate two readings of the phrase: a common secret is a weakest link for
+search and for decision, a glued secret for decision, and for search we can prove
+neither that it is one nor that it is not. Every statement carries a status tag:
+\status{Proved}, \status{Tested} (checked by the program \texttt{check/dual\_ring.py}
+on toy parameters) or \status{Open}.
 
 \section{Definitions}\label{sec:defs}
 
@@ -111,6 +169,13 @@ $q\equiv1\pmod{2n}$ such that $f_2=x^p-x-1$ is irreducible modulo $q$. Put
 $f_1=x^n+1$, $R_1=\mathbb Z_q[x]/(f_1)$ and $R_2=\mathbb Z_q[x]/(f_2)$. We call
 $(R_1,R_2)$ an \emph{opposed pair}.
 \end{definition}
+
+The proofs below use only that $f_1$ has $n$ distinct roots modulo $q$, that $f_2$ is
+irreducible modulo $q$ and that $n<p<2n$; a power of two and a prime make $R_1$ and
+$R_2$ the rings of \cite{LPR10} and \cite{BCLV17}. We do not prove that a suitable $q$
+exists for every pair $(n,p)$; the program finds the smallest one for the pairs it
+uses. Every opposed pair has $q\ge13$: for $n\ge4$, $q\equiv1\pmod 8$; for $n=2$ the
+only pair is $p=3$, $q\equiv1\pmod4$, and $x^3-x-1$ has the root $2$ modulo $5$.
 
 \begin{lemma}\label{lem:opposed}\status{Proved; Tested}
 In an opposed pair $f_1$ has $n$ distinct roots in $\mathbb Z_q$, so
@@ -132,21 +197,25 @@ is $\varphi:R\to R_1\times R_2$, $\varphi(a)=(a\bmod f_1,\ a\bmod f_2)$, and we 
 $a_i$ for the $i$-th component of $\varphi(a)$.
 \end{definition}
 
+In the three problems below, $\chi_s$ and $\chi_e$ are distributions on integer
+polynomials $v$ with $\|v\|\le\beta$, of the degree that the definition names, and an
+\emph{instance} consists of $m$ samples with one secret $s$ drawn from $\chi_s$ and,
+for every sample, fresh uniform ring elements and fresh errors drawn from $\chi_e$.
+
 \begin{definition}[Common-secret problem]\label{def:common}
-Let $\beta\ge1$ and let $s\in\mathbb Z[x]$ have degree less than $n$ and $\|s\|\le\beta$.
-A \emph{sample} is a pair $\bigl((a_1,a_1s+e_1),(a_2,a_2s+e_2)\bigr)$ with $a_i$
-uniform in $R_i$ and independent $e_i$ of degree less than $\deg f_i$ with
-$\|e_i\|\le\beta$. The search problem is to find $s$ from samples; the decision problem
-is to tell samples from uniform elements of $R_1^2\times R_2^2$.
+The secret $s$ has degree less than $n$. A \emph{sample} is a pair
+$\bigl((a_1,a_1s+e_1),(a_2,a_2s+e_2)\bigr)$ with $a_1$ uniform in $R_1$, $a_2$ uniform
+in $R_2$ and errors $e_i$ of degree less than $\deg f_i$, all independent. The search
+problem is to find $s$ from an instance; the decision problem is to tell an instance
+from $m$ uniform elements of $R_1^2\times R_2^2$.
 \end{definition}
 
 \begin{definition}[Glued problem]\label{def:glued}
-Let $s\in\mathbb Z[x]$ have degree less than $N$ and $\|s\|\le\beta$. A \emph{sample} is
-a pair $(a,\,as+e)\in R^2$ with $a$ uniform in $R$ and $e$ of degree less than $N$ with
-$\|e\|\le\beta$. The search problem is to find $s$; the decision problem is to tell
-samples from uniform elements of $R^2$. The $i$-th \emph{projected problem} is the same
-with the samples replaced by their images $(a_i,(as+e)_i)$ in $R_i^2$ and with
-$s\bmod f_i$ to be found.
+The secret $s$ has degree less than $N$. A \emph{sample} is a pair $(a,\,as+e)\in R^2$
+with $a$ uniform in $R$ and $e$ of degree less than $N$. The search problem is to find
+$s$; the decision problem is to tell an instance from $m$ uniform elements of $R^2$.
+The $i$-th \emph{projected problem} is the same with the samples replaced by their
+images $(a_i,(as+e)_i)$ in $R_i^2$ and with $s\bmod f_i$ to be found.
 \end{definition}
 
 \begin{definition}[Mixed dual ring]\label{def:mixed}
@@ -155,7 +224,9 @@ same degree $N$, and let $F\in\mathbb Z_{2q}[x]$ be the monic polynomial with
 $F\equiv g\pmod 2$ and $F\equiv f\pmod q$. The \emph{mixed dual ring} is
 $\mathbb Z_{2q}[x]/(F)$; its \emph{code side} is $\mathbb F_2[x]/(g)$ and its
 \emph{lattice side} is $\mathbb Z_q[x]/(f)$. A sample is $(a,\,as+e)$ with $a$ uniform
-and $s$, $e$ with coefficients in $\{-1,0,1\}$ and few of them nonzero.
+and $s$, $e$ with coefficients in $\{-1,0,1\}$, of which one thinks as sparse. The
+\emph{code-side search problem} is to find $s\bmod2$ from the samples reduced modulo
+$2$.
 \end{definition}
 
 In the mixed ring the two sides differ in characteristic and in the notion of a small
@@ -183,11 +254,12 @@ $\|v\bmod f_2\|\le3\|v\|$, and both bounds are attained.
 \end{lemma}
 \begin{proof}
 Modulo $f_1$ we have $x^{n+j}\equiv-x^j$ and $x^{2n+j}\equiv x^j$, and $N<3n$; so the
-coefficient of $x^j$ in the remainder is $v_j-v_{n+j}+v_{2n+j}$, where coefficients
-beyond the degree are zero. Modulo $f_2$ we have $x^{p+j}\equiv x^{j+1}+x^j$, and for
+coefficient of $x^j$ in the remainder is $v_j-v_{n+j}+v_{2n+j}$, where coefficients of
+index $N$ or more are zero. Modulo $f_2$ we have $x^{p+j}\equiv x^{j+1}+x^j$, and for
 $j\le n-1\le p-2$ both exponents are below $p$; so the coefficient of $x^i$ in the
-remainder is $v_i+v_{p+i}+v_{p+i-1}$. Each is a sum of at most three coefficients with
-signs, and a suitable choice of signs gives $3\|v\|$.
+remainder is $v_i+v_{p+i}+v_{p+i-1}$ for $1\le i<p$ and $v_0+v_p$ for $i=0$. Each is a
+sum of at most three coefficients with signs, and a suitable choice of signs gives
+$3\|v\|$.
 \end{proof}
 
 \begin{proposition}[A common secret is a weakest link]\label{prop:weakest}\status{Proved}
@@ -196,7 +268,7 @@ $\varepsilon_i$ from the samples of the $i$-th ring alone, or tell them from uni
 with advantage $\varepsilon_i$. Then an algorithm with the same running time solves the
 common-secret search problem with probability at least $\max(\varepsilon_1,\varepsilon_2)$,
 respectively the decision problem with that advantage. The same holds for any two
-encodings of one secret that use independent randomness.
+encodings of one secret.
 \end{proposition}
 \begin{proof}
 Discard the samples of the other ring. For the decision problem note that the
@@ -208,135 +280,211 @@ trivial direction: from three samples of the first ring alone a search over the
 ternary secrets returns the right one in all 60 trials of each parameter set.
 
 \begin{proposition}[The glued problem]\label{prop:glued}\status{Proved}
+Let $3\beta<q/2$.
 \begin{enumerate}[label=(\alph*)]
   \item The projected samples have the form $(a_i,\ a_is_i+e_i)$ with $a_i$ uniform in
         $R_i$, $s_i=s\bmod f_i$, $e_i=e\bmod f_i$, $\|s_i\|\le3\beta$ and
-        $\|e_i\|\le3\beta$ (we assume $3\beta<q/2$).
+        $\|e_i\|\le3\beta$.
   \item \emph{Decision is a weakest link.} An algorithm that tells the samples of
         the $i$-th projected problem from uniform elements of $R_i^2$ with advantage
         $\varepsilon$ tells glued samples from uniform elements of $R^2$ with
         advantage $\varepsilon$.
-  \item \emph{Search is solved by both projections.} Algorithms that solve both
-        projected search problems solve the glued search problem.
+  \item \emph{Search from both projections.} If algorithms $\mathcal A_1$ and
+        $\mathcal A_2$ return $s\bmod f_1$ and $s\bmod f_2$ with probabilities
+        $\varepsilon_1$ and $\varepsilon_2$ on the projections of the same instance,
+        then an algorithm that runs both and inverts $\varphi$ returns $s$ with
+        probability at least $\varepsilon_1+\varepsilon_2-1$.
 \end{enumerate}
 \end{proposition}
 \begin{proof}
 (a) Lemmas~\ref{lem:crt} and~\ref{lem:expansion}. (b) Apply $\varphi$ and keep the
-$i$-th component; by Lemma~\ref{lem:crt} uniform samples stay uniform. (c) Apply the
-two algorithms to the two projections and invert $\varphi$ on the pair of results.
+$i$-th component; by Lemma~\ref{lem:crt} uniform samples stay uniform. (c) Both
+algorithms are right with probability at least $\varepsilon_1+\varepsilon_2-1$; then
+inverting $\varphi$ on the pair of results gives $s$ modulo $q$, and as $\beta<q/2$
+its representative with coefficients in $(-q/2,q/2]$ is $s$.
 \end{proof}
 \sezgi Each ring sees its own shadow of the secret. To tell the object from noise it
-is enough to recognise one shadow; to rebuild the secret from scratch one needs both.
-Nothing here says that finding the secret is as hard as the harder of the two
-projected problems; that is the first open problem of §\ref{sec:verdict}.
+is enough to recognise one shadow, and two solved shadows rebuild the secret. Nothing
+here says that both are needed, or that finding the secret is as hard as the harder
+of the two projected problems; these are the open problems of §\ref{sec:verdict}.
+
+\begin{proposition}[Each projection alone]\label{prop:marginal}\status{Proved}
+Let the coefficients of $s$ be independent under $\chi_s$ and those of $e$ under
+$\chi_e$, fix $i$, and put $d=\deg f_i$. An algorithm that solves the $i$-th projected
+search problem with probability $\varepsilon$ gives an algorithm that solves, with
+probability $\varepsilon$, the search problem of $R_i$ in which the secret and the
+errors are the first $d$ coefficients of a draw from $\chi_s$ and from $\chi_e$. The
+same holds for the decision problems and the advantage.
+\end{proposition}
+\begin{proof}
+Write $s=s'+x^{d}s''$ with $s'$ of degree less than $d$. Then $s\bmod f_i=s'+t$ with
+$t=x^{d}s''\bmod f_i$, and likewise $e\bmod f_i=e'+t'$; by the independence of the
+coefficients $t$ is independent of $s'$ and $t'$ of $e'$. Given samples
+$(a,\,as'+e')$ of $R_i$, draw the upper part of a secret once and the upper part of
+an error for every sample, compute $t$ and $t'$, and hand $(a,\,as'+e'+at+t')$ to the
+solver. These are $a\,(s'+t)+(e'+t')$, distributed as projected samples. Subtract $t$
+from the answer. Uniform pairs are mapped to uniform pairs.
+\end{proof}
+\sezgi Taken alone, each shadow is no easier than the plain problem of its ring: the
+part of the secret that the other ring adds is something a solver could have added
+itself. The proposition says nothing about the two shadows together.
 
 \begin{proposition}[One projection does not determine a small secret]\label{prop:fibre}
 \status{Proved; Tested}
-Let $q>6$ and let $s$ have degree less than $N$ and coefficients in $\{-1,0,1\}$. The
-number of such $s'$ with $s'\equiv s$ in $R_1$ is $\prod_{j<n}c_j$, where
-\[
-  c_j=\begin{cases}
-    3-|s_j-s_{n+j}| & \text{if } p-n\le j<n,\\[2pt]
-    \#\{(u,v)\in\mathbb Z^2:\ s_j+u,\ s_{n+j}+u+v,\ s_{2n+j}+v\in\{-1,0,1\}\} & \text{if } j<p-n.
-  \end{cases}
-\]
+Let $s$ have degree less than $N$ and coefficients in $\{-1,0,1\}$, and count the
+polynomials $s'$ of the same kind with the same projection.
+\begin{enumerate}[label=(\alph*)]
+  \item The number of $s'$ with $s'\equiv s$ in $R_1$ is $\prod_{j<n}c_j$, where
+        $c_j=3-|s_j-s_{n+j}|$ for $p-n\le j<n$ and, for $j<p-n$, $c_j$ is the number
+        of pairs $(u,v)\in\mathbb Z^2$ with $s_j+u$, $s_{n+j}+u+v$ and $s_{2n+j}+v$
+        in $\{-1,0,1\}$.
+  \item The number of $s'$ with $s'\equiv s$ in $R_2$ is the number of
+        $h\in\mathbb Z^n$ with $s_{p+j}+h_j\in\{-1,0,1\}$ for $j<n$ and
+        $s_k-h_k-h_{k-1}\in\{-1,0,1\}$ for $k\le n$, where $h_{-1}=h_n=0$. All of them
+        agree with $s$ in the coordinates $n+1,\dots,p-1$.
+\end{enumerate}
 \end{proposition}
 \begin{proof}
-The difference $d=s'-s$ has $\|d\|\le2$, so $\|d\bmod f_1\|\le6<q$ by
-Lemma~\ref{lem:expansion}, and $d\equiv0$ in $R_1$ means that $f_1$ divides $d$ over
-the integers: $d=(x^n+1)\,g$ with $g\in\mathbb Z[x]$ of degree less than $p$. Comparing
-coefficients, $d_j=g_j$ for $j<n$; $d_{n+j}=g_{n+j}+g_j$ for $j<p-n$ and $d_{n+j}=g_j$
-for $p-n\le j<n$; and $d_{2n+j}=g_{n+j}$ for $j<p-n$. So the coordinates fall into $n$
-chains that do not interact, with one free integer $u=g_j$ in a chain of two
-coordinates and two free integers $u=g_j$, $v=g_{n+j}$ in a chain of three, and $s'$
-is admissible exactly when every coordinate of $s+d$ lies in $\{-1,0,1\}$.
+The difference $d=s'-s$ has $\|d\|\le2$, so $\|d\bmod f_i\|\le6<q$ by
+Lemma~\ref{lem:expansion}, and $d\equiv0$ in $R_i$ means that $f_i$ divides $d$ over
+the integers. (a) $d=(x^n+1)\,g$ with $g\in\mathbb Z[x]$ of degree less than $p$.
+Comparing coefficients, $d_j=g_j$ for $j<n$; $d_{n+j}=g_{n+j}+g_j$ for $j<p-n$ and
+$d_{n+j}=g_j$ for $p-n\le j<n$; and $d_{2n+j}=g_{n+j}$ for $j<p-n$. So the coordinates
+fall into $n$ chains that do not interact, with one free integer $u=g_j$ in a chain
+of two coordinates and two free integers $u=g_j$, $v=g_{n+j}$ in a chain of three,
+and $s'$ is admissible exactly when every coordinate of $s+d$ lies in $\{-1,0,1\}$.
+(b) $d=(x^p-x-1)\,h$ with $h\in\mathbb Z[x]$ of degree less than $n$. The coefficient
+of $d$ at $p+j$ is $h_j$, at $k\le n$ it is $-(h_k+h_{k-1})$, and at $n<k<p$ it is
+zero.
 \end{proof}
-\sezgi The modulus $x^n+1$ is itself a small polynomial, so adding a small multiple of
-it changes the secret without changing its shadow in the first ring. For a uniform
-ternary secret a chain of two coordinates keeps on average
-$\tfrac13\log_23+\tfrac49\approx0.97$ bits hidden. The program confirms the formula for
-every ternary secret of two toy pairs and measures what stays unknown: for
-$(n,p)=(4,5)$, $5.15$ of $14.26$ bits given the first projection and $2.85$ given the
-second; for $(4,7)$, $7.66$ and $2.85$ of $17.43$ bits. For the second projection we
-have no formula. So the two shadows are correlated, each narrows the other, and
-neither fixes it.
+\sezgi Each modulus is itself a small polynomial, so adding a small multiple of it
+changes the secret without changing its shadow in that ring. In (a) the coordinates
+fall into separate chains; for a uniform ternary secret a chain of two coordinates
+keeps on average $\tfrac13\log_23+\tfrac49\approx0.97$ bits hidden. In (b) the
+conditions link neighbouring $h_j$, so the count runs along one path. The program
+confirms both counts for every ternary secret of two toy pairs and measures what
+stays unknown: for $(n,p)=(4,5)$, $5.15$ of $14.26$ bits given the first projection
+and $2.85$ given the second; for $(4,7)$, $7.66$ and $2.85$ of $17.43$ bits.
+
+\begin{lemma}[What both projections show]\label{lem:shared}\status{Proved; Tested}
+Let $I$ be the ideal of $\mathbb Z[x]$ generated by $f_1$ and $f_2$. The ring
+$\mathbb Z[x]/I$ is finite with $|\mathrm{Res}(f_1,f_2)|$ elements, and for $s$ of
+degree less than $N$ with $3\|s\|<q/2$ the class of $s$ in $\mathbb Z[x]/I$ can be
+computed from $s_1$ alone and from $s_2$ alone.
+\end{lemma}
+\begin{proof}
+As $3\|s\|<q/2$, the element $s_i$ of $R_i$ determines the integer polynomial
+$s\bmod f_i$ (Lemma~\ref{lem:expansion}), which differs from $s$ by a multiple of
+$f_i$ and so lies in the class of $s$. $\mathbb Z[x]/(f_1)$ is a free
+$\mathbb Z$-module of rank $n$ in which $I$ is the image of multiplication by $f_2$.
+The index of that image is the absolute value of the determinant of the
+multiplication, which is the resultant. It is not zero: a common factor of the monic
+polynomials $f_1$ and $f_2$ over the rationals would be one modulo $q$.
+\end{proof}
+\sezgi The two rings are glued modulo $q$, where their moduli are coprime. Over the
+integers, where smallness lives, they are not: for $(n,p)=(4,5)$ the resultant is 17,
+the two polynomials have the common root $8$ modulo $17$, and both shadows show
+$s(8)\bmod17$; for $(4,7)$ the resultant is $9$. That is $4.09$ and $3.17$ bits of a
+uniform ternary secret, and it is only part of the dependence: the measured mutual
+information of the two projections is $6.26$ of $14.26$ bits and $6.92$ of $17.43$
+bits.
 
 \begin{proposition}[The mixed ring]\label{prop:mixed}\status{Proved; Tested}
 \begin{enumerate}[label=(\alph*)]
   \item Reduction of the coefficients modulo $2$ and modulo $q$ is an isomorphism of
         $\mathbb Z_{2q}[x]/(F)$ onto $\mathbb F_2[x]/(g)\times\mathbb Z_q[x]/(f)$.
   \item For $s$ with coefficients in $\{-1,0,1\}$, $s\bmod2$ is the indicator of the
-        support of $s$, and the Hamming weight of $e\bmod2$ is the number of nonzero
-        coefficients of $e$.
-  \item An algorithm that solves the search problem of the code side finds the
-        support of the secret. The lattice side then has $|\mathrm{supp}(s)|$ unknown
-        signs instead of $N$ unknown coefficients.
+        support of $s$, and $e\bmod2$ is the indicator of the support of $e$.
+  \item An algorithm that solves the code-side search problem finds the support of
+        the secret and the support of the error of every sample, as
+        $e\bmod2=b\bmod2-(a\bmod2)(s\bmod2)$. For every coordinate $k$ outside the
+        support of $e$, the lattice side gives an exact linear equation over
+        $\mathbb Z_q$, $(as)_k=b_k$, in the coefficients of $s$ on its support. When
+        these equations have full rank they determine $s$.
+  \item The same holds if the two sides of the secret are independent, that is, if
+        $s\bmod2$ and $s\bmod q$ are drawn independently, as long as the error is
+        common: the clean coordinates are then linear equations in the $N$
+        coefficients of $s\bmod q$.
 \end{enumerate}
 \end{proposition}
 \begin{proof}
 (a) $\mathbb Z_{2q}\cong\mathbb Z_2\times\mathbb Z_q$ since $2$ and $q$ are coprime;
 the isomorphism extends to polynomials coefficient by coefficient and maps the ideal
 of $F$ onto the product of the ideals of $g$ and $f$. (b) $-1\equiv1\pmod2$. (c) By
-(a) the code side of a sample is a sample over $\mathbb F_2[x]/(g)$ with secret
-$s\bmod2$, which is the support by (b); with the support known, $s$ is a sum of
-$|\mathrm{supp}(s)|$ monomials with unknown signs.
+(a) the code side of a sample is $b\bmod2=(a\bmod2)(s\bmod2)+(e\bmod2)$; with
+$s\bmod2$ known this gives $e\bmod2$, which is the support of $e$ by (b). The lattice
+side is $b\bmod q=(a\bmod q)(s\bmod q)+(e\bmod q)$, and a coordinate outside the
+support of $e$ has no error. (d) Nothing in (c) used that $s\bmod q$ is related to
+$s\bmod2$, except to restrict the unknowns to the support.
 \end{proof}
 \sezgi This is the sharpest form of ``one secret in two rings with opposed algebra'':
 one equation over $\mathbb Z_{2q}$ is at once a decoding problem and a lattice
 problem. It is also the sharpest form of Proposition~\ref{prop:weakest}: whoever
-decodes has most of the lattice secret.
+decodes has the lattice secret, because a sparse error tells where the equations are
+exact. In the toy ring of the program one sample gives the whole secret in 198 of 200
+trials, and with independent sides two samples give the lattice side in 200 of 200.
 
 \section{What the core can and cannot be}\label{sec:verdict}
 
-\begin{remark}[Using the glued form]\label{rem:use}
-A key encapsulation over $R$ would not rest on the decision problem of $R$, which is a
-weakest link (Proposition~\ref{prop:glued}(b)). It would encode a pair of messages
-$(m_1,m_2)$ as the element of $R$ whose projections are $\lfloor q/2\rfloor m_1$ and
-$\lfloor q/2\rfloor m_2$, encrypt it as in \cite{LPR10}, decode each projection, in
-which every small element has grown by a factor of at most three
-(Lemma~\ref{lem:expansion}), and derive the key from both messages. An adversary who breaks the first ring then learns $m_1$,
-while $m_2$ is as hidden as the second ring keeps it. This is secret sharing by the
-Chinese remainder theorem, with two shares that come from one key. We specify no
-parameters and prove nothing about it.
+\begin{remark}[Using the glued form]\label{rem:use}\status{Open}
+A key encapsulation over $R$ in the style of \cite{LPR10} would encode a pair of
+messages $(m_1,m_2)$ as the element of $R$ whose projections are
+$\lfloor q/2\rfloor m_1$ and $\lfloor q/2\rfloor m_2$, and decrypt each projection. A
+small element grows by a factor of at most three in a projection
+(Lemma~\ref{lem:expansion}), so the products of two small elements in the decryption
+noise grow by at most nine. The usual proof of such a scheme rests on the decision
+problem of $R$, which is a weakest link (Proposition~\ref{prop:glued}(b)); it says
+nothing once one ring has fallen. What one wants is a statement that $m_2$ stays
+hidden when the first ring is broken. We have none: the adversary then knows $s_1$
+and with it part of $s_2$ (Lemma~\ref{lem:shared}), and what remains is the first
+open problem. We specify no parameters.
 \end{remark}
 
-\begin{remark}[In the terms of Rhei]\label{rem:rhei}
+\begin{remark}[In the terms of Rhei]\label{rem:rhei}\status{Proved for the mixed ring; Open for the glued core}
 In the language of kill sets \cite{Rhei03,HNDL02} the two rings of an opposed pair
 fall to a discovery against generic lattices together, and to a discovery against the
 structure of one of them separately: the kill sets are $\{$generic lattice, cyclotomic
 structure$\}$ and $\{$generic lattice, structure of $x^p-x-1\}$, and the break depth of
-the pair is $1$. The glued core protects against structural discoveries only. A mixed
-ring would have depth $2$, lattices against codes, if its two sides had independent
-secrets; with a common secret it has depth $1$ in the worst sense
-(Proposition~\ref{prop:mixed}).
+the pair is $1$. The glued core could at most protect against structural discoveries;
+whether it does is open. A mixed ring has depth $1$ as soon as the error is common,
+whether the two sides of the secret are independent or not
+(Proposition~\ref{prop:mixed}(c) and (d)). With independent secrets and independent
+errors a sample is exactly a pair of independent samples, one per side
+(Proposition~\ref{prop:mixed}(a)): its depth is $2$, and it is a combiner written as
+one equation.
 \end{remark}
 
-\paragraph{The verdict.} A secret that is visible in two rings is never a hedge
-(Proposition~\ref{prop:weakest}). A glued secret is a hedge of the kind a combiner
-gives: two shares, one per ring. Rhei already provides this with independent keys, for
-any number of families and any threshold, without a new assumption. Against that
-baseline the glued core offers one key and one algebraic object instead of two, and
-it pays with projections that are correlated (Proposition~\ref{prop:fibre}). We know
-no sense in which it is harder to break than the combiner. Its interest is as a
-research problem, not as a replacement for the combiner in this project.
+\paragraph{The verdict.} \status{Open} A secret that is visible in two rings is never
+a hedge (Proposition~\ref{prop:weakest}), and in the mixed form a common error is
+enough for that (Proposition~\ref{prop:mixed}). A glued secret splits into two
+projections, one per ring, but unlike the shares of a combiner they are dependent: on
+the pair $(4,5)$ the first leaves $5.15$ of the $11.41$ bits of the second. Each
+projection alone is as hard as the plain problem of its ring
+(Proposition~\ref{prop:marginal}); whether anything survives the fall of one ring is
+open. Rhei already gives that protection with independent keys, for any number of
+families and any threshold, without a new assumption; and for a single algebraic
+object the middle-product problem \cite{RSSS17} already has a proof of the kind one
+would want, hardness as long as one polynomial of a large family is hard. The glued
+core would have to beat both, and we know no sense in which it does. Its interest is
+as a research problem, not as a replacement for the combiner in this project.
 
 \paragraph{Open problems.} \status{Open}
 \begin{enumerate}
-  \item Is the glued search problem as hard as the harder of its two projected
-        problems?
-  \item The projected problems have secrets and errors that are reductions of small
-        elements of $R$, not independent small elements of $R_i$. Do the known
-        reductions for ring learning with errors \cite{LPR10} extend to them?
-  \item After one projection is broken, does the correlation of
-        Proposition~\ref{prop:fibre} help against the other? The fibre is a lattice
-        problem of its own.
-  \item Are there attacks that use the reducible modulus $f_1f_2$ directly, beyond
-        projecting?
-  \item Parameters and a key encapsulation along Remark~\ref{rem:use}, with a
-        comparison of sizes against two independent instances.
-  \item A mixed ring whose two sides carry independent small secrets, glued by the
-        Chinese remainder theorem over the integers: is it anything but a combiner
-        written as one equation?
+  \item \emph{One ring fallen.} Given $s_1$, how hard is it to find $s$ from the
+        second projection? The candidates form the fibre of
+        Proposition~\ref{prop:fibre}(a), and part of $s_2$ is known by
+        Lemma~\ref{lem:shared}.
+  \item \emph{Both rings standing.} Is the glued search problem as hard as the harder
+        of its two projected problems? Proposition~\ref{prop:marginal} covers each
+        projection alone and ignores their dependence. As $\varphi$ can be computed in
+        both directions, every attack on glued samples is an attack on the pair of
+        projections; the question is whether an attack on the pair can be better than
+        the better of two separate attacks.
+  \item \emph{The size of the dependence.} How do $|\mathrm{Res}(f_1,f_2)|$ and the
+        mutual information of the two projections grow with $n$ and $p$?
+  \item \emph{A scheme.} Parameters and a key encapsulation along
+        Remark~\ref{rem:use}, with sizes against two independent instances and
+        against a scheme from the middle-product problem \cite{RSSS17}.
 \end{enumerate}
 
 \paragraph{The check.} \status{Tested} \texttt{check/dual\_ring.py} uses the pairs
@@ -344,15 +492,25 @@ $(n,p,q)=(4,5,89)$ and $(4,7,641)$, where $q$ is the smallest admissible prime. 
 verifies Lemma~\ref{lem:opposed}; that the projection has full rank and respects 200
 random products; Lemma~\ref{lem:expansion} over all $19\,683$ and $177\,147$ ternary
 elements, with the value $3$ attained in both rings; the form of 100 projected
-samples; the formula of Proposition~\ref{prop:fibre} for every ternary secret, with
-largest fibres $189$ and $1\,029$ in the first ring and $41$ in the second; and, for
-the mixed ring with modulus $34$ and degree $7$, Proposition~\ref{prop:mixed} on 200
-samples. The program is research code and checks algebra, not security.
+samples; both counts of Proposition~\ref{prop:fibre} for every ternary secret, with
+largest fibres $189$ and $1\,029$ in the first ring and $41$ in the second;
+Lemma~\ref{lem:shared} for every ternary secret, with $17$ and $9$ classes; and, for
+the mixed ring with modulus $34$ and degree $7$, Proposition~\ref{prop:mixed}(a) and
+(b) on 200 samples and (c) and (d) by solving the linear equations.
+Propositions~\ref{prop:weakest}, \ref{prop:glued} and~\ref{prop:marginal} are
+reductions and are not tested beyond the forms of the samples. The program is
+research code and checks algebra, not security.
 
-\begin{thebibliography}{9}\small
+\begin{thebibliography}{99}\small
 \bibitem{BCLV17} D.~J.~Bernstein, C.~Chuengsatiansup, T.~Lange, C.~van~Vredendaal. NTRU Prime: reducing attack surface at low cost. \emph{SAC}, 2017.
 
 \bibitem{DK05} Y.~Dodis, J.~Katz. Chosen-ciphertext security of multiple encryption. \emph{TCC}, 2005.
+
+\bibitem{EHL14} K.~Eisenträger, S.~Hallgren, K.~Lauter. Weak instances of PLWE. \emph{SAC}, 2014.
+
+\bibitem{ELOS15} Y.~Elias, K.~E.~Lauter, E.~Ozman, K.~E.~Stange. Provably weak instances of Ring-LWE. \emph{CRYPTO}, 2015. arXiv:1502.03708.
+
+\bibitem{FIPS203} National Institute of Standards and Technology. Module-lattice-based key-encapsulation mechanism standard. FIPS~203, August 2024.
 
 \bibitem{HNDL02} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity under a recording budget and families that break over time. Version 0.2.3, 2026.
 
@@ -360,6 +518,10 @@ samples. The program is research code and checks algebra, not security.
 
 \bibitem{NISTHQC25} National Institute of Standards and Technology. NIST selects HQC as fifth algorithm for post-quantum encryption. News release, March 2025.
 
-\bibitem{Rhei03} B.~Güvenç. Rhei: a dialectic KEM with an adaptive threshold. Version 0.3, 2026.
+\bibitem{PRS17} C.~Peikert, O.~Regev, N.~Stephens-Davidowitz. Pseudorandomness of ring-LWE for any ring and modulus. \emph{STOC}, 2017.
+
+\bibitem{RSSS17} M.~Roşca, A.~Sakzad, D.~Stehlé, R.~Steinfeld. Middle-product learning with errors. \emph{CRYPTO}, 2017.
+
+\bibitem{Rhei03} B.~Güvenç. Rhei: a dialectic KEM with an adaptive threshold. Version 0.3.1, 2026.
 \end{thebibliography}
 \end{document}
