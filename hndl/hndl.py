@@ -182,6 +182,8 @@ def ramp_recover(points, secret_length, privacy, prime):
 
 def chain_step(state, fresh, prime):
     depth = len(fresh) - 1
+    if len(state) != depth or len({len(block) for block in [*fresh, *state]}) != 1:
+        raise ValueError("state and fresh blocks must have matching shapes")
     add = lambda a, b: tuple((x + y) % prime for x, y in zip(a, b))
     key = add(fresh[0], state[0]) if depth else tuple(fresh[0])
     new_state = [add(fresh[t], state[t]) for t in range(1, depth)] + ([tuple(fresh[depth])] if depth else [])

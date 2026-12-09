@@ -144,6 +144,8 @@ def scenario_chain(rng):
             exposed.append(x)
     protected = hndl.protected_epochs(good, depth)
     assert exposed == [x for x in range(1, epochs + 1) if x not in protected] == [14, 22, 23]
+    expect_failure(lambda: hndl.chain_step(sender[:1], fresh, PRIME))
+    expect_failure(lambda: hndl.chain_step(sender, fresh[:-1] + [fresh[-1] + (0,)], PRIME))
     print(f"[5] chain of depth {depth}: {epochs} epochs, {len(bad)} fully recorded; keys agree in {epochs}/{epochs}")
     print(f"    exposed epochs {exposed} as predicted; rate {length} symbol per epoch instead of {depth + 1}")
 
