@@ -135,12 +135,15 @@ def t_revoke():
 
 def t_hub_audit():
     A, B, paths, hubs, adv, log, _ = setup()
+    run_epoch(A, B, paths, hubs, adv, log)
     hub = hubs[0]
-    hub.commits[7] = h(b"relayed-genuine")
-    honest = audit_hub(hub, 7, b"relayed-genuine", 1.0, b"seed")
-    lie = audit_hub(hub, 7, b"other-value", 1.0, b"seed")
+    sent, delivered = [p for (k, i, ep, p) in adv.view if k == "net" and i == hub.idx and ep == 1]
+    assert hub.commits[1] == h(delivered) and hub.commits[1] != h(hub.last_u)
+    honest = audit_hub(hub, 1, delivered, 1.0, b"seed")
+    lie = audit_hub(hub, 1, sent, 1.0, b"seed")
     assert honest == "clean" and lie == "slashed" and hub.bond == 300
-    return "correct delivery is clean, a mismatch is binary proof → bond 500→300"
+    return ("the hub commits to the ciphertext it sends on, a value on the network and not a hash of the "
+            "share; the ciphertext the receiver got is clean, any other is binary proof: bond 500 to 300")
 
 def t_window_recovery():
     """c=2: after a compromise, secrecy returns from the first epoch that does not leak."""
@@ -389,9 +392,13 @@ def t_ramp_chain():
         assert len(seen["A"]) == len(seen["B"]) == recover_from - used
     share = len(next(iter(seen["A"].values())))
     assert share == ELL and (A.c + 1) + (N - recover_from) + (recover_from - used) == N
+    secret, room = (A.c + 1) * (APP + MACK), share * used
+    assert 5 * secret == 4 * room
     return (f"8 epochs, c={A.c}, {N} channels, {N - recover_from} dropped and {recover_from - used} "
             f"leaking per epoch: keys equal and equal to the closed form; shares of {share} bytes "
-            f"against {(A.c + 1) * ELL} in the threshold variant; (c+1)+delta+lambda = N")
+            f"against {(A.c + 1) * ELL} in the threshold variant; (c+1)+delta+lambda = N; the secret "
+            f"part is {secret / room} of the rate bound for one sender and {secret / (2 * room)} for "
+            f"the two senders of this run (Remark 9.5)")
 
 def t_allocation():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "hndl"))
@@ -428,11 +435,125 @@ def t_allocation():
             f"ramp chain with recover_from {recover_from} and {used} key blocks agrees with "
             f"{lam} paths leaking and one silenced")
 
+def t_hash_encoding():
+    import hashsig
+    made, other = h("path", 1, 23, "AB", "s"), h("path", 12, 3, "AB", "s")
+    assert made != other
+    assert h(b"ab", b"c") != h(b"a", b"bc") and len({h(1), h("1"), h(b"1")}) == 3
+    signer = hashsig.Signer(1)
+    signature = signer.sign(b"M2" + made + b"wire")
+    assert hashsig.verify(signer.root, b"M2" + made + b"wire", signature)
+    assert not hashsig.verify(signer.root, b"M2" + other + b"wire", signature)
+    return ("the contexts of (epoch 1, path 23) and (epoch 12, path 3) differ; a path signature made for "
+            "the first is not accepted for the second; every part is typed and length-prefixed (Correction 16)")
+
+def t_key_replacement():
+    import fluid_proto as fp
+    import hashsig
+
+    def fresh(m):
+        A, B, paths, hubs, adv, log, _ = setup(n=2, m=m)
+        for ch in paths:
+            ch.family_of = lambda i, x: "ML-KEM-768"
+        return A, B, paths, hubs, adv, log
+
+    A, B, paths, hubs, adv, log = fresh(1)
+    A.signer, B.signer = hashsig.Signer(4), hashsig.Signer(4)
+    run_epoch(A, B, paths, hubs, adv, log)
+    RA, RB, before = list(A.R), list(B.R), fp.KEM_STATS["real"]
+    adv.recorded_paths |= {(i, 2) for i in range(len(paths))}
+    adv.replace_key.add((0, 2))
+    signed = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "signature invalid" in signed and fp.KEM_STATS["real"] == before
+    assert not [v for v in adv.view if v[0] in ("wire", "path") and v[2] == 2]
+    assert A.R == RA and B.R == RB and A.epoch == B.epoch == 1
+    adv.replace_key.clear()
+    KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+    assert KA == KB
+
+    A, B, paths, hubs, adv, log = fresh(1)
+    adv.replace_key.add((0, 1))
+    payload = secrets.token_bytes(48)
+    got = paths[0].send(1, payload)
+    assert ("path", 0, 1, payload) in adv.view and got != payload
+    by_mac = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "could not be verified" in by_mac and A.epoch == B.epoch == 0
+    A, B, paths, hubs, adv, log = fresh(0)
+    adv.replace_key.add((0, 1))
+    by_confirmation = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "confirmation value C mismatch" in by_confirmation and A.epoch == B.epoch == 0
+    assert len([v for v in adv.view if v[0] == "path"]) == 2
+    return (f"signed paths: the replaced ephemeral key is refused before anything is encapsulated ({signed}), "
+            f"state preserved, next epoch succeeds; without signatures the adversary reads the payload and "
+            f"the epoch aborts: {by_mac} (one hub) or {by_confirmation} (no hub)")
+
+def t_signer_exhaustion():
+    import hashsig
+    lasted, refused = {}, {}
+    for family in ("ML-KEM-512", "isogeny"):
+        A, B, paths, hubs, adv, log, _ = setup(n=1, m=0, c=1)
+        paths[0].family_of = lambda i, x, family=family: family
+        A.signer, B.signer = hashsig.Signer(2), hashsig.Signer(2)
+        try:
+            while True:
+                RA, RB, at = list(A.R), list(B.R), A.epoch
+                KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+                assert KA == KB
+        except Abort as e:
+            refused[family] = str(e)
+        assert "exhausted" in refused[family]
+        assert A.R == RA and B.R == RB and A.epoch == B.epoch == at
+        lasted[family] = at
+    assert lasted == {"ML-KEM-512": 2, "isogeny": 4}
+    return (f"4 one-time keys per party, one path: a real path lasts {lasted['ML-KEM-512']} epochs (two "
+            f"signatures per party and epoch), an ideal path {lasted['isogeny']} (one); then "
+            f"{refused['ML-KEM-512']}; state and epoch counters unchanged")
+
+def _expect_value_error(action):
+    try:
+        action()
+    except ValueError as e:
+        return str(e)
+    raise AssertionError("expected a ValueError")
+
+def t_rejected_inputs():
+    import fluid_proto as fp
+    A, B = _pair()
+    N, recover_from, used, typo = 5, 3, 2, "ML-KEM-786"
+    refused = {
+        "ramp epoch with used = 0": lambda: run_epoch_ramp(A, B, N, recover_from, 0),
+        "tamper index outside the channels": lambda: run_epoch_ramp(A, B, N, recover_from, used, tamper={N}),
+        "negative drop index": lambda: run_epoch_ramp(A, B, N, recover_from, used, drop={-1}),
+        "leak index outside the channels": lambda: run_epoch_threshold(A, B, N, recover_from, leak={N}),
+        "empty key block": lambda: ramp_split([b""], N, recover_from),
+        "empty shares": lambda: ramp_recover({1: b"", 2: b"", 3: b""}, recover_from, 1),
+        "negative path index of an allocation": lambda: family_of_allocation(["a", "b"], [1, 1])(-1, 1),
+        "misspelled family name": lambda: real_kem(typo),
+        "path bound to a misspelled family": lambda: PathChannel(0, Adversary(), lambda i, x: typo).send(1, b"share"),
+    }
+    reasons = [_expect_value_error(action) for action in refused.values()]
+    assert real_kem("isogeny") is None and A.epoch == B.epoch == 0
+    whole = fp.shamir_split
+    fp.shamir_split = lambda secret, t, n: whole(secret[:-1], t, n)
+    try:
+        short = _expect_abort(lambda: run_epoch_threshold(A, B, N, recover_from))
+    finally:
+        fp.shamir_split = whole
+    assert "wrong length" in short and A.epoch == B.epoch == 0
+    blocks = [secrets.token_bytes(ELL)]
+    shares = ramp_split(blocks, N, recover_from)
+    assert ramp_recover({1: shares[0], 2: shares[1]}, recover_from - 1, 1) != blocks
+    return (f"{len(reasons)} invalid inputs raise ValueError ({', '.join(refused)}); a threshold sharing of "
+            f"the wrong length aborts ({short}); the isogeny slot is the one listed ideal family; a receiver "
+            f"that recovers from 2 shares with recover_from 2 when the sender used 3 gets a wrong value with "
+            f"no error, so both parties must use the same public parameters")
+
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
               t_active_theft, t_revoke, t_hub_audit, t_window_recovery,
               t_signed_paths, t_malformed_signatures, t_commit_rule, t_threshold_drop,
               t_threshold_secrecy,
               t_future_block, t_real_mlkem, t_real_liboqs, t_ramp_drop, t_ramp_tamper,
-              t_ramp_chain, t_allocation]:
+              t_ramp_chain, t_allocation, t_hash_encoding,
+              t_key_replacement, t_signer_exhaustion, t_rejected_inputs]:
         print(f"[PASS] {t.__name__}: {t()}")

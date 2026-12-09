@@ -1,5 +1,5 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.5)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.5.1)
 
 RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
 Numbers of definitions, constructions and results refer to the paper of the same version
@@ -9,8 +9,8 @@ Numbers of definitions, constructions and results refer to the paper of the same
   liboqs through oqs_components.py) are real path channels (Construction 8.1).
   With FLUID_IDEAL=1 the liboqs families are ideal channels (Definition 3.3) and
   liboqs is not needed; ML-KEM stays real. Without it, a missing liboqs is an
-  ImportError. A family with any other name (for example an isogeny slot) is an ideal
-  channel in both modes.
+  ImportError. A family listed in IDEAL_FAMILIES (the isogeny slot) is an ideal channel
+  in both modes; any other name is a ValueError, so a misspelled family is not ideal.
 - Path messages are signed with the stateful hash-based signatures of hashsig.py when
   both parties have a signer; otherwise authentication (Definition 3.4) is assumed.
   On a real path the receiver signs the ephemeral public key (message M1) and the
@@ -59,7 +59,8 @@ def xor_all(chunks, n):
 def h(*parts) -> bytes:
     m = hashlib.sha3_256()
     for p in parts:
-        m.update(p if isinstance(p, bytes) else repr(p).encode())
+        raw = p if isinstance(p, bytes) else repr(p).encode()
+        m.update((b"b" if isinstance(p, bytes) else b"r") + len(raw).to_bytes(8, "big") + raw)
     return m.digest()
 
 # ------------------------------------------------------------------ one-time MAC (Wegman-Carter)
@@ -80,11 +81,13 @@ class Adversary:
     hubs: set = field(default_factory=set)              # (hub, epoch): compromised
     tamper: dict = field(default_factory=dict)          # (hub, epoch) -> difference (XOR)
     modify: set = field(default_factory=set)            # (path, epoch): active modification
+    replace_key: set = field(default_factory=set)
     corrupt_B: set = field(default_factory=set)         # test hook: B's F is corrupted
     view: list = field(default_factory=list)
 
 KEM_STATS = {"real": 0, "ideal": 0}
 LIBOQS_FAMILIES = ("FrodoKEM-976-SHAKE", "sntrup761", "HQC-3", "Classic-McEliece-460896")
+IDEAL_FAMILIES = ("isogeny",)
 
 class MLKEMComponent:
     def __init__(self, name):
@@ -102,16 +105,25 @@ class MLKEMComponent:
 def real_kem(family):
     if family in mlkem.PARAMS:
         return MLKEMComponent(family)
-    if family in LIBOQS_FAMILIES and not IDEAL_ONLY:
-        return oqs_components.OQSComponent(family)
-    return None
+    if family in LIBOQS_FAMILIES:
+        return None if IDEAL_ONLY else oqs_components.OQSComponent(family)
+    if family in IDEAL_FAMILIES:
+        return None
+    raise ValueError(f"unknown family {family!r}: not an ML-KEM set, a liboqs family or a listed ideal slot")
+
+def _sign(signer, message, place):
+    try:
+        return signer.sign(message)
+    except RuntimeError as exhausted:
+        raise Abort(f"{place}: {exhausted}") from exhausted
 
 class PathChannel:
     """Path channel (Construction 8.1). If real_kem gives a KEM for the family (ML-KEM,
     or a liboqs family unless FLUID_IDEAL=1) the channel is REAL: the receiver generates
     a fresh ephemeral key, the sender encapsulates, the share is masked with SHAKE256(K),
-    and the receiver decapsulates and erases the ephemeral secret key. Every other
-    family is an ideal channel (Definition 3.3).
+    and the receiver decapsulates and erases the ephemeral secret key. A liboqs family
+    under FLUID_IDEAL=1 and a family in IDEAL_FAMILIES are ideal channels (Definition 3.3);
+    real_kem refuses every other name.
     The leakage rule is Definition 4.3 in both cases: recorded and family broken."""
     def __init__(self, idx, adv: Adversary, family_of):
         self.idx, self.adv, self.family_of = idx, adv, family_of
@@ -126,16 +138,23 @@ class PathChannel:
         recorded = (self.idx, epoch) in self.adv.recorded_paths
         sender, receiver = signers or (None, None)
         context = h("path", epoch, self.idx, direction, sid)
+        place = f"path {self.idx} (epoch {epoch}, {direction})"
         refusal = f"path {self.idx} signature invalid (epoch {epoch}, {direction})"
         kem = real_kem(fam)
         if kem is not None:
             ek, dk = kem.keygen()                               # receiver, fresh
-            if signers and not hashsig.verify(receiver.root, b"M1" + context + ek,
-                                              receiver.sign(b"M1" + context + ek)):
+            vouch = _sign(receiver, b"M1" + context + ek, place) if signers else None
+            intruder = None
+            if (self.idx, epoch) in self.adv.replace_key:
+                ek, intruder = kem.keygen()
+            if signers and not hashsig.verify(receiver.root, b"M1" + context + ek, vouch):
                 raise Abort(refusal)
             K, c = kem.encaps(ek)                               # sender
             wire = c + xor(payload, self._mask(K, epoch, self.idx, len(payload)))
-            proof = sender.sign(b"M2" + context + wire) if signers else None
+            proof = _sign(sender, b"M2" + context + wire, place) if signers else None
+            if intruder is not None:
+                stolen = self._mask(kem.decaps(intruder, c), epoch, self.idx, len(payload))
+                self.adv.view.append(("path", self.idx, epoch, xor(wire[len(c):], stolen)))
             if (self.idx, epoch) in self.adv.modify:            # active adversary
                 wire = wire[:-1] + bytes([wire[-1] ^ 1])
             if recorded:
@@ -148,8 +167,10 @@ class PathChannel:
             out = xor(wire[clen:], self._mask(K2, epoch, self.idx, len(payload)))
             KEM_STATS["real"] += 1
         else:
+            if (self.idx, epoch) in self.adv.replace_key:
+                raise ValueError(f"path {self.idx} is an ideal channel in epoch {epoch}: no ephemeral key to replace")
             out = payload
-            proof = sender.sign(b"M2" + context + payload) if signers else None
+            proof = _sign(sender, b"M2" + context + payload, place) if signers else None
             if (self.idx, epoch) in self.adv.modify:
                 out = bytes([out[0] ^ 1]) + out[1:]
             if signers and not hashsig.verify(sender.root, b"M2" + context + out, proof):
@@ -179,8 +200,8 @@ class Hub:
         delta = adv.tamper.get((self.idx, epoch))
         if delta is not None:
             u = xor(u, delta)
-        self.commits[epoch] = h(u)            # commitment to the relayed value
         out = xor(u + tag, pb)                                  # the tag is inside the pad as well
+        self.commits[epoch] = h(out)          # commitment to the ciphertext sent on to B
         adv.view.append(("net", self.idx, epoch, out))
         return out, pb
 
@@ -311,11 +332,11 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     A.sessions.add(sid) if initiator == A.name else None
     return K_A, K_B, F_A
 
-def audit_hub(hub: Hub, epoch, received_u, p_draw: float, seed: bytes, slash=200):
+def audit_hub(hub: Hub, epoch, received_wire, p_draw: float, seed: bytes, slash=200):
     """Delivery audit (Construction 12.2): a commitment that differs from the receipt is slashed."""
     if int.from_bytes(h(seed, hub.idx, epoch)[:4], "big") / 2**32 >= p_draw:
         return None
-    if hub.commits.get(epoch) != h(received_u):
+    if hub.commits.get(epoch) != h(received_wire):
         hub.bond -= slash
         return "slashed"
     return "clean"
@@ -370,6 +391,10 @@ def shamir_recover(pts: dict, t: int):
     """pts: {x: share}; recovers the value at x = 0 from any t points."""
     return ramp_recover(pts, t, 1)[0]
 
+def _channels(N, *chosen):
+    if any(type(j) is not int or not 0 <= j < N for indices in chosen for j in indices):
+        raise ValueError(f"channel indices must be integers from 0 to {N - 1}")
+
 def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
     """N authenticated channels; each party shares its own component t-of-N.
     drop: silenced channels, leak: channels the adversary listens to.
@@ -378,12 +403,15 @@ def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
         raise Abort("epoch mismatch")
     width = (A.c + 1) * ELL
     SA, SB = secrets.token_bytes(width), secrets.token_bytes(width)
+    _channels(N, drop, leak)
     shA, shB = shamir_split(SA, t, N), shamir_split(SB, t, N)
     recvB = {j + 1: shA[j] for j in range(N) if j not in drop}
     recvA = {j + 1: shB[j] for j in range(N) if j not in drop}
     seen = {"A": {j + 1: shA[j] for j in leak}, "B": {j + 1: shB[j] for j in leak}}
-    F_A = xor(SA, shamir_recover(recvA, t))
-    F_B = xor(shamir_recover(recvB, t), SB)
+    fromB, fromA = shamir_recover(recvA, t), shamir_recover(recvB, t)
+    if len(fromA) != width or len(fromB) != width:
+        raise Abort("recovered material has the wrong length")
+    F_A, F_B = xor(SA, fromB), xor(fromA, SB)
     (K_A, nA), (K_B, nB) = A.compute(F_A), B.compute(F_B)
     if split_key(K_A, nA)[2] != split_key(K_B, nB)[2]:
         raise Abort("confirmation value C mismatch")
@@ -405,8 +433,8 @@ def _ramp_parameters(N, recover_from, used):
 def ramp_split(blocks, N, recover_from):
     _ramp_parameters(N, recover_from, len(blocks))
     width = len(blocks[0])
-    if any(len(block) != width for block in blocks):
-        raise ValueError("key blocks must have equal length")
+    if not width or any(len(block) != width for block in blocks):
+        raise ValueError("key blocks must be non-empty and of equal length")
     coeffs = list(blocks) + [secrets.token_bytes(width) for _ in range(recover_from - len(blocks))]
     return [_ramp_eval(coeffs, x) for x in range(1, N + 1)]
 
@@ -432,6 +460,8 @@ def ramp_recover(points, recover_from, used):
     if len(widths) != 1:
         raise Abort(f"shares of different lengths: {sorted(widths)}")
     width, xs = widths.pop(), sorted(points)
+    if not width:
+        raise ValueError("shares must not be empty")
     base = xs[:recover_from]
     coeffs = []
     for row in zip(*_lagrange_rows(base)):
@@ -448,6 +478,8 @@ def ramp_recover(points, recover_from, used):
 def run_epoch_ramp(A, B, N, recover_from, used, drop=frozenset(), leak=frozenset(), tamper=frozenset()):
     if A.epoch != B.epoch:
         raise Abort("epoch mismatch")
+    _ramp_parameters(N, recover_from, used)
+    _channels(N, drop, leak, tamper)
     width = (A.c + 1) * ELL
     if width % used:
         raise ValueError(f"used must divide the {width} bytes of fresh material")
@@ -476,4 +508,8 @@ def family_of_allocation(families, loads):
     if len(families) != len(loads) or any(type(a) is not int or a < 0 for a in loads):
         raise ValueError("need one non-negative integer load per family")
     binding = [family for family, load in zip(families, loads) for _ in range(load)]
-    return lambda i, x: binding[i]
+    def family_of(i, x):
+        if type(i) is not int or not 0 <= i < len(binding):
+            raise ValueError(f"path index {i!r} is outside the {len(binding)} allocated paths")
+        return binding[i]
+    return family_of

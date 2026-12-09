@@ -1,3 +1,4 @@
+import collections
 import itertools
 import os
 import random
@@ -228,6 +229,172 @@ def part_implementation():
           f"invalid inputs rejected")
 
 
+SMALL_FIELDS = {4: (2, 0b111), 8: (3, 0b1011)}
+
+
+def small_field(q):
+    bits, modulus = SMALL_FIELDS[q]
+
+    def product(a, b):
+        r = 0
+        while b:
+            if b & 1:
+                r ^= a
+            a <<= 1
+            if a & q:
+                a ^= modulus
+            b >>= 1
+        return r
+
+    return bits, [[product(a, b) for b in range(q)] for a in range(q)]
+
+
+def small_rows(mul, points, recover_from):
+    rows = []
+    for x in points:
+        row = [1]
+        for _ in range(recover_from - 1):
+            row.append(mul[row[-1]][x])
+        rows.append(row)
+    return rows
+
+
+def small_word(mul, rows, coefficients):
+    word = []
+    for row in rows:
+        acc = 0
+        for a, c in zip(row, coefficients):
+            acc ^= mul[a][c]
+        word.append(acc)
+    return tuple(word)
+
+
+def detection_exhaustive(q, points, recover_from, tally):
+    _, mul = small_field(q)
+    for k in range(recover_from, len(points) + 1):
+        for delivered in itertools.combinations(points, k):
+            rows = small_rows(mul, delivered, recover_from)
+            code = {small_word(mul, rows, c) for c in itertools.product(range(q), repeat=recover_from)}
+            assert len(code) == q ** recover_from
+            for size in range(1, k - recover_from + 2):
+                for modified in itertools.combinations(range(k), size):
+                    accepted = 0
+                    for values in itertools.product(range(1, q), repeat=size):
+                        error = [0] * k
+                        for i, v in zip(modified, values):
+                            error[i] = v
+                        accepted += tuple(error) in code
+                    if size <= k - recover_from:
+                        assert accepted == 0, (q, points, recover_from, delivered, modified)
+                        tally["detected"] += (q - 1) ** size
+                    else:
+                        assert accepted == q - 1, (q, points, recover_from, delivered, modified)
+                        tally["tight sets"] += 1
+                        tally["accepted"] += accepted
+
+
+def part_detection():
+    tally = dict.fromkeys(["detected", "tight sets", "accepted"], 0)
+    sets = 0
+    for q, points in ((4, [1, 2, 3]), (8, [1, 2, 3, 4, 5, 6])):
+        for recover_from in range(1, len(points) + 1):
+            detection_exhaustive(q, points, recover_from, tally)
+            sets += 1
+    print(f"detection (Corollary 9.4(a)), exhaustive over GF(4) and GF(8), {sets} parameter sets: all "
+          f"{tally['detected']} modifications of 1..k-r of k delivered shares (several shares at once "
+          f"included) leave the shares off every polynomial of degree below r; for each of the "
+          f"{tally['tight sets']} sets of k-r+1 delivered shares exactly q-1 modifications are accepted "
+          f"({tally['accepted']} in all), so the bound is tight")
+    rng = random.Random(7)
+    width, within, beyond = 2, 0, 0
+    settings = [(6, 1, 1), (6, 2, 1), (6, 3, 2), (6, 3, 1), (6, 4, 2), (6, 4, 4), (7, 5, 3)]
+    for n, recover_from, used in settings:
+        blocks = [bytes(rng.randrange(256) for _ in range(width)) for _ in range(used)]
+        shares = fp.ramp_split(blocks, n, recover_from)
+        for k in range(recover_from + 1, n + 1):
+            for delivered in itertools.combinations(range(1, n + 1), k):
+                for size in range(1, k - recover_from + 1):
+                    for modified in itertools.combinations(delivered, size):
+                        received = {x: shares[x - 1] for x in delivered}
+                        for x in modified:
+                            share = bytearray(received[x])
+                            share[rng.randrange(width)] ^= rng.randrange(1, 256)
+                            received[x] = bytes(share)
+                        try:
+                            fp.ramp_recover(received, recover_from, used)
+                            raise AssertionError("modified shares accepted within the bound")
+                        except fp.Abort:
+                            within += 1
+        for k in range(recover_from, n + 1):
+            delivered = tuple(range(1, k + 1))
+            modified, kept = delivered[:k - recover_from + 1], delivered[k - recover_from + 1:]
+            shift = [1]
+            for a in kept:
+                shift = [low ^ fp._gmul(high, a) for low, high in zip([0] + shift, shift + [0])]
+            received = {x: shares[x - 1] for x in delivered}
+            for x in modified:
+                received[x] = fp.xor(received[x], fp._ramp_eval([bytes([c]) * width for c in shift], x))
+            assert all(received[x] != shares[x - 1] for x in modified)
+            expected = [fp.xor(blocks[i], bytes([shift[i]]) * width) for i in range(used)]
+            assert fp.ramp_recover(received, recover_from, used) == expected
+            beyond += 1
+    print(f"detection, implementation (fluid_proto.py over GF(2^8)), {len(settings)} parameter sets: {within} "
+          f"of {within} modifications of 1..k-r delivered shares rejected, for every delivered set and every "
+          f"set of modified shares; {beyond} modifications of k-r+1 shares accepted, with the pieces shifted "
+          f"by the coefficients of the known polynomial")
+
+
+def closed(space, q, bits, used, mul):
+    def scale(c, v):
+        return sum(mul[c][(v >> (bits * j)) & (q - 1)] << (bits * j) for j in range(used))
+    return (all(a ^ b in space for a in space for b in space)
+            and all(scale(c, v) in space for c in range(q) for v in space))
+
+
+def two_sharings(q, points, recover_from, used, tally):
+    bits, mul = small_field(q)
+    privacy = recover_from - used
+    for size in range(privacy + 1, min(recover_from, len(points)) + 1):
+        support = q ** (used - (size - privacy))
+
+        def coset(posterior):
+            assert len(posterior) == support and len(set(posterior.values())) == 1
+            origin = next(iter(posterior))
+            return frozenset(pieces ^ origin for pieces in posterior)
+
+        for leaking in itertools.combinations(points, size):
+            rows = small_rows(mul, leaking, recover_from)
+            one = {}
+            for coefficients in itertools.product(range(q), repeat=recover_from):
+                pieces = sum(coefficients[j] << (bits * j) for j in range(used))
+                one.setdefault(small_word(mul, rows, coefficients), collections.Counter())[pieces] += 1
+            space = coset(next(iter(one.values())))
+            for first in one.values():
+                assert coset(first) == space, (q, points, recover_from, used, leaking)
+                for second in one.values():
+                    both = {}
+                    for a, weight_a in first.items():
+                        for b, weight_b in second.items():
+                            both[a ^ b] = both.get(a ^ b, 0) + weight_a * weight_b
+                    assert coset(both) == space, (q, points, recover_from, used, leaking)
+                    tally["views"] += 1
+            assert closed(space, q, bits, used, mul)
+            tally["leak sets"] += 1
+
+
+def part_two_sharings():
+    tally = dict.fromkeys(["leak sets", "views"], 0)
+    cases = [(4, [1, 2, 3], r, u) for r, u in [(2, 1), (2, 2), (3, 1), (3, 2), (3, 3)]]
+    cases += [(8, [1, 2, 3, 4, 5, 6, 7], 2, 1), (8, [1, 2, 3, 4, 5, 6, 7], 2, 2),
+              (8, [1, 2, 3, 4], 3, 2), (8, [3, 5, 6, 7], 3, 1)]
+    for case in cases:
+        two_sharings(*case, tally)
+    print(f"two sharings (Corollary 9.4(c)), exhaustive over GF(4) and GF(8): {len(cases)} parameter sets, "
+          f"{tally['leak sets']} leak sets of p+j channels, {tally['views']} pairs of views; given the leaked "
+          f"shares of both parties, each component and their sum (the pieces of F^x) are uniform on cosets "
+          f"of one subspace of dimension u-j, the same for every view")
+
+
 def chain_model(epochs, c, block, n, recover_from, used, trials, seed, tally):
     rng = random.Random(seed)
     width = (c + 1) * block
@@ -318,5 +485,7 @@ if __name__ == "__main__":
     part_points()
     part_counting()
     part_implementation()
+    part_detection()
+    part_two_sharings()
     part_chain()
     print("RAMP CHECKS PASSED")
