@@ -73,8 +73,10 @@ hesaplanır. Dört sonuç veriyoruz. (1)~$k_x-1$ aile kırılsa bile anahtar giz
 seçilmiş şifreli metin saldırılarına karşı, bileşenlerden yalnızca seçilmiş düz metin
 güvenliği isteyen Fujisaki-Okamoto tarzı bir varyant ve kanıtı verilir. (2)~Eşik,
 duyurulmuş kırılmaların üzerine en az $\tau^*$ bağımsız keşif daha gerektiren en küçük
-değerdir (\emph{kalan kırılma derinliği}); aile sayan düz bir güvenlik payı ise aynı
-portföyde hem eksik hem fazla koruyabilir. (3)~\emph{Ağ davranışı değişmezliği}:
+değerdir (\emph{kalan kırılma derinliği}); bu, her epoku, o epokta duyurulmamış
+$\tau^*-1$ keşfe karşı, şifreli metin kaydedilmiş olsa bile korur. Uyarlama geçmiş
+epokları kurtaramaz; aile sayan düz bir güvenlik payı ise aynı portföyde hem eksik hem
+fazla koruyabilir. (3)~\emph{Ağ davranışı değişmezliği}:
 tazelik kuralıyla, ağı denetleyen bir saldırgan epokları bekletebilir ama başlayan
 hiçbir epokun eşiğini değiştiremez. (4)~Sürüm 0.1'deki çevrimiçi öğrenme mekanizması
 (Hedge) geri çekilmiştir: kaybı karar anında bilindiği için belirlenimci kural onu her
@@ -99,8 +101,8 @@ artık tür etiketli ve uzunluk önekli, birebir bir kodlamayla birleştirilir
 sinyallerin taraflara ulaştığını örtük olarak varsayıyordu. Sinyaller ağdan
 taşınıyorsa teorem yanlıştır: geçerli, imzalı bir ``kırıldı'' sinyalini yalnızca
 geciktiren saldırgan sayacı eski tutar ve eşiğin yükselmesini engeller (ihmal yoluyla
-düşürme). Bir deneyde tek sinyalin düşürülmesi eşik dizisini 79 epokta değiştirdi ve
-51 epokta gizliliği bozdu. Bu sürümde yetkililer her epok için zincirli bir durum
+düşürme). Simülasyonda tek bir geçerli sinyalin bastırılması eşiği 181 epokta düşük
+bırakır ve 176 epokta gizliliği bozar (§\ref{sec:sim}). Bu sürümde yetkililer her epok için zincirli bir durum
 bildirimi imzalar ve epok ancak zincirin tamamı eldeyse başlar
 (Tanım~\ref{def:fresh}, Teorem~\ref{thm:invariance}). Bastırma artık düşürme değil,
 yalnızca gecikmedir.
@@ -120,10 +122,36 @@ Aynı gözlem, aile sayan düz payın ($b_x+\mu+1$) yapıyı görmediğini göst
 keşif payı aşabilir. Eşik kuralı kalan kırılma derinliğine göre yeniden tanımlandı
 (Tanım~\ref{def:rule}, Teorem~\ref{thm:depth}).
 
-\paragraph{Sınırdaki terim.} Gizlilik teoremindeki $2q/2^{256}$ terimi bütün bileşen
-anahtarlarının 256 bit olduğunu varsayıyordu. FrodoKEM-976'nın ortak sırrı 192
-bittir; terim $q\,2^{-\kappa}+q\,2^{-256}$ oldu ($\kappa$ en kısa bileşen anahtarının
-uzunluğu).
+\paragraph{Düzeltme 6 (imza doğrulaması).} Prototipteki hash tabanlı imza doğrulaması
+kısaltılmış imzaları kabul ediyordu: boş bir Lamport imzası her iletiyi doğruluyor,
+açık anahtar ve Merkle yolu yayımlanmış herhangi bir imzadan kopyalanabiliyordu.
+Hiçbir yetkili anahtarı olmadan sahte bir bildirim kabul ediliyor ve eşik düşüyordu.
+Doğrulama artık imzanın biçimini denetler; gerileme sınaması eklendi. Hata bağımsız
+incelemede bulundu ve Akışkan Katmanlı Anahtar Kurulumu'nun prototipini de etkiliyordu
+(orada Düzeltme~8).
+
+\paragraph{Düzeltme 7 (gizlilik sınırı).} Gizlilik teoreminin sınırı iki yerde
+eksikti. Kanıt yalnızca gerçek anahtarlı dünyayı ara oyunlardan geçiriyordu; iki dünya
+da geçirilmelidir, bu yüzden bileşen terimlerinin önüne 2 çarpanı gelir. Ayrıca
+$2q/2^{256}$ terimi bütün bileşen anahtarlarının 256 bit olduğunu varsayıyordu;
+FrodoKEM-976'nın ortak sırrı 192 bittir. Sınır
+$2\sum\varepsilon_i+2q\,2^{-\kappa}+q\,2^{-256}$ oldu ($\kappa$ en kısa bileşen
+anahtarının uzunluğu).
+
+\paragraph{Düzeltme 8 (gizliliğin zamanı).} Sürüm 0.1 ve bu sürümün ilk taslağı
+ihlalleri yalnızca kullanım anında sayıyordu: bir epokun eşiğine saldırganın \emph{o
+epoktaki} keşifleriyle ulaşılıp ulaşılmadığına bakılıyordu. Kaydedilmiş şifreli
+metinler ise sonradan edinilen keşiflerle açılabilir. Teorem~\ref{thm:depth} artık
+saldırganın sonradan edindiği keşifleri de kapsayacak biçimde ifade edilir ve
+simülasyon iki ölçüyü ayrı sayar (Not~\ref{rem:retro}, §\ref{sec:sim}).
+
+\paragraph{Bağımsız incelemenin öteki bulguları.} Öldürücü kümelerin boş olmadığı
+varsayımı açıkça yazıldı (Önerme~\ref{prop:tauk} ve \ref{prop:flat} ona dayanır).
+Tazelik kuralına zaman dilimi eklendi: bildirimi olmayan dilimde anahtar üretilmez;
+varsayım, yetkililerin imzaladığı durumun ağ davranışından bağımsız olduğunu da
+söyler. Teorem~\ref{thm:cca}'nın kanıtında durum çözümlemesi sıkılaştırıldı ve maske
+terimi benzetimin sorgularını da sayacak biçimde düzeltildi. Prototipte kapsül açma
+bozuk biçimli girdileri reddeder.
 
 \paragraph{Yeni.} Gerçek bileşenler: FrodoKEM-976-SHAKE, sntrup761, HQC-3 ve
 Classic-McEliece-460896, liboqs~0.16.0 üzerinden; ailelerin kendi yayımladığı
@@ -215,8 +243,10 @@ Bu iddia ancak dış incelemeden sonra kesinleşir.
 $\Phi=(f_1,\dots,f_n)$ birbirinden farklı varsayımlara dayanan KEM'lerdir. Her
 $f_i$, $(\mathsf{KeyGen}_i,\Enc_i,\Dec_i)$ üçlüsü ve bir \emph{öldürücü küme}
 $\cK(f_i)\subseteq\cD$ taşır: $\cD$ olası kriptanaliz keşiflerinin kümesi,
-$\cK(f_i)$ ise $f_i$'yi kırdığı bilinen keşiflerdir. Bir keşif kümesi $D\subseteq\cD$
-için \emph{vurulan aileler} $\hit(D)=\{i:\ D\cap\cK(f_i)\neq\emptyset\}$'dir.
+$\cK(f_i)$ ise $f_i$'yi kırdığı bilinen keşiflerdir. Her öldürücü kümenin boş
+olmadığını varsayarız: her ailenin en azından kendine özgü bir kırılma olayı vardır.
+Bir keşif kümesi $D\subseteq\cD$ için \emph{vurulan aileler}
+$\hit(D)=\{i:\ D\cap\cK(f_i)\neq\emptyset\}$'dir.
 \end{definition}
 
 \begin{definition}[Eşikli kırılma derinliği ve kalan derinlik]\label{def:tauk}
@@ -226,7 +256,8 @@ $B\subseteq\{1,\dots,n\}$ zaten kırılmış ailelerin kümesi olsun.
   \qquad \tau_k(\Phi)=\tau_k(\Phi\mid\emptyset).
 \]
 $\tau_k(\Phi\mid B)$, $B$ kırıkken en az $k$ aileyi kırık hâle getirmek için gereken
-en az ek keşif sayısıdır. $\tau_n(\Phi)$, Akışkan Katmanlı Anahtar Kurulumu
+en az ek keşif sayısıdır; koşulu sağlayan $D$ yoksa ($k>n$) $\infty$ alınır.
+$\tau_n(\Phi)$, Akışkan Katmanlı Anahtar Kurulumu
 belgesindeki $\tau$ ölçüsüdür \cite{Fluid04}.
 \end{definition}
 
@@ -234,9 +265,10 @@ belgesindeki $\tau$ ölçüsüdür \cite{Fluid04}.
 \begin{enumerate}[label=(\alph*)]
   \item $\tau_k(\Phi\mid B)\le\tau_{k+1}(\Phi\mid B)$; $B\subseteq B'$ ise
         $\tau_k(\Phi\mid B')\le\tau_k(\Phi\mid B)$.
-  \item $\tau_k(\Phi\mid B)=0$ ancak ve ancak $|B|\ge k$. Her öldürücü küme boş değilse
-        ve $k\le n$ ise $\tau_k(\Phi\mid B)\le\max(0,\,k-|B|)$.
-  \item Öldürücü kümeler ikişer ikişer ayrıksa $\tau_k(\Phi\mid B)=\max(0,\,k-|B|)$.
+  \item $\tau_k(\Phi\mid B)=0$ ancak ve ancak $|B|\ge k$. $k\le n$ ise
+        $\tau_k(\Phi\mid B)\le\max(0,\,k-|B|)$.
+  \item Öldürücü kümeler ikişer ikişer ayrıksa ve $k\le n$ ise
+        $\tau_k(\Phi\mid B)=\max(0,\,k-|B|)$.
   \item Hesaplamak bir kısmi örtü problemidir; $k=n$, $B=\emptyset$ durumu küme örtüsü
         problemidir ve genelde NP-zordur \cite{Karp72}. Küçük portföylerde kaba
         kuvvetle çözülür.
@@ -245,7 +277,8 @@ belgesindeki $\tau$ ölçüsüdür \cite{Fluid04}.
 \begin{proof}
 (a) En az $k+1$ aileye ulaşan her küme $k$ aileye de ulaşır; $B'$ daha büyükse aynı
 $D$ yine yeter. (b) $D=\emptyset$ yetiyorsa $|B|\ge k$'dır ve tersi. Kırılmamış
-$k-|B|$ ailenin her birinin öldürücü kümesinden birer keşif seçmek yeter. (c) Ayrık
+$k-|B|$ ailenin her birinin (boş olmayan) öldürücü kümesinden birer keşif seçmek
+yeter. (c) Ayrık
 kümelerde bir keşif en çok bir aileyi vurur; (b) ile eşitlik çıkar. (d) Tanımdan:
 keşifler kümeler, aileler örtülecek öğelerdir.
 \end{proof}
@@ -318,18 +351,22 @@ $b_x=|B_x|$, $f_x=|F_x|$ yazarız.
 \end{definition}
 
 \begin{definition}[Tazelik kuralı]\label{def:fresh}
-Bir taraf epok $x$'i ancak $D_1,\dots,D_x$ bildirimlerinin hepsini elinde tutuyorsa ve
-her biri geçerliyse başlatır: $D_y$'nin epok numarası $y$'dir, önceki özeti
-$h_{y-1}$'dir ve en az $t_a$ geçerli imzası vardır. Geri kalan her şey \emph{ağ
-olayıdır}: iletilerin (bildirimler dahil) düşürülmesi, geciktirilmesi, yeniden
+Epoklar zaman dilimleridir. Bir taraf epok $x$'i ancak $D_1,\dots,D_x$ bildirimlerinin
+hepsini elinde tutuyorsa ve her biri geçerliyse başlatır: $D_y$'nin epok numarası
+$y$'dir, önceki özeti $h_{y-1}$'dir ve en az $t_a$ geçerli imzası vardır. Bildirimi
+elinde olmayan bir dilimde taraf anahtar üretmez ve kabul etmez; önceki epokun eşiğiyle
+çalışmayı sürdürmez. Alıcı, epok numarası içinde bulunduğu dilim olmayan şifreli metni
+reddeder. Geri kalan her şey \emph{ağ olayıdır}: iletilerin (bildirimler dahil) düşürülmesi, geciktirilmesi, yeniden
 oynatılması, sırasının değiştirilmesi, imzasız ya da geçersiz imzalı iletilerin
 enjekte edilmesi. Taşıma hataları yeniden gönderimle giderilir ve hiçbir sayaca
 girmez.
 \end{definition}
 
-\begin{assumption}[Tutarlı kurul]\label{ass:board}\status{Varsayım}
+\begin{assumption}[Tutarlı kurul ve ortak saat]\label{ass:board}\status{Varsayım}
 Dürüst yetkililer her epok için en çok bir bildirim imzalar ve hepsi aynı bildirimi
-imzalar. Yetkililerin kendi aralarında nasıl uzlaştığı bu belgenin dışındadır.
+imzalar; imzaladıkları durum saldırganın ağ davranışına bağlı değildir. Taraflar
+içinde bulundukları dilimin numarasını bilir. Yetkililerin kendi aralarında nasıl
+uzlaştığı bu belgenin dışındadır.
 \end{assumption}
 
 \begin{remark}
@@ -347,7 +384,8 @@ Epok $x$'te
   k_x\;=\;\min\bigl\{\,k\le n-f_x \;:\; \tau_k(\Phi\mid B_x)\ge\tau^*\,\bigr\}.
 \]
 Böyle bir $k$ yoksa epok başlamaz ve alarm verilir. Alıcı, şifreli metindeki $(x,k)$
-kendi hesapladığı $(x,k_x)$ ile aynı değilse reddeder.
+kendi hesapladığı $(x,k_x)$ ile aynı değilse reddeder; bu denetim protokol
+katmanındadır ve §\ref{sec:security} ile §\ref{sec:cca}'daki teoremler onu varsaymaz.
 \end{definition}
 
 \begin{definition}[Düz pay kuralı]\label{def:flat}
@@ -378,7 +416,7 @@ ise ve bileşenlerin ortak sırları en az $\kappa$ bit ise, $q$ kehanet sorgusu
 her ayırt edici $A$ için
 \[
   \bigl|\Pr[A(\ct,\key)=1]-\Pr[A(\ct,U_{256})=1]\bigr|
-  \;\le\;\sum_{i\notin B}\varepsilon^{\mathrm{cpa}}_i+\frac{q}{2^{\kappa}}+\frac{q}{2^{256}} .
+  \;\le\;2\sum_{i\notin B}\varepsilon^{\mathrm{cpa}}_i+\frac{2q}{2^{\kappa}}+\frac{q}{2^{256}} .
 \]
 \end{theorem}
 \begin{proof}
@@ -398,7 +436,9 @@ $H_2$'de saldırganın $S$ hakkındaki tek bilgisi en çok $k-1$ paydır. Shamir
 paylaşımında $k-1$ pay, sırrın her değeriyle tutarlı tam olarak aynı sayıda polinom
 bırakır; $S$ tekdüze kalır. $\key$ ve $\mathit{tag}$, $S$'ye bağlı kehanet
 çıktılarıdır; saldırgan $S$'yi sorgulamadıkça $\key$ tekdüzedir ve $\mathit{tag}$ ondan
-bağımsızdır. Bu olasılık $q\,2^{-256}$ ile sınırlıdır.
+bağımsızdır. Bu olasılık $q\,2^{-256}$ ile sınırlıdır. Karşılaştırılan öteki dünya
+($\key$ yerine $U_{256}$) aynı ara oyunlardan geçirilir ve iki dünya $H_2$'de bu
+olasılık dışında aynıdır; bu yüzden ilk iki terim iki kez sayılır.
 \end{proof}
 \sezgi Sırrı görmek için $k$ pay gerekir; her pay ayrı bir ailenin kilidindedir.
 $k-1$ kilidi açan, Shamir sayesinde sır hakkında hiçbir şey öğrenmez.
@@ -434,7 +474,8 @@ $\mathsf{E}(\ctx,m)$ diyelim; $\mathsf{E}$ belirlenimcidir.
 
 \begin{construction}[$\mathsf{Rhei^{cca}.Decaps}(\mathit{pk},\mathit{sk},\ct,U)$]\label{alg:ccadec}
 $U$, kapsül açması atlanan bileşenlerin kümesidir; $\ctx$ şifreli metindeki $(x,k)$ ile
-açık anahtarlardan yeniden hesaplanır.
+açık anahtarlardan yeniden hesaplanır. Kapsül açması hata veren bileşenin payı da
+atlanır.
 \begin{enumerate}
   \item Biçim bozuksa ya da $n-|U|<k$ ise reddet.
   \item Her $i\notin U$ için $K_i=\Dec_i(\mathit{sk}_i,c_i)$ ve
@@ -458,7 +499,7 @@ her $i\notin B$ için bir seçilmiş düz metin saldırganı $\mathcal R_i$ vard
 \[
   \Adv^{\mathrm{cca}}(\cA)\;\le\;2\Bigl(\sum_{i\notin B}\Adv^{\mathrm{cpa}}_{f_i}(\mathcal R_i)
   +q_G\,\delta+\frac{q_D\binom{n}{\lfloor n/2\rfloor}}{2^{255}}+\frac{q_G^2}{2^{257}}
-  +\frac{q_H}{2^{\kappa}}+\frac{q_G+q_H}{2^{256}}\Bigr).
+  +\frac{q_H+n\,q_G}{2^{\kappa}}+\frac{q_G+q_H}{2^{256}}\Bigr).
 \]
 \end{theorem}
 \begin{proof}
@@ -471,23 +512,29 @@ $\Adv^{\mathrm{cca}}$, $\cA$'nın gerçek anahtarı tekdüze bir diziden ayırt 
 değiştirilir: $(\ct,U)$ sorgusunda biçim bozuksa ya da $n-|U|<k$ ise $\bot$ döner;
 değilse $\cA$'nın $\Go$'ya sorduğu, bağlamı $\ctx$ olan her $m$ için
 $\mathsf{E}(\ctx,m)=\ct$ sınanır ve tutan ilk $m$ için $\Ro(\text{``key''},\ctx,m,\ct)$
-döner; hiçbiri tutmazsa $\bot$ döner. Benzetim yalnızca açık anahtarları kullanır.
-İki kehanet ancak şu durumlarda ayrışır.
+döner; hiçbiri tutmazsa $\bot$ döner. Benzetim yalnızca açık anahtarları ve $\cA$'nın
+$\Go$ sorgularının listesini kullanır. İki kehanet ancak şu üç olaydan biri olursa
+ayrışır.
 \begin{itemize}
-  \item \emph{Gerçek kehanet kabul eder, benzetim reddeder.} Gerçek kehanet bir $m_J$
-        bulmuştur ve $\mathsf{E}(\ctx,m_J)=\ct$'dir. $(\ctx,m_J)=(\ctx^*,m^*)$ olamaz,
-        çünkü $\mathsf{E}$ belirlenimcidir ve $\ct\ne\ct^*$'dır. O hâlde $\cA$,
-        $\Go(\ctx,m_J)$'yi hiç sormamıştır ve o noktadaki $d$ değeri görüşünden
-        bağımsız ve tekdüzedir; önceki retler bu değer hakkında yalnızca eşitsizlik
-        öğretir. Bir sorguda en çok $\binom{n}{k}$ aday vardır; toplam olasılık en çok
+  \item \emph{Sorulmamış bir aday doğrulanır.} Bir sorguda gerçek kehanetin
+        adaylarından biri, $\cA$'nın $\Go$'ya hiç sormadığı bir $(\ctx,m_J)$ noktasıdır
+        ve o noktadaki $d$ değeri şifreli metindekine eşittir. Hedef noktası
+        $(\ctx^*,m^*)$ aday olsa bile kabul edilemez: $\mathsf{E}$ belirlenimcidir ve
+        $\ct\ne\ct^*$'dır. Sorulmamış bir noktada $d$ tekdüzedir ve $\cA$'nın
+        görüşünden bağımsızdır; önceki retler bu değer hakkında yalnızca eşitsizlik
+        öğretir. Bir sorguda en çok $\binom{n}{k}$ aday vardır; olasılık en çok
         $q_D\binom{n}{\lfloor n/2\rfloor}2^{-255}$'tir.
-  \item \emph{Benzetim kabul eder, gerçek kehanet reddeder ya da başka anahtar
-        döndürür.} Benzetim sorulmuş bir $m$ için $\mathsf{E}(\ctx,m)=\ct$ bulmuştur.
-        Sağlıklı bileşenlerden en az $k$'sı kendi $c_i$'sini doğru açarsa gerçek
-        kehanet de $m$'yi bulur; açmazsa bu, sorulmuş bir ileti için bir doğruluk
-        hatasıdır: en çok $q_G\,\delta$. Başka bir $m'\ne m$'nin de aynı $\ct$'yi
-        vermesi $d$ değerlerinin çakışmasını ister: en çok $q_G^2\,2^{-257}$.
+  \item \emph{Sorulmuş iki ileti aynı şifreli metni verir.} Bu, $d$ değerlerinin
+        çakışmasını ister: en çok $q_G^2\,2^{-257}$.
+  \item \emph{Sorulmuş bir ileti açılamaz.} Benzetim sorulmuş bir $m$ için
+        $\mathsf{E}(\ctx,m)=\ct$ bulmuş, ama sağlıklı bileşenlerden $k$ tanesi kendi
+        $c_i$'sini doğru açamamıştır. Bu bir doğruluk hatasıdır: en çok $q_G\,\delta$.
+        $\delta_i$, dürüstçe üretilmiş anahtarlar ve tekdüze rastgelelik üzerinden
+        ortalamadır; rastgelelik taze $\Go$ çıktısı olduğundan $\cA$'nın $B$'deki gizli
+        anahtarları bilmesi ve $U$'yu seçmesi sınırı değiştirmez.
 \end{itemize}
+Bu olaylar olmadıkça gerçek kehanetin kabul ettiği her ileti sorulmuştur ve benzetim
+aynı iletiyi bulur; benzetimin kabul ettiği her iletiyi gerçek kehanet de bulur.
 
 \emph{$G_2$: hedefin rastgeleliği tazedir.} Hedef şifreli metinde $\Go(\ctx^*,m^*)$
 yerine taze ve tekdüze $(a^*,r^*,d^*)$, $\Ro(\text{``key''},\ctx^*,m^*,\ct^*)$ yerine
@@ -503,8 +550,10 @@ değiştirilir. Her adımda $\mathcal R_i$, kendi oyunundan $(\mathit{pk}_i,c^*_
 alır, öteki anahtar çiftlerini kendi üretir, $B$'dekileri $\cA$'ya verir, kapsül açma
 sorgularını benzetimle yanıtlar ve $Q$ gerçekleşirse 1 döndürür; $\Pr[Q]$ her adımda
 en çok $\Adv^{\mathrm{cpa}}_{f_i}(\mathcal R_i)$ kadar değişir. Son melezde $i\notin B$
-için maskeler, $\cA$ onları $q_H\,2^{-\kappa}$ olasılık dışında soramayacağı için
-tekdüzedir; $\cA$'nın $m^*$ hakkındaki bilgisi en çok $k^*-1$ paydan ibarettir ve
+için maskeler tekdüzedir: maske kehaneti o anahtarda ancak $\cA$ tarafından ($q_H$
+sorgu) ya da benzetim tarafından ($\Go$ sorgusu başına $n$ nokta) sorulabilir; bunun
+olasılığı en çok $(q_H+n\,q_G)\,2^{-\kappa}$'dır. $\cA$'nın $m^*$ hakkındaki bilgisi en
+çok $k^*-1$ paydan ibarettir ve
 $d^*$ bağımsızdır. Shamir gizliliğiyle $m^*$ tekdüzedir; $Q$'nun olasılığı en çok
 $(q_G+q_H)\,2^{-256}$'dır.
 \end{proof}
@@ -521,7 +570,10 @@ reddedilir: çekirdekteki bozuk gövde hoşgörüsü burada yoktur ve taşıma h
 gönderimle giderilir. Kullanım dışı bileşenlere hoşgörü ($|U|\le n-k$) sürer; bir
 bileşenin kapsül açması hata verse bile fazladan pay varsa doğru anahtar bulunur.
 (iii)~Bedel: kapsül açmada $n$ yeniden kapsülleme yapılır ve alıcı, $n$ ailenin
-hepsinin açık anahtar işlemini çalıştırabilmelidir. (iv)~Kanıt klasik rastlantısal
+hepsinin açık anahtar işlemini çalıştırabilmelidir. (iv)~Teorem tek hedef içindir.
+Epoklar aynı anahtarlarla sürdüğü için $T$ hedefli oyun gerekir; standart melez
+argümanıyla üstünlük en çok $T$ katına çıkar: indirgeme tek hedefini rastgele bir
+konuma yerleştirir, öteki hedefleri kendi üretir. (v)~Kanıt klasik rastlantısal
 kehanet modelindedir; kuantum rastlantısal kehanet modelinde kanıt bu belgede yoktur.
 \status{Açık}
 \end{remark}
@@ -529,20 +581,32 @@ kehanet modelindedir; kuantum rastlantısal kehanet modelinde kanıt bu belgede 
 \section{Eşiğin güvenliği}\label{sec:threshold}
 
 \begin{theorem}[Kalan derinlik]\label{thm:depth}\status{Kanıtlı; Sınandı}
-Epok $x$, derinlik koruyan kuralla $k_x$ eşiğiyle başlamış olsun. Saldırganın elindeki
-keşifler $A_x\subseteq\cD$, bunlardan \emph{duyurulmamış} olanlar
-$Z_x=\{d\in A_x:\ \hit(\{d\})\not\subseteq B_x\}$ olsun. $|Z_x|\le\tau^*-1$ ise
-saldırganın kırdığı aile sayısı $|\hit(A_x)|\le k_x-1$'dir; dolayısıyla
-Teorem~\ref{thm:secrecy} ve Teorem~\ref{thm:cca} epok anahtarına uygulanır.
+Epok $x$, derinlik koruyan kuralla $k_x$ eşiğiyle başlamış olsun. $A\subseteq\cD$,
+saldırganın epok $x$ sırasında ya da \emph{sonrasında} elinde tuttuğu bütün keşifler
+(sonradan duyurulanlar dahil); $Z_x=\{d\in A:\ \hit(\{d\})\not\subseteq B_x\}$ bunlardan
+epok $x$'te \emph{duyurulmamış} olanlar olsun. $|Z_x|\le\tau^*-1$ ise saldırganın
+anahtarını bildiği aile sayısı $|B_x\cup\hit(A)|\le k_x-1$'dir; dolayısıyla
+Teorem~\ref{thm:secrecy} ve Teorem~\ref{thm:cca}, şifreli metni kaydetmiş bir saldırgana
+karşı da epok anahtarına uygulanır.
 \end{theorem}
 \begin{proof}
-Duyurulmuş keşiflerin vurduğu aileler $B_x$'in içindedir; yani
-$\hit(A_x)\subseteq B_x\cup\hit(Z_x)$. Kural gereği $\tau_{k_x}(\Phi\mid B_x)\ge\tau^*>|Z_x|$
+$Z_x$ dışındaki her keşfin vurduğu aileler $B_x$'in içindedir; yani
+$B_x\cup\hit(A)=B_x\cup\hit(Z_x)$. Kural gereği $\tau_{k_x}(\Phi\mid B_x)\ge\tau^*>|Z_x|$
 olduğundan, tanımdaki en küçüklükten $|B_x\cup\hit(Z_x)|<k_x$ çıkar.
 \end{proof}
-\sezgi Eşik öyle seçilir ki, bilinen kırılmaların üzerine saldırganın en az $\tau^*$
-yeni keşif yapması gereksin. Gizli tuttuğu keşif sayısı bundan azsa $k_x$ aileye
-ulaşamaz.
+\sezgi Eşik öyle seçilir ki, o an duyurulmuş kırılmaların üzerine saldırganın en az
+$\tau^*$ keşif daha edinmesi gereksin. Güvence epokun kendi anındaki duyuru durumuna
+göredir: sonradan duyurulan keşifler de o epok için sayılır.
+
+\begin{remark}[Uyarlama geçmişi kurtarmaz]\label{rem:retro}
+Eşik yalnızca gelecekteki epoklar için yükselir. Kaydedilmiş bir şifreli metin, kendi
+epokundaki eşikle korunur; o epokta duyurulmamış $\tau^*$ ya da daha fazla keşif
+sonradan saldırganın eline geçerse (sonradan duyurulsalar bile) o epokun anahtarı
+açılır. Uzun dönem gizlilikte belirleyici olan $\tau^*$'dır ve onu büyütmenin bedeli
+erişilebilirliktir: yedek bileşen sayısı $n-f_x-k_x$ azalır. Kural, hedef derinliği
+sağlayan en küçük eşiği seçerek bu yedeği en büyük tutar; erişilebilirlik önemsizse her
+epokta kullanılabilir en büyük eşik seçilmelidir.
+\end{remark}
 
 \begin{proposition}[En küçüklük ve düz payla ilişki]\label{prop:flat}\status{Kanıtlı; Sınandı}
 \begin{enumerate}[label=(\alph*)]
@@ -588,11 +652,13 @@ altında, iki koşuda da başlayan her epokun eşiği aynıdır.
 \begin{proof}
 Taraf epok $x$'i başlattıysa elinde geçerli bir $D_1,\dots,D_x$ zinciri vardır. Geçerli
 her bildirim en az $t_a$ farklı imza taşır; saldırgan en çok $t_a-1$ anahtar tuttuğu
-için, sahtecilik dışında, bunlardan en az biri dürüst bir yetkilinindir. Dürüst
-yetkililer epok $y$ için yalnızca gerçek dörtlüyü imzalar; özet çakışması dışında
-imzalanan özet bu dörtlüyü belirler. O hâlde tarafın elindeki zincir gerçek zincirdir
-ve $(B_x,F_x)$ gerçek durumdur. $k_x$ bunun belirlenimci bir fonksiyonudur. Ağ
-olayları yalnızca zincirin ne zaman tamamlandığını etkiler.
+için, sahtecilik dışında, bunlardan en az biri dürüst bir yetkilinindir. Varsayım
+gereği dürüst yetkililerin epok $y$ için imzaladığı tek bir dörtlü vardır ve bu,
+ağ olaylarına bağlı değildir; özet çakışması dışında imzalanan özet bu dörtlüyü
+belirler. O hâlde tarafın elindeki zincir bu zincirdir ve $(B_x,F_x)$ yetkililerin
+durumudur. $k_x$ bunun belirlenimci bir fonksiyonudur. Ağ olayları yalnızca zincirin
+ne zaman tamamlandığını etkiler; zincir tamamlanmadan taraf o dilimde anahtar
+üretmez.
 \end{proof}
 \sezgi Eşiği belirleyen tek girdi imzalı ve numaralı bildirimlerdir. Ağı tutan biri
 bildirimi saklayabilir; o zaman epok bekler. Ama eski ya da sahte bir bildirimle epok
@@ -648,8 +714,10 @@ olsun; Hedge algoritmasında \cite{FS97,CBL06} uzmanlar $k\in\{k_{\min},\dots,n\
 $\eta=\sqrt{8\ln m/T}$'dir.
 \begin{enumerate}[label=(\alph*)]
   \item Düz pay kuralının eşiği $\kappa_x=\max(k_{\min},b_x+\mu+1)$, başladığı her
-        epokta $\ell_x(\kappa_x)=0$ verir. Kuralın toplam kaybı sıfırdır; hiçbir sabit
-        eşiğe göre pişmanlığı yoktur.
+        epokta $\ell_x(\kappa_x)=0$ verir. Başlamadığı bir epokun kaybı erişilebilirlik
+        kaybı $\beta/(\alpha+\beta)$ sayılırsa ve $\alpha\ge\beta$ ise, o epokta her
+        uzmanın kaybı da en az bu kadardır. Kuralın kaybı her epokta her uzmanınkinden
+        büyük değildir; hiçbir sabit eşiğe göre pişmanlığı yoktur.
   \item Hedge'de bir $y$ epokunda ağırlığı en büyük olan $k$ uzmanı, $y$'den itibaren
         her epokta $c>0$ kayıp alsın. O zaman $y$'den sonraki $R$ epokta $k$'nın
         seçildiği epok sayısının beklenen değeri en az
@@ -658,8 +726,11 @@ $\eta=\sqrt{8\ln m/T}$'dir.
 \end{enumerate}
 \end{proposition}
 \begin{proof}
-(a) $\kappa_x>b_x+\mu$ olduğundan gizlilik terimi, epok başladığı için
-$\kappa_x\le n-f_x$ olduğundan erişilebilirlik terimi sıfırdır. (b) Hedge ağırlıkları
+(a) Epok başladıysa $\kappa_x>b_x+\mu$ olduğundan gizlilik terimi,
+$\kappa_x\le n-f_x$ olduğundan erişilebilirlik terimi sıfırdır. Başlamadıysa
+$\kappa_x>n-f_x$'tir: $k>n-f_x$ olan uzman erişilebilirlik kaybı alır; $k\le n-f_x$
+olan uzman için $k_{\min}\le k<\kappa_x$ olduğundan $\kappa_x=b_x+\mu+1>k$'dır ve gizlilik
+kaybı $\alpha\ge\beta$ alır. (b) Hedge ağırlıkları
 artmaz; $y$'den $t$ epok sonra $k$'nın ağırlığı $w_y(k)e^{-\eta ct}$, öteki her
 ağırlık en çok $w_y(k)$'dir. Seçilme olasılığı en az $e^{-\eta ct}/m$'dir;
 $t=0,\dots,R-1$ üzerinden toplanır. Son eşitsizlik $1-e^{-1}>1/2$ olduğundandır.
@@ -714,14 +785,15 @@ liboqs'un ML-KEM-768'i ile iki yönde uyumludur (10/10). Vektörlerin adresleri 
         ediliyor, $n-k+1$'de ret. Bozuk bir pay gövdesi tolere ediliyor. $k=4$ iken 3
         kırık aileyle saldırgan anahtarı bulamıyor, 4 kırık aileyle buluyor.
   \item Bildirim zinciri: geçerli bildirimler kabul; tek imzalı, imzasız, durumu
-        değiştirilmiş, epok atlayan ve yeniden oynatılan bildirimler ret.
+        değiştirilmiş, epok atlayan, yeniden oynatılan ve yayımlanmış imzaların
+        kısaltılmış kopyalarıyla kurulan bildirimler ret.
   \item Eşik kuralı: Teorem~\ref{thm:depth} ile Önerme~\ref{prop:tauk} ve
         \ref{prop:flat}, örnek portföyde, ayrık bir portföyde ve 489 rastgele durumda
         bütün $(B,F)$ çiftleri sayılarak sınandı.
   \item Seçilmiş şifreli metin varyantı: $n-k$ boyutlu her kullanım dışı küme için
         anahtarlar eşit; değiştirilmiş 22 şifreli metin (her $c_i$, her gövde, $d$,
         epok, eşik, başka metinden aktarılan bileşen) üç ayrı $U$ altında ret; epok
-        politikası ve açık anahtar değişimi yakalanıyor. Kanıttaki benzetim, gizli
+        politikası, açık anahtar değişimi ve bozuk biçimli altı girdi yakalanıyor. Kanıttaki benzetim, gizli
         anahtar kullanmadan gerçek kapsül açmayla 2400 rastgele denemenin hepsinde
         aynı yanıtı veriyor.
 \end{itemize}
@@ -731,32 +803,42 @@ keşfi duyuruluyor (ML-KEM kırık), 300.~epokta Classic McEliece kullanım dı�
 kalıyor, 420.~epokta ``yarı devirli kod'' keşfi duyuruluyor (HQC kırık). Saldırgan bu
 son keşfi en baştan gizlice biliyor; 425.~epokta bir keşif daha ediniyor ve
 duyurmuyor. Bu keşif ilk senaryoda ``NTRU Prime yapısı''dır (tek aile), ikinci
-senaryoda ``genel kafes''tir (üç aile). Her iki senaryoda duyurulmamış keşif sayısı
-hiçbir epokta $\tau^*-1=1$'i aşmaz. Tablodaki iki sütun çifti bu iki senaryodur:
-gizli keşif tek aileyi ya da üç aileyi kırar.
+senaryoda ``genel kafes''tir (üç aile). Her iki senaryoda, saldırganın o an elinde olup
+duyurulmamış keşif sayısı hiçbir epokta $\tau^*-1=1$'i aşmaz. İki ölçü sayılır:
+\emph{kullanımda ihlal}, eşiğine saldırganın o epoktaki keşifleriyle ulaşılan
+epokların sayısıdır; \emph{sonradan açılan}, kaydedilmiş şifreli metni saldırganın koşu
+sonundaki keşifleriyle açılan epokların sayısıdır. Tablo ikinci senaryodur.
 
 \begin{center}
 \small
-\begin{tabular}{@{}p{0.47\linewidth}cccc@{}}
+\begin{tabular}{@{}p{0.47\linewidth}ccc@{}}
 \toprule
- & \multicolumn{2}{c}{tek aile} & \multicolumn{2}{c}{üç aile} \\
-Politika & ihlal & durdurulan & ihlal & durdurulan \\
+Politika & kullanımda ihlal & sonradan açılan & durdurulan \\
 \midrule
-Rhei: derinlik kuralı, taze bildirim & 0 & 0 & 0 & 0 \\
-Düz pay $\mu=1$, taze bildirim & 0 & 0 & 176 & 0 \\
-Düz pay $\mu=3$, taze bildirim & 0 & 181 & 0 & 181 \\
-Hedge (sürüm 0.1), taze bildirim & 0 & 0 & 8 & 0 \\
-Sürüm 0.1 öğrenicisi, imzasız iddiaya inanır & 0 & 0 & 176 & 0 \\
-Derinlik kuralı, tazeliksiz sinyal & 0 & 0 & 176 & 0 \\
+Rhei: derinlik kuralı, taze bildirim & 0 & 419 & 0 \\
+Düz pay $\mu=1$, taze bildirim & 176 & 600 & 0 \\
+Düz pay $\mu=3$, taze bildirim & 0 & 149 & 181 \\
+Hedge (sürüm 0.1), taze bildirim & 8 & 169 & 0 \\
+Sürüm 0.1 öğrenicisi, imzasız iddiaya inanır & 176 & 600 & 0 \\
+Derinlik kuralı, tazeliksiz sinyal & 176 & 600 & 0 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Son satırda saldırgan yalnızca 420.~epokun geçerli sinyalini bastırır. Rhei'de üç ayrı
-ağ saldırganı (bildirimleri \%10, \%30 ve \%60 olasılıkla bekleten, paketleri düşüren,
-eski bildirimleri yeniden oynatan) altında başlayan her epok başvuru koşusundaki
-eşiği kullandı; 57, 183 ve 365 epok bekletildi ve yeniden oynatılan 358 bildirimin
-hepsi reddedildi (Teorem~\ref{thm:invariance}). Sürüm 0.1 kaybıyla ($\mu=2$) Hedge'in
+İlk senaryoda hiçbir politikada, ne kullanım anında ne sonradan, ihlal yoktur; düz pay
+$\mu=3$ yine 181 epoku durdurur. Sonradan açılan 419 epok Teorem~\ref{thm:depth}'in
+sınırını gösterir: 420.~epoktan önceki epoklar için sonradan iki keşif (``yarı devirli
+kod'' ve ``genel kafes'') duyurulmamış sayılır ve $\tau^*=2$ bunu karşılamaz
+(Not~\ref{rem:retro}). Teoremin koşulunun sağlandığı 181 epokta hiçbir anahtar, koşu
+sonunda bile, açılmaz. Hedge'in sonradan açılan epok sayısının düşük olması, erken
+epoklarda rastgele daha yüksek eşik denemesindendir; kullanım anında ise 8 epokta
+ihlal verir. Son satırda saldırgan yalnızca 420.~epokun geçerli sinyalini bastırır;
+eşik 181 epokta düşük kalır. Rhei'de üç ayrı ağ saldırganı (bildirimleri \%10, \%30
+ve \%60 olasılıkla bekleten; eski bildirimleri yeniden oynatan; tek yetkili
+anahtarıyla, kısaltılmış imzalarla, çatallanmış ya da ileri tarihli bildirimler
+enjekte eden) altında başlayan her epok başvuru koşusundaki eşiği kullandı; 48, 189
+ve 394 epok bekletildi ve enjekte edilen 351 bildirimin hepsi reddedildi
+(Teorem~\ref{thm:invariance}). Sürüm 0.1 kaybıyla ($\mu=2$) Hedge'in
 toplam kaybı 8{,}2, aynı paylı kuralın kaybı 0'dır; Hedge sınırı 18{,}2'dir
 (Önerme~\ref{prop:hedge}). 60 epokta gerçek bileşenlerle uçtan uca kapsülleme yapıldı;
 hepsi başarılı.
@@ -775,6 +857,9 @@ hepsi başarılı.
         gizlilik lehine verilmiş kararlardır ve bir erişilebilirlik bedeli taşır.
   \item \textbf{Öldürücü kümelerin kaynağı.} $\tau_k$ yalnızca bilinen indirgemeleri
         görür. Yüksek $\tau_k$ bağımsızlığın kanıtı değildir.
+  \item \textbf{Kaydedilen metinler.} Kalan derinlik güvencesi epokun kendi anındaki
+        duyuru durumuna göredir (Not~\ref{rem:retro}); kayıt bütçesi ve ailelerin
+        zamanla kırılması altında uzun dönem gizliliğin nicel bir modeli yoktur.
   \item \textbf{Anlamlı bir öğrenme problemi.} Duyurulma gecikmelerinden $\tau^*$'ın
         ayarlanması.
   \item \textbf{Çift halkalı çekirdek.} Tek bir sırrı cebiri zıt iki halkada aynı

@@ -66,8 +66,10 @@ if $k_x-1$ families are broken; against chosen-ciphertext attacks we give a vari
 the style of Fujisaki and Okamoto, with proof, that asks the components for
 chosen-plaintext security only. (2)~The threshold is the smallest value that still
 needs at least $\tau^*$ further independent discoveries on top of the announced breaks
-(the \emph{residual break depth}); a flat safety margin that counts families can both
-under-protect and over-protect in the same portfolio. (3)~\emph{Network-behaviour
+(the \emph{residual break depth}); this protects every epoch against $\tau^*-1$
+discoveries that were unannounced in that epoch, even if the ciphertext was recorded.
+Adaptation cannot rescue past epochs; and a flat safety margin that counts families
+can both under-protect and over-protect in the same portfolio. (3)~\emph{Network-behaviour
 invariance}: with the freshness rule, an adversary who controls the network can stall
 epochs but cannot change the threshold of any epoch that starts. (4)~The online
 learning mechanism of version 0.1 (Hedge) is withdrawn: its loss is known at decision
@@ -93,8 +95,9 @@ on. Inputs are now joined by an injective encoding with type tags and length pre
 version 0.1 silently assumed that signals reach the parties. If signals travel over
 the network the theorem is false: an adversary who merely delays a valid, signed
 ``broken'' signal keeps the counter stale and stops the threshold from rising (a
-downgrade by omission). In an experiment, dropping a single signal changed the
-threshold sequence in 79 epochs and broke secrecy in 51. In this version the
+downgrade by omission). In the simulation, suppressing a single valid signal leaves
+the threshold too low in 181 epochs and breaks secrecy in 176 (§\ref{sec:sim}). In
+this version the
 authorities sign a chained status bulletin for every epoch and an epoch starts only
 when the whole chain is at hand (Definition~\ref{def:fresh},
 Theorem~\ref{thm:invariance}). Suppression is now a delay, not a downgrade.
@@ -116,10 +119,38 @@ families ($b_x+\mu+1$) does not see structure: a single discovery can exceed the
 margin. The threshold rule is redefined through the residual break depth
 (Definition~\ref{def:rule}, Theorem~\ref{thm:depth}).
 
-\paragraph{A term in the bound.} The term $2q/2^{256}$ in the secrecy theorem assumed
-that all component keys have 256 bits. The shared secret of FrodoKEM-976 has 192 bits;
-the term is now $q\,2^{-\kappa}+q\,2^{-256}$, where $\kappa$ is the length of the
+\paragraph{Correction 6 (signature verification).} The hash-based signature
+verification of the prototype accepted truncated signatures: an empty Lamport
+signature verified any message, and the public key and Merkle path could be copied
+from any published signature. A bulletin forged with no authority key at all was
+accepted and lowered the threshold. Verification now checks the shape of the
+signature; a regression test was added. The error was found by the independent review
+and also affected the prototype of Fluid Layered Key Establishment (Correction~8
+there).
+
+\paragraph{Correction 7 (the secrecy bound).} The bound of the secrecy theorem was
+short in two places. The proof moved only the real-key world through the games; both
+worlds must be moved, so the component terms get a factor 2. And the term
+$2q/2^{256}$ assumed that all component keys have 256 bits; the shared secret of
+FrodoKEM-976 has 192 bits. The bound is now
+$2\sum\varepsilon_i+2q\,2^{-\kappa}+q\,2^{-256}$, where $\kappa$ is the length of the
 shortest component key.
+
+\paragraph{Correction 8 (the time of secrecy).} Version 0.1 and the first draft of
+this version counted leaks only at the time of use: whether the threshold of an epoch
+is reached by the discoveries the adversary holds \emph{in that epoch}. Recorded
+ciphertexts, however, can be opened with discoveries obtained later.
+Theorem~\ref{thm:depth} is now stated so that it covers discoveries the adversary
+obtains later, and the simulation counts the two measures separately
+(Remark~\ref{rem:retro}, §\ref{sec:sim}).
+
+\paragraph{Other findings of the independent review.} The assumption that kill sets are
+nonempty is now explicit (Propositions~\ref{prop:tauk} and \ref{prop:flat} rely on
+it). The freshness rule gained time slots: no keys are made in a slot without its
+bulletin; the assumption now also says that the status the authorities sign does not
+depend on network behaviour. In the proof of Theorem~\ref{thm:cca} the case analysis
+was tightened and the mask term was corrected to count the queries of the simulation.
+In the prototype, decapsulation rejects malformed inputs.
 
 \paragraph{New.} Real components: FrodoKEM-976-SHAKE, sntrup761, HQC-3 and
 Classic-McEliece-460896 through liboqs~0.16.0, checked against the vectors published
@@ -214,8 +245,10 @@ This claim becomes final only after external review.
 $\Phi=(f_1,\dots,f_n)$ are KEMs that rest on different assumptions. Each $f_i$ comes
 with a triple $(\mathsf{KeyGen}_i,\Enc_i,\Dec_i)$ and a \emph{kill set}
 $\cK(f_i)\subseteq\cD$: $\cD$ is the set of possible cryptanalytic discoveries and
-$\cK(f_i)$ are the discoveries known to break $f_i$. For a set of discoveries
-$D\subseteq\cD$ the \emph{families hit} are $\hit(D)=\{i:\ D\cap\cK(f_i)\neq\emptyset\}$.
+$\cK(f_i)$ are the discoveries known to break $f_i$. We assume that every kill set is
+nonempty: each family has at least one break event of its own. For a set of
+discoveries $D\subseteq\cD$ the \emph{families hit} are
+$\hit(D)=\{i:\ D\cap\cK(f_i)\neq\emptyset\}$.
 \end{definition}
 
 \begin{definition}[Threshold break depth and residual depth]\label{def:tauk}
@@ -225,7 +258,8 @@ Let $B\subseteq\{1,\dots,n\}$ be the set of families that are already broken.
   \qquad \tau_k(\Phi)=\tau_k(\Phi\mid\emptyset).
 \]
 $\tau_k(\Phi\mid B)$ is the least number of further discoveries needed to have at least
-$k$ broken families when $B$ is broken. $\tau_n(\Phi)$ is the measure $\tau$ of the
+$k$ broken families when $B$ is broken; if no $D$ meets the condition ($k>n$) it is
+$\infty$. $\tau_n(\Phi)$ is the measure $\tau$ of the
 Fluid Layered Key Establishment paper \cite{Fluid04}.
 \end{definition}
 
@@ -233,9 +267,10 @@ Fluid Layered Key Establishment paper \cite{Fluid04}.
 \begin{enumerate}[label=(\alph*)]
   \item $\tau_k(\Phi\mid B)\le\tau_{k+1}(\Phi\mid B)$; if $B\subseteq B'$ then
         $\tau_k(\Phi\mid B')\le\tau_k(\Phi\mid B)$.
-  \item $\tau_k(\Phi\mid B)=0$ if and only if $|B|\ge k$. If every kill set is nonempty
-        and $k\le n$ then $\tau_k(\Phi\mid B)\le\max(0,\,k-|B|)$.
-  \item If the kill sets are pairwise disjoint then $\tau_k(\Phi\mid B)=\max(0,\,k-|B|)$.
+  \item $\tau_k(\Phi\mid B)=0$ if and only if $|B|\ge k$. If $k\le n$ then
+        $\tau_k(\Phi\mid B)\le\max(0,\,k-|B|)$.
+  \item If the kill sets are pairwise disjoint and $k\le n$ then
+        $\tau_k(\Phi\mid B)=\max(0,\,k-|B|)$.
   \item Computing it is a partial covering problem; the case $k=n$, $B=\emptyset$ is
         the set cover problem, which is NP-hard in general \cite{Karp72}. For small
         portfolios brute force suffices.
@@ -244,7 +279,8 @@ Fluid Layered Key Establishment paper \cite{Fluid04}.
 \begin{proof}
 (a) Every set that reaches at least $k+1$ families also reaches $k$; if $B'$ is larger
 the same $D$ still works. (b) $D=\emptyset$ suffices exactly when $|B|\ge k$. It is
-enough to pick one discovery from the kill set of each of $k-|B|$ unbroken families.
+enough to pick one discovery from the (nonempty) kill set of each of $k-|B|$ unbroken
+families.
 (c) With disjoint sets a discovery hits at most one family; together with (b) this
 gives equality. (d) By definition: discoveries are the sets and families are the
 elements to cover.
@@ -319,17 +355,22 @@ $b_x=|B_x|$ and $f_x=|F_x|$.
 \end{definition}
 
 \begin{definition}[Freshness rule]\label{def:fresh}
-A party starts epoch $x$ only if it holds all bulletins $D_1,\dots,D_x$ and each is
-valid: $D_y$ carries epoch number $y$, previous digest $h_{y-1}$ and at least $t_a$
-valid signatures. Everything else is a \emph{network event}: dropping, delaying,
+Epochs are time slots. A party starts epoch $x$ only if it holds all bulletins
+$D_1,\dots,D_x$ and each is valid: $D_y$ carries epoch number $y$, previous digest
+$h_{y-1}$ and at least $t_a$ valid signatures. In a slot whose bulletin it does not
+hold, a party neither produces nor accepts keys; it does not keep working with the
+threshold of the previous epoch. The receiver rejects a ciphertext whose epoch number
+is not the slot it is in. Everything else is a \emph{network event}: dropping, delaying,
 replaying or reordering messages (bulletins included), and injecting unsigned or
 badly signed messages. Transport errors are repaired by retransmission and enter no
 counter.
 \end{definition}
 
-\begin{assumption}[Consistent board]\label{ass:board}\status{Assumption}
+\begin{assumption}[Consistent board and common clock]\label{ass:board}\status{Assumption}
 Honest authorities sign at most one bulletin per epoch and all of them sign the same
-one. How the authorities reach agreement among themselves is outside this paper.
+one; the status they sign does not depend on the network behaviour of the adversary.
+Parties know the number of the slot they are in. How the authorities reach agreement
+among themselves is outside this paper.
 \end{assumption}
 
 \begin{remark}
@@ -347,7 +388,9 @@ In epoch $x$
   k_x\;=\;\min\bigl\{\,k\le n-f_x \;:\; \tau_k(\Phi\mid B_x)\ge\tau^*\,\bigr\}.
 \]
 If no such $k$ exists the epoch does not start and an alarm is raised. The receiver
-rejects a ciphertext whose $(x,k)$ differs from the $(x,k_x)$ it computed itself.
+rejects a ciphertext whose $(x,k)$ differs from the $(x,k_x)$ it computed itself; this
+check belongs to the protocol layer and the theorems of §\ref{sec:security} and
+§\ref{sec:cca} do not assume it.
 \end{definition}
 
 \begin{definition}[Flat margin rule]\label{def:flat}
@@ -378,7 +421,7 @@ chosen-plaintext secure KEM and the shared secrets of the components have at lea
 $\kappa$ bits, then for every distinguisher $A$ making $q$ oracle queries
 \[
   \bigl|\Pr[A(\ct,\key)=1]-\Pr[A(\ct,U_{256})=1]\bigr|
-  \;\le\;\sum_{i\notin B}\varepsilon^{\mathrm{cpa}}_i+\frac{q}{2^{\kappa}}+\frac{q}{2^{256}} .
+  \;\le\;2\sum_{i\notin B}\varepsilon^{\mathrm{cpa}}_i+\frac{2q}{2^{\kappa}}+\frac{q}{2^{256}} .
 \]
 \end{theorem}
 \begin{proof}
@@ -399,7 +442,9 @@ sharing, $k-1$ shares leave exactly the same number of polynomials consistent wi
 every value of the secret; $S$ stays uniform. $\key$ and $\mathit{tag}$ are oracle
 outputs that depend on $S$; unless the adversary queries $S$, $\key$ is uniform and
 $\mathit{tag}$ is independent of it. This happens with probability at most
-$q\,2^{-256}$.
+$q\,2^{-256}$. The other world of the comparison ($U_{256}$ in place of $\key$) is
+moved through the same games, and in $H_2$ the two worlds are identical except with
+this probability; hence the first two terms are counted twice.
 \end{proof}
 \sezgi Seeing the secret takes $k$ shares; each share is locked by a different family.
 Whoever opens $k-1$ locks learns nothing about the secret, thanks to Shamir.
@@ -436,7 +481,8 @@ $m$; $\mathsf{E}$ is deterministic.
 
 \begin{construction}[$\mathsf{Rhei^{cca}.Decaps}(\mathit{pk},\mathit{sk},\ct,U)$]\label{alg:ccadec}
 $U$ is the set of components whose decapsulation is skipped; $\ctx$ is recomputed from
-the $(x,k)$ of the ciphertext and the public keys.
+the $(x,k)$ of the ciphertext and the public keys. The share of a component whose
+decapsulation raises an error is skipped too.
 \begin{enumerate}
   \item Reject if the format is wrong or $n-|U|<k$.
   \item For each $i\notin U$: $K_i=\Dec_i(\mathit{sk}_i,c_i)$ and
@@ -461,7 +507,7 @@ that
 \[
   \Adv^{\mathrm{cca}}(\cA)\;\le\;2\Bigl(\sum_{i\notin B}\Adv^{\mathrm{cpa}}_{f_i}(\mathcal R_i)
   +q_G\,\delta+\frac{q_D\binom{n}{\lfloor n/2\rfloor}}{2^{255}}+\frac{q_G^2}{2^{257}}
-  +\frac{q_H}{2^{\kappa}}+\frac{q_G+q_H}{2^{256}}\Bigr).
+  +\frac{q_H+n\,q_G}{2^{\kappa}}+\frac{q_G+q_H}{2^{256}}\Bigr).
 \]
 \end{theorem}
 \begin{proof}
@@ -475,22 +521,30 @@ by this simulation: on a query $(\ct,U)$ it returns $\bot$ if the format is wron
 $n-|U|<k$; otherwise, for every $m$ that $\cA$ has queried to $\Go$ with context
 $\ctx$, it tests $\mathsf{E}(\ctx,m)=\ct$ and returns $\Ro(\text{``key''},\ctx,m,\ct)$
 for the first $m$ that matches; if none matches it returns $\bot$. The simulation uses
-public keys only. The two oracles differ only in these cases.
+only the public keys and the list of the $\Go$ queries of $\cA$. The two oracles
+differ only if one of these three events occurs.
 \begin{itemize}
-  \item \emph{The real oracle accepts, the simulation rejects.} The real oracle found
-        an $m_J$ with $\mathsf{E}(\ctx,m_J)=\ct$. It cannot be that
-        $(\ctx,m_J)=(\ctx^*,m^*)$, because $\mathsf{E}$ is deterministic and
-        $\ct\ne\ct^*$. Hence $\cA$ never queried $\Go(\ctx,m_J)$, and the value $d$ at
-        that point is uniform and independent of its view; earlier rejections teach
-        only inequalities about it. A query has at most $\binom{n}{k}$ candidates; the
-        total probability is at most $q_D\binom{n}{\lfloor n/2\rfloor}2^{-255}$.
-  \item \emph{The simulation accepts, the real oracle rejects or returns another
-        key.} The simulation found a queried $m$ with $\mathsf{E}(\ctx,m)=\ct$. If at
-        least $k$ of the healthy components decapsulate their $c_i$ correctly, the
-        real oracle finds $m$ too; if not, this is a correctness failure for a queried
-        message: at most $q_G\,\delta$. For another $m'\ne m$ to give the same $\ct$
-        the values $d$ must collide: at most $q_G^2\,2^{-257}$.
+  \item \emph{An unqueried candidate verifies.} In some query, one of the candidates of
+        the real oracle is a point $(\ctx,m_J)$ that $\cA$ never queried to $\Go$, and
+        the value $d$ at that point equals the one in the ciphertext. Even if the
+        target point $(\ctx^*,m^*)$ is a candidate it cannot be accepted:
+        $\mathsf{E}$ is deterministic and $\ct\ne\ct^*$. At an unqueried point $d$ is
+        uniform and independent of the view of $\cA$; earlier rejections teach only
+        inequalities about it. A query has at most $\binom{n}{k}$ candidates; the
+        probability is at most $q_D\binom{n}{\lfloor n/2\rfloor}2^{-255}$.
+  \item \emph{Two queried messages give the same ciphertext.} This needs their values
+        $d$ to collide: at most $q_G^2\,2^{-257}$.
+  \item \emph{A queried message cannot be opened.} The simulation found a queried $m$
+        with $\mathsf{E}(\ctx,m)=\ct$, but fewer than $k$ of the healthy components
+        decapsulated their $c_i$ correctly. This is a correctness failure: at most
+        $q_G\,\delta$. Here $\delta_i$ is an average over honestly generated keys and
+        uniform randomness; as the randomness is a fresh output of $\Go$, the fact
+        that $\cA$ knows the secret keys of $B$ and chooses $U$ does not change the
+        bound.
 \end{itemize}
+Unless one of these events occurs, every message the real oracle accepts was queried
+and the simulation finds the same message; and every message the simulation accepts
+is found by the real oracle too.
 
 \emph{$G_2$: the randomness of the target is fresh.} In the target ciphertext, fresh
 uniform $(a^*,r^*,d^*)$ replace $\Go(\ctx^*,m^*)$ and a fresh uniform key replaces
@@ -506,8 +560,10 @@ $c^*_i$. In each step $\mathcal R_i$ receives $(\mathit{pk}_i,c^*_i,K)$ from its
 game, generates the other key pairs itself, hands those of $B$ to $\cA$, answers
 decapsulation queries with the simulation, and outputs 1 if $Q$ occurs; $\Pr[Q]$
 changes by at most $\Adv^{\mathrm{cpa}}_{f_i}(\mathcal R_i)$ per step. In the last
-hybrid the masks for $i\notin B$ are uniform, since $\cA$ can query them only with
-probability $q_H\,2^{-\kappa}$; the knowledge of $\cA$ about $m^*$ consists of at most
+hybrid the masks for $i\notin B$ are uniform: the mask oracle can be queried at that
+key only by $\cA$ ($q_H$ queries) or by the simulation ($n$ points per query to
+$\Go$), which happens with probability at most $(q_H+n\,q_G)\,2^{-\kappa}$. The
+knowledge of $\cA$ about $m^*$ consists of at most
 $k^*-1$ shares, and $d^*$ is independent. By Shamir secrecy $m^*$ is uniform; the
 probability of $Q$ is at most $(q_G+q_H)\,2^{-256}$.
 \end{proof}
@@ -526,28 +582,47 @@ repaired by retransmission. The tolerance for unavailable components ($|U|\le n-
 remains; even if the decapsulation of one component fails, the right key is found as
 long as there are spare shares. (iii)~The price: decapsulation performs $n$
 re-encapsulations, and the receiver must be able to run the public-key operation of
-all $n$ families. (iv)~The proof is in the classical random oracle model; this paper
-has no proof in the quantum random oracle model. \status{Open}
+all $n$ families. (iv)~The theorem is for a single target. Epochs run on the same
+keys, so the game with $T$ targets is the relevant one; by the standard hybrid
+argument the advantage grows by a factor of at most $T$: the reduction places its
+single target at a random position and produces the other targets itself. (v)~The
+proof is in the classical random oracle model; this paper has no proof in the quantum
+random oracle model. \status{Open}
 \end{remark}
 
 \section{Security of the threshold}\label{sec:threshold}
 
 \begin{theorem}[Residual depth]\label{thm:depth}\status{Proved; Tested}
 Let epoch $x$ start with threshold $k_x$ under the depth-preserving rule. Let
-$A_x\subseteq\cD$ be the discoveries the adversary holds and let the \emph{unannounced}
-ones be $Z_x=\{d\in A_x:\ \hit(\{d\})\not\subseteq B_x\}$. If $|Z_x|\le\tau^*-1$ then
-the number of families the adversary has broken is $|\hit(A_x)|\le k_x-1$; hence
-Theorem~\ref{thm:secrecy} and Theorem~\ref{thm:cca} apply to the epoch key.
+$A\subseteq\cD$ be all the discoveries the adversary holds during epoch $x$ or
+\emph{afterwards} (including those announced later), and let
+$Z_x=\{d\in A:\ \hit(\{d\})\not\subseteq B_x\}$ be those that are \emph{unannounced} in
+epoch $x$. If $|Z_x|\le\tau^*-1$ then the number of families whose keys the adversary
+knows is $|B_x\cup\hit(A)|\le k_x-1$; hence Theorem~\ref{thm:secrecy} and
+Theorem~\ref{thm:cca} apply to the epoch key, also against an adversary that recorded
+the ciphertext.
 \end{theorem}
 \begin{proof}
-The families hit by announced discoveries lie in $B_x$; that is,
-$\hit(A_x)\subseteq B_x\cup\hit(Z_x)$. By the rule
+The families hit by any discovery outside $Z_x$ lie in $B_x$; that is,
+$B_x\cup\hit(A)=B_x\cup\hit(Z_x)$. By the rule
 $\tau_{k_x}(\Phi\mid B_x)\ge\tau^*>|Z_x|$, so the minimality in the definition gives
 $|B_x\cup\hit(Z_x)|<k_x$.
 \end{proof}
-\sezgi The threshold is chosen so that, on top of the known breaks, the adversary
-needs at least $\tau^*$ new discoveries. If it holds fewer secret discoveries than
-that, it cannot reach $k_x$ families.
+\sezgi The threshold is chosen so that, on top of the breaks announced at that
+moment, the adversary needs at least $\tau^*$ more discoveries. The guarantee is
+relative to the announcements at the time of the epoch: discoveries announced later
+count against that epoch too.
+
+\begin{remark}[Adaptation cannot rescue the past]\label{rem:retro}
+The threshold rises for future epochs only. A recorded ciphertext is protected by the
+threshold of its own epoch; if $\tau^*$ or more discoveries that were unannounced in
+that epoch later reach the adversary (even if they are announced later), the key of
+that epoch is exposed. For long-term secrecy the decisive parameter is $\tau^*$, and
+raising it costs availability: the number of spare components $n-f_x-k_x$ shrinks. The
+rule keeps this spare as large as possible by choosing the smallest threshold with the
+target depth; if availability does not matter, the largest usable threshold should be
+chosen in every epoch.
+\end{remark}
 
 \begin{proposition}[Minimality and relation to the flat margin]\label{prop:flat}\status{Proved; Tested}
 \begin{enumerate}[label=(\alph*)]
@@ -597,10 +672,12 @@ starts in both runs has the same threshold.
 If the party started epoch $x$ it holds a valid chain $D_1,\dots,D_x$. Every valid
 bulletin carries at least $t_a$ distinct signatures; as the adversary holds at most
 $t_a-1$ keys, at least one of them, barring a forgery, comes from an honest authority.
-Honest authorities sign only the true quadruple for epoch $y$; barring a digest
-collision, the signed digest determines that quadruple. So the chain the party holds
-is the true chain and $(B_x,F_x)$ is the true status. $k_x$ is a deterministic
-function of it. Network events affect only when the chain becomes complete.
+By the assumption there is a single quadruple that the honest authorities sign for
+epoch $y$, and it does not depend on network events; barring a digest collision, the
+signed digest determines that quadruple. So the chain the party holds is that chain
+and $(B_x,F_x)$ is the status of the authorities. $k_x$ is a deterministic function
+of it. Network events affect only when the chain becomes complete; until it is
+complete the party makes no keys in that slot.
 \end{proof}
 \sezgi The only input that sets the threshold is the signed, numbered bulletins.
 Whoever holds the network can withhold a bulletin; then the epoch waits. But it cannot
@@ -659,8 +736,11 @@ in the Hedge algorithm \cite{FS97,CBL06} the experts are $k\in\{k_{\min},\dots,n
 rate is $\eta=\sqrt{8\ln m/T}$.
 \begin{enumerate}[label=(\alph*)]
   \item The threshold $\kappa_x=\max(k_{\min},b_x+\mu+1)$ of the flat margin rule gives
-        $\ell_x(\kappa_x)=0$ in every epoch it starts. The total loss of the rule is
-        zero; it has no regret against any fixed threshold.
+        $\ell_x(\kappa_x)=0$ in every epoch it starts. If an epoch it does not start
+        is charged the availability loss $\beta/(\alpha+\beta)$ and
+        $\alpha\ge\beta$, then every expert loses at least as much in that epoch. The
+        loss of the rule is never larger than that of any expert in any epoch; it has
+        no regret against any fixed threshold.
   \item In Hedge, let expert $k$ have the largest weight in some epoch $y$ and let it
         suffer loss $c>0$ in every epoch from $y$ on. Then the expected number of
         epochs among the next $R$ in which $k$ is selected is at least
@@ -669,8 +749,11 @@ rate is $\eta=\sqrt{8\ln m/T}$.
 \end{enumerate}
 \end{proposition}
 \begin{proof}
-(a) The secrecy term is zero because $\kappa_x>b_x+\mu$, and the availability term is
-zero because the epoch started, so $\kappa_x\le n-f_x$. (b) Hedge weights never grow;
+(a) If the epoch started, the secrecy term is zero because $\kappa_x>b_x+\mu$ and the
+availability term is zero because $\kappa_x\le n-f_x$. If it did not start, then
+$\kappa_x>n-f_x$: an expert with $k>n-f_x$ takes the availability loss; for an expert
+with $k\le n-f_x$ we have $k_{\min}\le k<\kappa_x$, so $\kappa_x=b_x+\mu+1>k$ and it
+takes the secrecy loss $\alpha\ge\beta$. (b) Hedge weights never grow;
 $t$ epochs after $y$ the weight of $k$ is $w_y(k)e^{-\eta ct}$ and every other weight
 is at most $w_y(k)$. The selection probability is at least $e^{-\eta ct}/m$; sum over
 $t=0,\dots,R-1$. The last inequality holds because $1-e^{-1}>1/2$.
@@ -729,15 +812,17 @@ vectors are in the repository under \texttt{rhei/check/kat/}.
         $k=4$ the adversary cannot find the key with 3 broken families and finds it
         with 4.
   \item Bulletin chain: valid bulletins are accepted; bulletins with a single
-        signature, without signatures, with an altered status, skipping an epoch, or
-        replayed are rejected.
+        signature, without signatures, with an altered status, skipping an epoch,
+        replayed, or built from truncated copies of published signatures are
+        rejected.
   \item Threshold rule: Theorem~\ref{thm:depth} and Propositions~\ref{prop:tauk} and
         \ref{prop:flat} were checked by enumerating all pairs $(B,F)$ on the example
         portfolio, on a disjoint portfolio and on 489 random cases.
   \item Chosen-ciphertext variant: keys are equal for every unavailable set of size
         $n-k$; 22 modified ciphertexts (each $c_i$, each body, $d$, the epoch, the
         threshold, a component spliced in from another ciphertext) are rejected under
-        three different $U$; the epoch policy and a substituted public key are caught.
+        three different $U$; the epoch policy, a substituted public key and six malformed
+        inputs are caught.
         The simulation of the proof, which uses no secret key, gives the same answer
         as real decapsulation in all of 2400 random trials.
 \end{itemize}
@@ -748,32 +833,44 @@ unavailable, in epoch 420 the discovery ``quasi-cyclic code'' is announced (HQC
 broken). The adversary has known this last discovery in secret from the start; in
 epoch 425 it obtains one more discovery and does not announce it. In the first
 scenario this discovery is ``NTRU Prime structure'' (one family), in the second it is
-``generic lattice'' (three families). In both scenarios the number of unannounced
-discoveries never exceeds $\tau^*-1=1$. The two column pairs of the table are these
-two scenarios: the secret discovery breaks one family or three families.
+``generic lattice'' (three families). In both scenarios the number of discoveries the
+adversary holds at a given time without their being announced never exceeds
+$\tau^*-1=1$. Two measures are counted: \emph{leaks at use} is the number of epochs
+whose threshold is reached by the discoveries the adversary holds in that epoch;
+\emph{exposed later} is the number of epochs whose recorded ciphertext is opened by
+the discoveries the adversary holds at the end of the run. The table is the second
+scenario.
 
 \begin{center}
 \small
-\begin{tabular}{@{}p{0.47\linewidth}cccc@{}}
+\begin{tabular}{@{}p{0.5\linewidth}ccc@{}}
 \toprule
- & \multicolumn{2}{c}{one family} & \multicolumn{2}{c}{three families} \\
-Policy & leaks & refused & leaks & refused \\
+Policy & leaks at use & exposed later & refused \\
 \midrule
-Rhei: depth rule, fresh bulletins & 0 & 0 & 0 & 0 \\
-Flat margin $\mu=1$, fresh bulletins & 0 & 0 & 176 & 0 \\
-Flat margin $\mu=3$, fresh bulletins & 0 & 181 & 0 & 181 \\
-Hedge (version 0.1), fresh bulletins & 0 & 0 & 8 & 0 \\
-Version 0.1 learner, believes unsigned claims & 0 & 0 & 176 & 0 \\
-Depth rule, signals without freshness & 0 & 0 & 176 & 0 \\
+Rhei: depth rule, fresh bulletins & 0 & 419 & 0 \\
+Flat margin $\mu=1$, fresh bulletins & 176 & 600 & 0 \\
+Flat margin $\mu=3$, fresh bulletins & 0 & 149 & 181 \\
+Hedge (version 0.1), fresh bulletins & 8 & 169 & 0 \\
+Version 0.1 learner, believes unsigned claims & 176 & 600 & 0 \\
+Depth rule, signals without freshness & 176 & 600 & 0 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-In the last row the adversary only suppresses the valid signal of epoch 420. For Rhei,
-under three different network adversaries (withholding bulletins with probability
-10\%, 30\% and 60\%, dropping packets, replaying old bulletins) every epoch that
-started used the threshold of the reference run; 57, 183 and 365 epochs were stalled
-and all 358 replayed bulletins were rejected (Theorem~\ref{thm:invariance}). With the
+In the first scenario no policy leaks, at use or later; the flat margin with $\mu=3$
+still refuses 181 epochs. The 419 epochs exposed later show the limit of
+Theorem~\ref{thm:depth}: for the epochs before 420, two discoveries (``quasi-cyclic
+code'' and ``generic lattice'') count as unannounced, and $\tau^*=2$ does not cover
+that (Remark~\ref{rem:retro}). In the 181 epochs where the hypothesis of the theorem
+holds, no key is exposed, not even at the end of the run. That Hedge has fewer epochs
+exposed later comes from its random trials of higher thresholds in early epochs; at
+use it leaks in 8 epochs. In the last row the adversary only suppresses the valid
+signal of epoch 420; the threshold stays too low in 181 epochs. For Rhei, under three
+different network adversaries (withholding bulletins with probability 10\%, 30\% and
+60\%; replaying old bulletins; injecting bulletins signed with a single authority
+key, with truncated signatures, forked or dated ahead) every epoch that started used
+the threshold of the reference run; 48, 189 and 394 epochs were stalled and all 351
+injected bulletins were rejected (Theorem~\ref{thm:invariance}). With the
 loss of version 0.1 ($\mu=2$) the total loss of Hedge is 8.2 and that of the rule with
 the same margin is 0; the Hedge bound is 18.2 (Proposition~\ref{prop:hedge}). In 60
 epochs an end-to-end encapsulation was run with the real components; all succeeded.
@@ -794,6 +891,10 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
         availability cost.
   \item \textbf{Where the kill sets come from.} $\tau_k$ sees known reductions only. A
         high $\tau_k$ is not a proof of independence.
+  \item \textbf{Recorded ciphertexts.} The residual depth guarantee is relative to the
+        announcements at the time of the epoch (Remark~\ref{rem:retro}); there is no
+        quantitative model of long-term secrecy under a recording budget and families
+        that break over time.
   \item \textbf{A meaningful learning problem.} Tuning $\tau^*$ from disclosure
         delays.
   \item \textbf{Dual-ring core.} A problem that encodes one secret in two
