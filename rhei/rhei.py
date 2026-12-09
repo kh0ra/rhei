@@ -114,8 +114,12 @@ def share_points(weights):
     return points
 
 def minimal_family_sets(weights, families, k):
-    for size in range(1, len(families) + 1):
-        for subset in itertools.combinations(families, size):
+    carrying = [i for i in families if weights[i] > 0]
+    ordered = sorted(weights[i] for i in carrying)
+    for size in range(1, len(carrying) + 1):
+        if sum(ordered[-size:]) < k or sum(ordered[:size - 1]) >= k:
+            continue
+        for subset in itertools.combinations(carrying, size):
             total = sum(weights[i] for i in subset)
             if total >= k and all(total - weights[i] < k for i in subset):
                 yield subset
