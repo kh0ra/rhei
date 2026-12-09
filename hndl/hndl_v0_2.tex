@@ -129,6 +129,12 @@ sayıyordu; iki soru ve modele iki ek vardı. Kod artık dizgi olarak verilen ö
 kümeleri, boş koşulları, yanlış uzunluktaki yük ve maliyetleri ve artı olmayan
 maliyetleri reddediyor.
 
+\paragraph{Daraltılan iddialar.} Literatür taraması 0.2 sürümünden sonra
+tamamlandı. Teorem~\ref{thm:stream} basamak üreteci, kafes kuramından bilinen bir
+tabandır; bir saldırgana karşı yol seçmek için oyunlar ve kriptanalizin bir Poisson
+modeli önceki işlerdir. §\ref{sec:scope} bunlara atıf yapar ve iddiayı yeniden yazar.
+Teorem~\ref{thm:tiers} yeni olarak ileri sürülmüyor.
+
 \subsection*{v0.1.1 $\to$ v0.2}
 Bu sürüm, 0.1.1 sürümünün açık bıraktığı iki soruyu kapatır ve öteki ikisini modelin
 parçası yapar.
@@ -239,27 +245,43 @@ saldırganlar \cite{WS16} içinde, eşikli olmayan dinleme kümesi aileleri
 yollu iletim \cite{AS14} içinde ele alınır. Şema bir rampa şemasıdır
 \cite{BM84,Yam86}; kısmen dinlenen ve kısmen susturulan kanallar üzerinde herhangi bir
 anahtar üzerinde uzlaşılıp uzlaşılamayacağı, hatalı kanalların Bizans türü olduğu
-kusursuz güvenli ileti aktarımının \cite{DDWY93} sorusuna yakındır. Dağıtım oyununun tek keşif için değeri, hipergraflarda
-doğrusal programlama ikiliğinin ders kitabı sonucudur \cite{Fur88}. Depolaması sınırlı
-bir kaydedici, hesaplamalı olarak \cite{GWZ23} içinde; saklanan keyfi işlevler ve kısa
+kusursuz güvenli ileti aktarımının \cite{DDWY93} sorusuna yakındır. Bir anahtarı,
+bugünün kriptografisini sonradan kıracak bir saldırgana karşı birkaç yola ya da
+ortama bölmek yakın tarihli sistemlerin konusudur
+\cite{SAKRS23,SKS26,MKK26a,MKK26b}; \cite{SKS26} saldırganı kuantum sonrası şemaların
+bir altkümesini kırabilir, \cite{MKK26b} ise saldırgana ortam türü başına bir ele
+geçirme bütçesi verir. Yolları bir saldırgana karşı sıfır toplamlı oyunla seçmek
+\cite{RS09,Rass13} içinde yapılır; orada bizdeki aileler ve keşifler yerine yollar ve
+düğümler vardır; oyunumuzun tek keşif için değeri de hipergraflarda doğrusal
+programlama ikiliğinin ders kitabı sonucudur \cite{Fur88}. Depolaması sınırlı bir
+kaydedici, hesaplamalı olarak \cite{GWZ23} içinde; saklanan keyfi işlevler ve kısa
 bir anahtar paylaşan taraflar için ise sınırlı depolama modelinde
 \cite{Maurer92,ADR02} incelenir. Güveni birkaç şemaya yaymak sağlam birleştiricilere
 \cite{Her09} dayanır; böyle çeşitlendirmenin risk ve oyun modelleri
-\cite{Brown21,KRSAP26} içindedir; uzun dönem gizlilik yöntemleri \cite{BBMW14} içinde
-derlenmiştir; Mosca kuralı \cite{Mosca18} bir sırrın ömrünü kırılmaya kalan süreyle
-tartar.
+\cite{Brown21,KRSAP26} içinde, saldırı keşfinin bir Poisson modeli \cite{Brown19}
+içindedir. §\ref{sec:stream} basamak üreteci, en büyük uzaklıkla ayrılabilir bir
+kodun geçmiş altkodlarına uyarlanmış tabanıdır ve kafes (trellis) kuramından bilinir
+\cite{For94,KS95}; genelleştirilmiş Hamming ağırlıkları böyle tabanları II.~tür
+dinleme kanalına bağlar \cite{Wei91}. Birkaç sırrı birlikte paylaştırmanın sınırları
+\cite{BDDGV94,Mas06} ve güvenli çok düzeyli çeşitleme kodlaması \cite{BLLLM13},
+Teorem~\ref{thm:tiers} ile aynı türdendir. Uzun dönem gizlilik yöntemleri
+\cite{BBMW14} içinde derlenmiştir; Mosca kuralı \cite{Mosca18} bir sırrın ömrünü
+kırılmaya kalan süreyle tartar.
 
 \paragraph{Eklenen.} Literatürde bulamadığımız ve yeni olduğunu düşündüklerimiz:
-(1)~kaydet-sonra-kır saldırganının kayıt bütçesi ve öldürücü kümelerle betimlenmesi,
-bundan çıkan $\min(r,\cov_d(a))$ sızıntı sayısı ve kapasitenin kalıcı taban ile
-getiriye ayrılması; (2)~yolları ailelere bağlamak için dağıtım oyununun kullanılması
-ve sonucu: aile başına bir pay en iyi değildir; (3)~\cite{Fluid04} zincirinin hızda en
-iyi olduğunu gösteren $\ell(c+1)+s+\lambda\le n$ sınırı (güvenilirlik tarafındaki en
-yakın akrabası, silinme patlamaları için akış kodlarıdır \cite{MS04}); (4)~toplam
-bütçe altında dinleme kodunun her anda en iyi olan nedensel basamak biçimi
-(güvenilirlik karşılığı \cite{GRS06}); (5)~keşif hızının tasarım derinliğine
-çevrilmesi. Tarama sınırlıdır ve (3)-(5) için erken kesilmiştir: ``bulamadık'' ifadesi
-sistematik bir derleme değildir.
+(1)~kaydet-sonra-kır saldırganının kayıt bütçesi ile öldürücü kümelerin birlikte
+betimlenmesi, bundan çıkan $\min(r,\cov_d(a))$ sızıntı sayısı ve kapasitenin kalıcı
+taban ile getiriye ayrılması; (2)~yolların anahtar kapsülleme ailelerine dağıtım
+oyunuyla bağlanması ve sonucu: aile başına bir pay en iyi değildir;
+(3)~\cite{Fluid04} zincirinin hızda en iyi olduğunu gösteren
+$\ell(c+1)+s+\lambda\le n$ sınırı (bulduğumuz en yakın sonuçlar, silinme patlamaları
+için güvenli akış kodları \cite{FAB19} ve gizliliksiz olarak \cite{MS04});
+(4)~basamak tabanının her anda en iyi olan nedensel anahtar çıkarımı için
+kullanılması (güvenilirlik karşılığı \cite{GRS06}); (5)~keşif hızının öldürücü
+kümeler üzerinde tasarım derinliğine çevrilmesi. Teorem~\ref{thm:tiers}'i bu listeye
+almıyoruz: ifadesini bulamadık, ama en yakın çalışmaları \cite{Mas06,BLLLM13} yalnızca
+özet düzeyinde okuyabildik. Tarama sınırlıdır: ``bulamadık'' ifadesi sistematik bir
+derleme değildir.
 
 \section{Model}\label{sec:model}
 
@@ -995,8 +1017,9 @@ ucun sınırlı bellekli orta yoludur.
 \begin{remark}
 $\kappa_j$'nin $M+j$ anında hazır olması koşulu olmadan (ii), II.~tür dinleme
 kanalının en büyük uzaklıkla ayrılabilir bir kodla yan küme kodlamasıdır \cite{OW84}.
-Burada eklenen gözlem, üreteç matrisin basamak biçimine getirilebileceğidir; bu,
-çıkarımı nedensel ve her anda en iyi yapar. Yapı $q\ge N$ ister; sınırsız bir akış
+Basamak biçimi, kodun geçmiş altkodlarına uyarlanmış tabanıdır ve kafes kuramından
+bilinir \cite{For94,KS95}; burada eklenen, onun her anda en iyi olan nedensel çıkarım
+için kullanılmasıdır. Yapı $q\ge N$ ister; sınırsız bir akış
 yeniden başlamak ya da cismi büyütmek zorundadır. Bütün şifreli metinlerin yalnızca
 bir kesrini saklayabilen bir kaydedici, hesaplamalı olarak \cite{GWZ23} içinde ele
 alınır.
@@ -1030,7 +1053,8 @@ $d-h$ ise ömür boyunca $|Z_x(t)|\le d$ olur ve Önerme~\ref{prop:past} uygulan
 Tek öldürücü olayı olan tek bir aile ve $d=h=0$ için teorem, bir anahtarın $L$ ömrünü
 $e^{-\rho L}$ olasılıkla tamamladığını söyler; bu, bir sırrın gereken ömrünü ve
 geçiş süresini kırılmaya kalan süreyle tartan Mosca kuralının \cite{Mosca18}
-olasılıklı bir biçimidir. Teorem bunu birden çok aileye ve birden çok keşfe genişletir.
+olasılıklı bir biçimidir. Teorem bunu birden çok aileye ve birden çok keşfe genişletir. Saldırı
+keşfinin Poisson modeli \cite{Brown19} içinde kullanılır.
 Çizelge~\ref{tab:depth} bir ömrün gerektirdiği derinliği gösterir. Kırılma derinliği
 $\tau$ olan bir portföy yalnızca $d<\tau$ için getiri sunar: Rhei portföyü ($\tau=3$)
 ve $\%5$ başarısızlık olasılığı için getiri ancak $\rho L<0{,}818$ iken vardır.
@@ -1220,7 +1244,13 @@ adımları ve gerçel değerler için ortalama adımı biçimselleştirilmemişt
 
 \bibitem{BBMW14} J.~Braun, J.~Buchmann, C.~Mullan, A.~Wiesmaier. Long term confidentiality: a survey. \emph{Des.\ Codes Cryptogr.} 71(3), 2014.
 
+\bibitem{BDDGV94} C.~Blundo, A.~De~Santis, G.~Di~Crescenzo, A.~G.~Gaggia, U.~Vaccaro. Multi-secret sharing schemes. \emph{CRYPTO}, 1994.
+
+\bibitem{BLLLM13} A.~Balasubramanian, H.~D.~Ly, S.~Li, T.~Liu, S.~L.~Miller. Secure symmetrical multilevel diversity coding. \emph{IEEE Trans.\ Inf.\ Theory} 59(6), 2013.
+
 \bibitem{BM84} G.~R.~Blakley, C.~Meadows. Security of ramp schemes. \emph{Advances in Cryptology: Proceedings of CRYPTO~'84}, LNCS 196, Springer, 1985.
+
+\bibitem{Brown19} D.~R.~L.~Brown. An optimist's Poisson model of cryptanalysis. IACR ePrint 2019/1465, 2019.
 
 \bibitem{Brown21} D.~R.~L.~Brown. Layering diverse cryptography to lower risks of future and secret attacks: post-quantum estimates. IACR ePrint 2021/608, 2021.
 
@@ -1230,7 +1260,11 @@ adımları ve gerçel değerler için ortalama adımı biçimselleştirilmemişt
 
 \bibitem{ERSS12} S.~El~Rouayheb, E.~Soljanin, A.~Sprintson. Secure network coding for wiretap networks of type~II. \emph{IEEE Trans.\ Inf.\ Theory} 58(3), 2012.
 
+\bibitem{FAB19} A.~Frank, H.~Aydinian, H.~Boche. Delay optimal coding for secure transmission over a burst erasure wiretap channel. \emph{IEEE WCNC}, 2019.
+
 \bibitem{Fluid04} B.~Güvenç. Akışkan Katmanlı Anahtar Kurulumu: ayrışımlı varsayımlar altında kalıcı gizlilik. Sürüm 0.4.1, 2026.
+
+\bibitem{For94} G.~D.~Forney~Jr. Dimension/length profiles and trellis complexity of linear block codes. \emph{IEEE Trans.\ Inf.\ Theory} 40(6), 1994.
 
 \bibitem{Fur88} Z.~Füredi. Matchings and covers in hypergraphs. \emph{Graphs Combin.} 4(1), 1988.
 
@@ -1248,9 +1282,17 @@ adımları ve gerçel değerler için ortalama adımı biçimselleştirilmemişt
 
 \bibitem{KRSAP26} W.~Kouam, S.~Rass, Z.~Seyedi, S.~Ahmad, E.~Pfluegel. A Stackelberg model for hybridization in cryptography. arXiv:2604.21436, 2026.
 
+\bibitem{KS95} F.~R.~Kschischang, V.~Sorokine. On the trellis structure of block codes. \emph{IEEE Trans.\ Inf.\ Theory} 41(6), 1995.
+
 \bibitem{Lov75} L.~Lovász. On the ratio of optimal integral and fractional covers. \emph{Discrete Math.} 13(4), 1975.
 
+\bibitem{Mas06} B.~Masucci. Sharing multiple secrets: models, schemes and analysis. \emph{Des.\ Codes Cryptogr.} 39(1), 2006.
+
 \bibitem{Maurer92} U.~Maurer. Conditionally-perfect secrecy and a provably-secure randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
+
+\bibitem{MKK26a} T.~Mallick, A.~Kundu, R.~Kompella. Onion-routed multi-circuit key establishment for quantum-resilient sessions. arXiv:2605.21349, 2026.
+
+\bibitem{MKK26b} T.~Mallick, A.~Kundu, R.~Kompella. Aquaman: a transparent proxy architecture for quantum resilient key establishment. arXiv:2605.06932, 2026.
 
 \bibitem{Mosca18} M.~Mosca. Cybersecurity in an era with quantum computers: will we be ready? \emph{IEEE Secur.\ Priv.} 16(5), 2018.
 
@@ -1260,13 +1302,23 @@ adımları ve gerçel değerler için ortalama adımı biçimselleştirilmemişt
 
 \bibitem{OW84} L.~H.~Ozarow, A.~D.~Wyner. Wire-tap channel~II. \emph{AT\&T Bell Lab.\ Tech.\ J.} 63(10), 1984.
 
+\bibitem{Rass13} S.~Rass. On game-theoretic network security provisioning. \emph{J.\ Netw.\ Syst.\ Manage.} 21(1), 2013.
+
 \bibitem{Rhei02} B.~Güvenç. Rhei: uyarlanan eşikli diyalektik KEM. Sürüm 0.2, 2026.
 
+\bibitem{RS09} S.~Rass, P.~Schartner. Game-theoretic security analysis of quantum networks. \emph{ICQNM}, 2009.
+
 \bibitem{RS60} I.~S.~Reed, G.~Solomon. Polynomial codes over certain finite fields. \emph{J.\ Soc.\ Indust.\ Appl.\ Math.} 8(2), 1960.
+
+\bibitem{SAKRS23} D.~Schatz, F.~Altheide, H.~Koerfgen, M.~Rossberg, G.~Schaefer. Virtual private networks in the quantum era: a security in depth approach. \emph{SECRYPT}, 2023.
 
 \bibitem{Shamir79} A.~Shamir. How to share a secret. \emph{Commun.\ ACM} 22(11), 1979.
 
 \bibitem{Sin64} R.~Singleton. Maximum distance $q$-nary codes. \emph{IEEE Trans.\ Inf.\ Theory} 10(2), 1964.
+
+\bibitem{SKS26} D.~Schatz, H.~Koerfgen, G.~Schaefer. A distributed protocol for multipath key reinforcement in virtual private networks. Ön baskı, QSNS 2026'ya kabul edildi.
+
+\bibitem{Wei91} V.~K.~Wei. Generalized Hamming weights for linear codes. \emph{IEEE Trans.\ Inf.\ Theory} 37(5), 1991.
 
 \bibitem{WJSCN14} L.~Wang, S.~Jajodia, A.~Singhal, P.~Cheng, S.~Noel. $k$-zero day safety: a network security metric for measuring the risk of unknown vulnerabilities. \emph{IEEE Trans.\ Dependable Secure Comput.} 11(1), 2014.
 

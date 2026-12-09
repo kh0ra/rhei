@@ -121,6 +121,12 @@ is stated. The notes of version 0.2 counted three settled questions; there were 
 and two additions to the model. The code now rejects kill sets given as strings,
 empty clauses, loads and costs of the wrong length, and costs that are not positive.
 
+\paragraph{Claims narrowed.} The literature search was completed after version 0.2.
+The staircase generator of Theorem~\ref{thm:stream} is a known basis from the theory
+of trellises; games for choosing paths against an attacker and a Poisson model of
+cryptanalysis are prior art. §\ref{sec:scope} cites them and restates what is claimed.
+Theorem~\ref{thm:tiers} is not claimed as new.
+
 \subsection*{v0.1.1 $\to$ v0.2}
 This version settles two questions that version 0.1.1 listed as open and makes two
 others part of the model.
@@ -236,28 +242,42 @@ are not thresholds in \cite{CY11,ERSS12}, and transmission over several paths ag
 an eavesdropper that taps a limited number of them in \cite{AS14}. The scheme is a
 ramp scheme \cite{BM84,Yam86}, and whether any key can be agreed over partly tapped
 and partly silenced channels is close to the question of perfectly secure message
-transmission \cite{DDWY93}, where the faulty channels are Byzantine. The value of the allocation game for one discovery is a textbook
-consequence of linear programming duality for hypergraphs \cite{Fur88}. A recorder
-with limited storage is studied computationally in \cite{GWZ23} and, for arbitrary
-stored functions and parties that share a short key, in the bounded storage model
-\cite{Maurer92,ADR02}. Spreading trust over several schemes goes back to robust
-combiners \cite{Her09}; risk and game models of such diversification are in
-\cite{Brown21,KRSAP26}; methods for long-term confidentiality are surveyed in
-\cite{BBMW14}; and the rule of Mosca \cite{Mosca18} weighs the lifetime of a secret
-against the time until a break.
+transmission \cite{DDWY93}, where the faulty channels are Byzantine. Splitting a key
+over several paths or media, against an adversary that will later break today's
+cryptography, is the subject of recent systems \cite{SAKRS23,SKS26,MKK26a,MKK26b}; the
+attacker of \cite{SKS26} may break a subset of the post-quantum schemes, and
+\cite{MKK26b} gives the adversary a compromise budget for each type of medium.
+Choosing paths by a zero-sum game against an attacker is done in \cite{RS09,Rass13},
+with paths and nodes where we have families and discoveries, and the value of our
+game for one discovery is a textbook consequence of linear programming duality for
+hypergraphs \cite{Fur88}. A recorder with limited storage is studied computationally
+in \cite{GWZ23} and, for arbitrary stored functions and parties that share a short
+key, in the bounded storage model \cite{Maurer92,ADR02}. Spreading trust over several
+schemes goes back to robust combiners \cite{Her09}; risk and game models of such
+diversification are in \cite{Brown21,KRSAP26}, and a Poisson model of the discovery of
+attacks in \cite{Brown19}. The staircase generator of §\ref{sec:stream} is the basis
+of a maximum distance separable code adapted to its past subcodes, known from the
+theory of trellises \cite{For94,KS95}, and generalized Hamming weights tie such bases
+to the wiretap channel of type~II \cite{Wei91}. Bounds for sharing several secrets at
+once \cite{BDDGV94,Mas06} and for secure multilevel diversity coding \cite{BLLLM13}
+are of the same kind as Theorem~\ref{thm:tiers}. Methods for long-term confidentiality
+are surveyed in \cite{BBMW14}; the rule of Mosca \cite{Mosca18} weighs the lifetime of
+a secret against the time until a break.
 
 \paragraph{What is added.} We did not find the following in the literature and
 believe it to be new: (1)~the description of the harvesting adversary by a recording
-budget and kill sets, the leak count $\min(r,\cov_d(a))$ that results, and the split
-of the capacity into an everlasting floor and a dividend; (2)~the use of the
-allocation game to bind paths to families, with the consequence that one share per
-family is not optimal; (3)~the bound $\ell(c+1)+s+\lambda\le n$, which shows that the
-chain of \cite{Fluid04} is optimal in rate (streaming codes for bursts of erasures
-\cite{MS04} are its nearest relatives on the side of reliability); (4)~the causal
-staircase form of the wiretap code under a total budget, optimal at every time (its
-reliability counterpart is \cite{GRS06}); (5)~the conversion of a rate of discoveries
-into a design depth. The search was limited and was cut short for (3) to (5): ``not
-found'' is not a systematic survey.
+budget together with kill sets, the leak count $\min(r,\cov_d(a))$ that results, and
+the split of the capacity into an everlasting floor and a dividend; (2)~binding paths
+to key encapsulation families by the allocation game, with the consequence that one
+share per family is not optimal; (3)~the bound $\ell(c+1)+s+\lambda\le n$, which shows
+that the chain of \cite{Fluid04} is optimal in rate (the nearest results we found are
+secure streaming codes for burst erasures \cite{FAB19} and, without secrecy,
+\cite{MS04}); (4)~the use of the staircase basis for causal key extraction that is
+optimal at every time (its reliability counterpart is \cite{GRS06}); (5)~the
+conversion of a rate of discoveries into a design depth over kill sets. We do not list
+Theorem~\ref{thm:tiers}: we found no statement of it, but we could read the closest
+work \cite{Mas06,BLLLM13} only in abstract. The search was limited: ``not found'' is
+not a systematic survey.
 
 \section{Model}\label{sec:model}
 
@@ -996,8 +1016,9 @@ against the same adversary, which can spend its tape on one epoch; the chain of
 \begin{remark}
 Without the requirement that $\kappa_j$ be ready at time $M+j$, (ii) is the coset
 coding of the wiretap channel of type~II with a maximum distance separable code
-\cite{OW84}. The observation added here is that the generator matrix can be put in
-staircase form, which makes the extraction causal and optimal at every time. The
+\cite{OW84}. The staircase form is the basis adapted to the past subcodes of the
+code, known from the theory of trellises \cite{For94,KS95}; what is added here is its
+use for causal extraction that is optimal at every time. The
 construction needs $q\ge N$; an unbounded stream has to restart or enlarge the field.
 A recorder that can keep only a fraction of all ciphertexts is treated
 computationally in \cite{GWZ23}.
@@ -1033,7 +1054,8 @@ For one family with one kill event and $d=h=0$ the theorem says that a key survi
 lifetime $L$ with probability $e^{-\rho L}$; this is a probabilistic form of the
 rule of Mosca \cite{Mosca18}, which weighs the required lifetime of a secret and the
 time needed to migrate against the time until the break. The theorem extends it to several families and
-several discoveries. Table~\ref{tab:depth} shows the depth that a lifetime demands.
+several discoveries. A Poisson model of the discovery of attacks is used in
+\cite{Brown19}. Table~\ref{tab:depth} shows the depth that a lifetime demands.
 A portfolio with break depth $\tau$ offers a dividend only for $d<\tau$: for the
 portfolio of Rhei ($\tau=3$) and a tolerated failure probability of $5\%$, the
 dividend is available only while $\rho L<0.818$. Beyond that, only everlasting keys
@@ -1226,7 +1248,13 @@ steps of the converses and the averaging step for real values are not formalised
 
 \bibitem{BBMW14} J.~Braun, J.~Buchmann, C.~Mullan, A.~Wiesmaier. Long term confidentiality: a survey. \emph{Des.\ Codes Cryptogr.} 71(3), 2014.
 
+\bibitem{BDDGV94} C.~Blundo, A.~De~Santis, G.~Di~Crescenzo, A.~G.~Gaggia, U.~Vaccaro. Multi-secret sharing schemes. \emph{CRYPTO}, 1994.
+
+\bibitem{BLLLM13} A.~Balasubramanian, H.~D.~Ly, S.~Li, T.~Liu, S.~L.~Miller. Secure symmetrical multilevel diversity coding. \emph{IEEE Trans.\ Inf.\ Theory} 59(6), 2013.
+
 \bibitem{BM84} G.~R.~Blakley, C.~Meadows. Security of ramp schemes. \emph{Advances in Cryptology: Proceedings of CRYPTO~'84}, LNCS 196, Springer, 1985.
+
+\bibitem{Brown19} D.~R.~L.~Brown. An optimist's Poisson model of cryptanalysis. IACR ePrint 2019/1465, 2019.
 
 \bibitem{Brown21} D.~R.~L.~Brown. Layering diverse cryptography to lower risks of future and secret attacks: post-quantum estimates. IACR ePrint 2021/608, 2021.
 
@@ -1236,7 +1264,11 @@ steps of the converses and the averaging step for real values are not formalised
 
 \bibitem{ERSS12} S.~El~Rouayheb, E.~Soljanin, A.~Sprintson. Secure network coding for wiretap networks of type~II. \emph{IEEE Trans.\ Inf.\ Theory} 58(3), 2012.
 
+\bibitem{FAB19} A.~Frank, H.~Aydinian, H.~Boche. Delay optimal coding for secure transmission over a burst erasure wiretap channel. \emph{IEEE WCNC}, 2019.
+
 \bibitem{Fluid04} B.~Güvenç. Fluid Layered Key Establishment: everlasting secrecy under diversified assumptions. Version 0.4.1, 2026.
+
+\bibitem{For94} G.~D.~Forney~Jr. Dimension/length profiles and trellis complexity of linear block codes. \emph{IEEE Trans.\ Inf.\ Theory} 40(6), 1994.
 
 \bibitem{Fur88} Z.~Füredi. Matchings and covers in hypergraphs. \emph{Graphs Combin.} 4(1), 1988.
 
@@ -1254,9 +1286,17 @@ steps of the converses and the averaging step for real values are not formalised
 
 \bibitem{KRSAP26} W.~Kouam, S.~Rass, Z.~Seyedi, S.~Ahmad, E.~Pfluegel. A Stackelberg model for hybridization in cryptography. arXiv:2604.21436, 2026.
 
+\bibitem{KS95} F.~R.~Kschischang, V.~Sorokine. On the trellis structure of block codes. \emph{IEEE Trans.\ Inf.\ Theory} 41(6), 1995.
+
 \bibitem{Lov75} L.~Lovász. On the ratio of optimal integral and fractional covers. \emph{Discrete Math.} 13(4), 1975.
 
+\bibitem{Mas06} B.~Masucci. Sharing multiple secrets: models, schemes and analysis. \emph{Des.\ Codes Cryptogr.} 39(1), 2006.
+
 \bibitem{Maurer92} U.~Maurer. Conditionally-perfect secrecy and a provably-secure randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
+
+\bibitem{MKK26a} T.~Mallick, A.~Kundu, R.~Kompella. Onion-routed multi-circuit key establishment for quantum-resilient sessions. arXiv:2605.21349, 2026.
+
+\bibitem{MKK26b} T.~Mallick, A.~Kundu, R.~Kompella. Aquaman: a transparent proxy architecture for quantum resilient key establishment. arXiv:2605.06932, 2026.
 
 \bibitem{Mosca18} M.~Mosca. Cybersecurity in an era with quantum computers: will we be ready? \emph{IEEE Secur.\ Priv.} 16(5), 2018.
 
@@ -1266,13 +1306,23 @@ steps of the converses and the averaging step for real values are not formalised
 
 \bibitem{OW84} L.~H.~Ozarow, A.~D.~Wyner. Wire-tap channel~II. \emph{AT\&T Bell Lab.\ Tech.\ J.} 63(10), 1984.
 
+\bibitem{Rass13} S.~Rass. On game-theoretic network security provisioning. \emph{J.\ Netw.\ Syst.\ Manage.} 21(1), 2013.
+
 \bibitem{Rhei02} B.~Güvenç. Rhei: a dialectic KEM with an adaptive threshold. Version 0.2, 2026.
 
+\bibitem{RS09} S.~Rass, P.~Schartner. Game-theoretic security analysis of quantum networks. \emph{ICQNM}, 2009.
+
 \bibitem{RS60} I.~S.~Reed, G.~Solomon. Polynomial codes over certain finite fields. \emph{J.\ Soc.\ Indust.\ Appl.\ Math.} 8(2), 1960.
+
+\bibitem{SAKRS23} D.~Schatz, F.~Altheide, H.~Koerfgen, M.~Rossberg, G.~Schaefer. Virtual private networks in the quantum era: a security in depth approach. \emph{SECRYPT}, 2023.
 
 \bibitem{Shamir79} A.~Shamir. How to share a secret. \emph{Commun.\ ACM} 22(11), 1979.
 
 \bibitem{Sin64} R.~Singleton. Maximum distance $q$-nary codes. \emph{IEEE Trans.\ Inf.\ Theory} 10(2), 1964.
+
+\bibitem{SKS26} D.~Schatz, H.~Koerfgen, G.~Schaefer. A distributed protocol for multipath key reinforcement in virtual private networks. Preprint, accepted at QSNS 2026.
+
+\bibitem{Wei91} V.~K.~Wei. Generalized Hamming weights for linear codes. \emph{IEEE Trans.\ Inf.\ Theory} 37(5), 1991.
 
 \bibitem{WJSCN14} L.~Wang, S.~Jajodia, A.~Singhal, P.~Cheng, S.~Noel. $k$-zero day safety: a network security metric for measuring the risk of unknown vulnerabilities. \emph{IEEE Trans.\ Dependable Secure Comput.} 11(1), 2014.
 
