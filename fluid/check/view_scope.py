@@ -1,4 +1,5 @@
 import hashlib
+import random
 from collections import Counter, defaultdict
 
 
@@ -64,6 +65,69 @@ def double_confirmation(key_bits, pad_bits):
     return agreed, doubled, key_mask + 1
 
 
+def toy(key_bits, pad_bits, depth):
+    block = key_bits + 2 * pad_bits
+    key_mask, pad_mask = (1 << key_bits) - 1, (1 << pad_bits) - 1
+
+    def cut(value):
+        return value & key_mask, (value >> key_bits) & pad_mask, (value >> (key_bits + pad_bits)) & pad_mask
+
+    table = [[[hashlib.sha3_256(b"confirm" + bytes([party, key]) + state.to_bytes(2, "big")).digest()[0] & pad_mask
+               for state in range(1 << depth * block)] for key in range(key_mask + 1)] for party in (0, 1)]
+    return block, cut, table, key_mask + 1
+
+
+def two_pads(key_bits, pad_bits, samples, rng):
+    block, cut, table, values = toy(key_bits, pad_bits, 1)
+    views = skewed = drawn = 0
+    while drawn < samples:
+        first, second = rng.randrange(1 << 2 * block), rng.randrange(1 << 2 * block)
+        if first == second:
+            continue
+        drawn += 1
+        (key_a, pad_a, _), next_a = cut(first), first >> block
+        (key_b, _, pad_b), next_b = cut(second), second >> block
+        posterior = defaultdict(Counter)
+        for hidden in range(1 << 2 * block):
+            (key0, a0, b0), state = cut(hidden), hidden >> block
+            key1, a1, b1 = cut(state)
+            target = key_a ^ key1
+            view = (key0, a0 ^ table[0][key0][state], b0 ^ table[1][key0][state],
+                    pad_a ^ a1 ^ table[0][target][next_a], pad_b ^ b1 ^ table[1][key_b ^ key1][next_b])
+            posterior[view][target] += 1
+        views += len(posterior)
+        skewed += non_uniform(posterior, values)
+    return views, skewed
+
+
+def lost_epoch(key_bits, pad_bits, samples, rng, lost_step):
+    block, cut, table, values = toy(key_bits, pad_bits, 2)
+    low = (1 << block) - 1
+    views = skewed = drawn = 0
+    while drawn < samples:
+        first, second, third = (rng.randrange(1 << 3 * block) for _ in range(3))
+        if first == second:
+            continue
+        drawn += 1
+        posterior = defaultdict(Counter)
+        for hidden in range(1 << 3 * block):
+            (key0, a0, b0), state = cut(hidden), hidden >> block
+            block1, block2 = state & low, state >> block
+            view = [key0, a0 ^ table[0][key0][state], b0 ^ table[1][key0][state]]
+            for party, material in ((0, first), (1, second)):
+                key, tentative = cut(material ^ block1), (material >> block) ^ block2
+                view.append(key[1 + party] ^ table[party][key[0]][tentative])
+            if lost_step:
+                key, state = cut(third ^ block2), third >> block
+            else:
+                key, state = cut(third ^ block1), (third >> block) ^ block2
+            view += [key[1] ^ table[0][key[0]][state], key[2] ^ table[1][key[0]][state]]
+            posterior[tuple(view)][key[0]] += 1
+        views += len(posterior)
+        skewed += non_uniform(posterior, values)
+    return views, skewed
+
+
 def non_uniform(posteriors, values):
     return sum(1 for counts in posteriors.values() if len(counts) != values or len(set(counts.values())) != 1)
 
@@ -97,6 +161,28 @@ def main():
               f"posterior of Khat^2; (d) {len(doubled)} views, {skewed_d} with a non-uniform posterior of Khat^2")
     print(f"total: (c) {total['c_skewed']} of {total['c_views']} views non-uniform when the epoch is agreed; "
           f"(d) {total['d_skewed']} of {total['d_views']} views non-uniform with two different confirmation values")
+    assert (total["a_views"], total["b_skewed"], total["b_views"]) == (215040, 336528, 389440)
+    assert (total["c_views"], total["d_skewed"], total["d_views"]) == (3200, 301056, 345984)
+    print("one confirmation pad per party and the lost-epoch step (Construction 5.1 since version 0.6), "
+          "exhaustive over the hidden material for sampled known material (seeded generator): (e) c = 1, "
+          "the two parties write their values in the target epoch from the same state and from different "
+          "known material; (f) c = 2, both parties write a value, the epoch is lost, the next epoch "
+          "commits and is the target; (g) as (f) but without the lost-epoch step, the epoch is repeated "
+          "with the old state")
+    rng = random.Random(6)
+    for key_bits, pad_bits, pairs, triples in [(1, 1, 600, 200), (2, 1, 300, 50), (1, 2, 100, 8)]:
+        views_e, skewed_e = two_pads(key_bits, pad_bits, pairs, rng)
+        views_f, skewed_f = lost_epoch(key_bits, pad_bits, triples, rng, True)
+        views_g, skewed_g = lost_epoch(key_bits, pad_bits, triples, rng, False)
+        assert skewed_e == 0 and skewed_f == 0 and skewed_g > 0, (key_bits, pad_bits)
+        total.update(e_views=views_e, f_views=views_f, g_views=views_g, g_skewed=skewed_g)
+        print(f"Khat {key_bits} bits, pads {pad_bits} bits each: (e) {pairs} samples, {views_e} views, "
+              f"{skewed_e} non-uniform; (f) {triples} samples, {views_f} views, {skewed_f} non-uniform; "
+              f"(g) {triples} samples, {views_g} views, {skewed_g} non-uniform")
+    assert (total["e_views"], total["f_views"], total["g_skewed"], total["g_views"]) == (89600, 103936, 85856, 102368)
+    print(f"total: (e) 0 of {total['e_views']} views non-uniform with one pad per party; (f) 0 of "
+          f"{total['f_views']} views non-uniform after a lost epoch; (g) {total['g_skewed']} of "
+          f"{total['g_views']} views non-uniform when the epoch is repeated with the old state")
     print("VIEW SCOPE CHECKS PASSED")
 
 

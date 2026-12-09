@@ -1,5 +1,6 @@
 """Scenario tests: python3 test_scenarios.py"""
 import copy, itertools, os, secrets, sys
+from fractions import Fraction
 from fluid_proto import *
 
 FAMS = ["ML-KEM-768", "HQC-3", "Classic-McEliece-460896", "FrodoKEM-976-SHAKE"]
@@ -21,6 +22,7 @@ def setup(n=3, m=2, c=2, epochs=40):
     for j in range(m):
         hubs.append(Hub(j, pad_A=[secrets.token_bytes(width + 16) for _ in range(epochs)],
                         pad_B=[secrets.token_bytes(width + 16) for _ in range(epochs)]))
+        hubs[-1].pledge()
     A = PartyState("A", c, [b""] + [bytes(ELL)] * c)
     B = PartyState("B", c, [b""] + [bytes(ELL)] * c)
     return A, B, paths, hubs, adv, log, fam
@@ -49,7 +51,9 @@ def t_hub_tamper():
     try:
         run_epoch(A, B, paths, hubs, adv, log)
     except Abort as e:
-        return f"targeted XOR difference rejected: {e}"
+        chunks = -(-(len(h(1, 2)) + (A.c + 1) * ELL) // 15)
+        assert chunks == 22 and chunks / P127 + 2.0 ** -125 < 2.0 ** -122
+        return f"targeted XOR difference rejected: {e}; the tag covers {chunks} chunks of 120 bits"
     raise AssertionError("tampering got through")
 
 def t_all_paths_leak_tamper():
@@ -104,7 +108,7 @@ def t_passive_theft():
     K2, _, _ = run_epoch(A2, B2, p2, h2, adv2, log2)
     full = xor_all([p[:ELL] for (k, i, ep, p) in adv2.view if k == "path" and ep == x2], ELL)
     assert ok1 and full == K2
-    return "one unrecorded path → the guess is wrong; if all leak the guess is right (the condition is tight)"
+    return "one unrecorded path: the guess is wrong; if all leak the guess is right (the condition is tight)"
 
 def t_active_theft():
     A, B, paths, hubs, adv, log, _ = setup()
@@ -112,14 +116,16 @@ def t_active_theft():
         run_epoch(A, B, paths, hubs, adv, log)
     evilA = copy.deepcopy(A); evilA.sessions = set()    # state + signing key stolen
     run_epoch(evilA, B, paths, hubs, adv, log, initiator="A")
-    alarms = check_fork(log, "A", A.sessions, B.epoch)
-    try:
-        run_epoch(A, B, paths, hubs, adv, log)
-        blocked = False
-    except Abort as e:
-        blocked = str(e)
-    assert alarms and blocked
-    return f"log alarm: {alarms[0]} | next honest exchange: {blocked}"
+    assert check_fork(log, "A", A.sessions, B.epoch)
+    behind = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    alarms = read_log(A, log)
+    assert alarms and "epoch mismatch" in behind and A.epoch == B.epoch == 4 and A.R != B.R
+    lost = [_expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log)) for _ in range(A.c)]
+    assert all("epoch lost for A and B" in reason for reason in lost) and A.epoch == B.epoch == 4 + A.c
+    KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+    assert KA == KB and A.R == B.R and not read_log(A, log)
+    return (f"log alarm: {alarms[0]} | before A reads the log: {behind} | A takes the lost-epoch step, "
+            f"then {len(lost)} epochs are lost for both ({lost[0]}) and the next exchange agrees")
 
 def t_revoke():
     A, B, paths, hubs, adv, log, _ = setup()
@@ -151,6 +157,64 @@ def t_hub_audit():
             "share; the ciphertext the receiver got is clean, and a receipt that differs from the commitment "
             "is slashed, bond 500 to 300; a hub that modifies the share before it commits passes the audit "
             f"and is caught only by the tag ({caught})")
+
+def t_attributable_relay():
+    import hashsig
+    A, B, paths, hubs, adv, log, _ = setup(n=2, m=1, c=1)
+    for ch in paths:
+        ch.family_of = lambda i, x: "isogeny"
+    hub = hubs[0]
+    A.signer, B.signer, hub.signer = hashsig.Signer(5), hashsig.Signer(5), hashsig.Signer(3)
+
+    def verdict(entry, **changed):
+        k, epoch, sid, ct_in, vouch, out, receipt = entry
+        given = dict(ct_in=ct_in, vouch=vouch, out=out, receipt=receipt)
+        given.update(changed)
+        return relay_verdict(hub.idx, k, epoch, sid, A.signer.root, hub.signer.root, pledge=hub.pledges[k], **given)
+
+    KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+    honest = hub.relayed[-1]
+    assert KA == KB and verdict(honest) == "innocent"
+    flipped = bytes([honest[5][0] ^ 1]) + honest[5][1:]
+    assert verdict(honest, out=flipped) == "no evidence" and verdict(honest, receipt=None) == "no evidence"
+    assert verdict(honest, vouch=None) == "no evidence" and verdict(honest, out=None) == "no evidence"
+    other_in = bytes([honest[3][0] ^ 1]) + honest[3][1:]
+    second = A.signer.sign(hub_messages(hub.idx, honest[0], honest[1], honest[2], other_in)[0])
+    assert verdict(honest, ct_in=other_in, vouch=second) == "no evidence"
+    adv.tamper[(hub.idx, 2)] = bytes([1]) + bytes((A.c + 1) * ELL - 1)
+    caught = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    cheat = hub.relayed[-1]
+    assert "could not be verified" in caught and A.epoch == B.epoch == 1
+    assert audit_hub(hub, 2, cheat[5], 1.0, b"seed") == "clean" and verdict(cheat) == "guilty"
+    adv.tamper.clear()
+    shift = bytes([1]) + bytes(len(hub.pad_A[0]) - 1)
+    false_pledge = lambda: h("pad-difference", hub.idx, hub.used, xor(xor(hub.pad_A[0], hub.pad_B[0]), shift))
+    hub.pledges[hub.used] = false_pledge()
+    adv.tamper[(hub.idx, 2)] = shift[:(A.c + 1) * ELL]
+    planned = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "could not be verified" in planned and verdict(hub.relayed[-1]) == "innocent"
+    adv.tamper.clear()
+    hub.pledges[hub.used] = false_pledge()
+    KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+    assert KA == KB and verdict(hub.relayed[-1]) == "guilty"
+    RA, RB, spent = list(A.R), list(B.R), ""
+    try:
+        while True:
+            at = A.epoch
+            KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+            assert KA == KB and verdict(hub.relayed[-1]) == "innocent"
+            RA, RB = list(A.R), list(B.R)
+    except Abort as e:
+        spent = str(e)
+    assert "exhausted" in spent and f"hub {hub.idx}" in spent
+    assert A.R == RA and B.R == RB and A.epoch == B.epoch == at
+    return (f"signed relay with a commitment to the pad difference: honest hub innocent; an out modified in "
+            f"transit, a missing signature of the hub or of the sender, and a second in signed by the "
+            f"sender give no evidence; a hub that modifies the share: {caught}, its audit digest is clean "
+            f"and the evidence says guilty; a hub that committed to a false difference: the relay that "
+            f"matches the commitment fails the tag and is found innocent, the faithful relay is found "
+            f"guilty; after {len(hub.relayed)} relays the hub signer is spent: {spent}, state and counters "
+            f"unchanged")
 
 def t_window_recovery():
     """c=2: after a compromise, secrecy returns from the first epoch that does not leak."""
@@ -214,20 +278,51 @@ def t_malformed_signatures():
 
 def t_commit_rule():
     A, B, paths, hubs, adv, log, _ = setup()
-    for _ in range(2):
-        run_epoch(A, B, paths, hubs, adv, log)
+    Fh = {}
+    for x in (1, 2):
+        Fh[x] = run_epoch(A, B, paths, hubs, adv, log)[2]
     RA, RB = list(A.R), list(B.R)
     adv.corrupt_B.add(3)
-    try:
+    msg = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "epoch lost for A and B" in msg and A.epoch == B.epoch == 3
+    assert A.R == RA[:1] + RA[2:] + [bytes(ELL)] and B.R == RB[:1] + RB[2:] + [bytes(ELL)] and A.R == B.R
+    assert not check_fork(log, "A", A.sessions, A.epoch) and len(log.at(3)) == 2
+    Fh[3] = bytes((A.c + 1) * ELL)
+    for x in (4, 5, 6):
+        KA, KB, Fh[x] = run_epoch(A, B, paths, hubs, adv, log)
+        assert KA == KB == closed_form(Fh, A.c, x)
+    return (f"{msg}; both parties took the lost-epoch step, the states stay equal, and the next three keys "
+            f"are equal and match the closed form with zero material for the lost epoch")
+
+def t_lost_epochs():
+    A, B, paths, hubs, adv, log, _ = setup()
+    for _ in range(3):
         run_epoch(A, B, paths, hubs, adv, log)
-        raise AssertionError("mismatch got through")
-    except Abort as e:
-        msg = str(e)
-    assert A.R == RA and B.R == RB and A.epoch == B.epoch == 2
-    adv.corrupt_B.clear()
+    adv.corrupt_B |= {4, 5, 6}
+    lost, empty = [], [b""] + [bytes(ELL)] * A.c
+    for count in range(1, A.c + 2):
+        lost.append(_expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log)))
+        assert "epoch lost for A and B" in lost[-1] and A.R == B.R and (A.R == empty) == (count >= A.c)
+    assert A.epoch == B.epoch == 6
+    KA, KB, F = run_epoch(A, B, paths, hubs, adv, log)
+    assert KA == KB == F[:ELL]
+    return (f"c={A.c}: the state is empty on both sides after {A.c} lost epochs in a row and not before; "
+            f"after {len(lost)} the next key is the first block of the fresh material alone")
+
+def t_one_sided_commit():
+    A, B, paths, hubs, adv, log, _ = setup()
+    run_epoch(A, B, paths, hubs, adv, log)
+    RA = list(A.R)
+    adv.corrupt_B_pad = {2}
+    one = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "epoch lost for B," in one and A.epoch == B.epoch == 2
+    assert B.R == RA[:1] + RA[2:] + [bytes(ELL)] and A.R != B.R
+    both = [_expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log)) for _ in range(A.c)]
+    assert all("epoch lost for A and B" in reason for reason in both)
     KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
-    assert KA == KB
-    return f"{msg}; both parties are still in the old state, no loss of synchronisation"
+    assert KA == KB and A.R == B.R and A.epoch == B.epoch == 3 + A.c
+    return (f"B's material differs in one bit of A's pad: {one}, while A commits the epoch; the next "
+            f"{len(both)} epochs are lost for both and then the keys are equal again (c={A.c})")
 
 def _pair(c=1):
     return (PartyState("A", c, [b""] + [bytes(ELL)] * c),
@@ -248,7 +343,7 @@ def t_threshold_drop():
 
 def t_threshold_secrecy():
     from fluid_proto import _gmul
-    # t = 2: a single share v = s ⊕ a·x; for every v the map a ↦ s is one-to-one ⇒ s is uniform
+    # t = 2: a single share v = s xor a*x; for every v the map from a to s is one-to-one, so s is uniform
     ok = all(len({v ^ _gmul(a, x) for a in range(256)}) == 256
              for x in range(1, 6) for v in (0, 7, 255))
     A, B = _pair()
@@ -263,11 +358,8 @@ def t_future_block():
     A, B, paths, hubs, adv, log, _ = setup(c=2)
     run_epoch(A, B, paths, hubs, adv, log)
     adv.corrupt_B_future = {2}
-    try:
-        run_epoch(A, B, paths, hubs, adv, log); raise AssertionError("forward-block corruption got through")
-    except Abort as e:
-        msg = str(e)
-    assert A.epoch == B.epoch == 1 and A.R == B.R
+    msg = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "epoch lost for A and B" in msg and A.epoch == B.epoch == 2 and A.R == B.R
     adv.corrupt_B_future = set()
     KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
     assert KA == KB
@@ -381,10 +473,12 @@ def t_ramp_tamper():
     extra = _expect_abort(lambda: run_epoch_ramp(A, B, N, recover_from, used, drop={0}, tamper={3}))
     assert A.R == RA and B.R == RB and A.epoch == B.epoch == 1
     exact = _expect_abort(lambda: run_epoch_ramp(A, B, N, recover_from, used, drop={0, 1}, tamper={3}))
-    assert A.R == RA and B.R == RB and A.epoch == B.epoch == 1
+    shifted = lambda R: R[:1] + R[2:] + [bytes(ELL)]
+    assert "epoch lost for A and B" in exact and A.R == shifted(RA) and B.R == shifted(RB)
+    assert A.epoch == B.epoch == 2
     KA, KB, _, _ = run_epoch_ramp(A, B, N, recover_from, used)
     assert KA == KB
-    return (f"one extra share: {extra}; no extra share: {exact}; state preserved, next epoch succeeds")
+    return (f"one extra share: {extra}, state preserved; no extra share: {exact}; next epoch succeeds")
 
 def t_ramp_chain():
     A, B = _pair(c=2)
@@ -400,12 +494,37 @@ def t_ramp_chain():
     share = len(next(iter(seen["A"].values())))
     assert share == ELL and (A.c + 1) + (N - recover_from) + (recover_from - used) == N
     secret, room = (A.c + 1) * (APP + MACK), share * used
-    assert 5 * secret == 4 * room
+    assert Fraction(secret, room) == Fraction(ELL - 2 * G, ELL) == Fraction(2, 3)
     return (f"8 epochs, c={A.c}, {N} channels, {N - recover_from} dropped and {recover_from - used} "
             f"leaking per epoch: keys equal and equal to the closed form; shares of {share} bytes "
             f"against {(A.c + 1) * ELL} in the threshold variant; (c+1)+delta+lambda = N; the secret "
-            f"part is {secret / room} of the rate bound for one sender and {secret / (2 * room)} for "
-            f"the two senders of this run (Remark 9.5)")
+            f"part is {Fraction(secret, room)} of the rate bound for one sender and "
+            f"{Fraction(secret, 2 * room)} for the two senders of this run (Remark 9.5)")
+
+def t_shared_mac_key():
+    n, threshold, hub, x = 5, 3, 0, 1
+    width = 3 * ELL
+    kappa, u = secrets.token_bytes(EK), secrets.token_bytes(width)
+    extensions = share_mac_key(kappa, threshold, n)
+    tag = mac(kappa, h(hub, x) + u)
+    delivered = {i + 1: extensions[i] for i in range(n) if i not in {1, 3}}
+    key_at_B = recover_mac_key(delivered, threshold)
+    assert len(delivered) == threshold and key_at_B == kappa and mac(key_at_B, h(hub, x) + u) == tag
+    assert mac(key_at_B, h(hub, x) + xor(u, bytes([1]) + bytes(width - 1))) != tag
+    triples = list(itertools.combinations(range(n), threshold))
+    assert all(recover_mac_key({i + 1: extensions[i] for i in kept}, threshold) == kappa for kept in triples)
+    too_few = _expect_abort(lambda: recover_mac_key({1: extensions[0], 5: extensions[4]}, threshold))
+    changed = bytes([extensions[0][0] ^ 1]) + extensions[0][1:]
+    wrong_key = recover_mac_key({1: changed, 3: extensions[2], 5: extensions[4]}, threshold)
+    assert wrong_key != kappa and mac(wrong_key, h(hub, x) + u) != tag
+    noticed = _expect_abort(lambda: recover_mac_key({1: changed, 2: extensions[1], 3: extensions[2],
+                                                     5: extensions[4]}, threshold))
+    refused = _expect_value_error(lambda: share_mac_key(kappa, n + 1, n))
+    return (f"MAC key of a hub shared {threshold}-of-{n} over the paths: with two paths lost B recovers "
+            f"the key and the tag verifies; a modified hub share is rejected; all {len(triples)} sets of "
+            f"{threshold} extensions give the key; two extensions: {too_few}; a modified extension gives a "
+            f"wrong key and the tag fails, and with a fourth extension it is noticed ({noticed}); "
+            f"t_kappa above n: {refused}")
 
 def t_allocation():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "scythe"))
@@ -488,11 +607,11 @@ def t_key_replacement():
     A, B, paths, hubs, adv, log = fresh(0)
     adv.replace_key.add((0, 1))
     by_confirmation = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
-    assert "confirmation value C mismatch" in by_confirmation and A.epoch == B.epoch == 0
+    assert "epoch lost for A and B" in by_confirmation and A.epoch == B.epoch == 1
     assert len([v for v in adv.view if v[0] == "path"]) == 2
     return (f"signed paths: the replaced ephemeral key is refused before anything is encapsulated ({signed}), "
             f"state preserved, next epoch succeeds; without signatures the adversary reads the payload and "
-            f"the epoch aborts: {by_mac} (one hub) or {by_confirmation} (no hub)")
+            f"the epoch aborts ({by_mac}, one hub) or is lost ({by_confirmation}, no hub)")
 
 def t_signer_exhaustion():
     import hashsig
@@ -567,10 +686,11 @@ def t_rejected_inputs():
 
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
-              t_active_theft, t_revoke, t_hub_audit, t_window_recovery,
-              t_signed_paths, t_malformed_signatures, t_commit_rule, t_threshold_drop,
+              t_active_theft, t_revoke, t_hub_audit, t_attributable_relay, t_window_recovery,
+              t_signed_paths, t_malformed_signatures, t_commit_rule, t_lost_epochs, t_one_sided_commit,
+              t_threshold_drop,
               t_threshold_secrecy,
               t_future_block, t_real_mlkem, t_real_liboqs, t_ramp_drop, t_ramp_tamper,
-              t_ramp_chain, t_allocation, t_hash_encoding,
+              t_ramp_chain, t_shared_mac_key, t_allocation, t_hash_encoding,
               t_key_replacement, t_signer_exhaustion, t_rejected_inputs]:
         print(f"[PASS] {t.__name__}: {t()}")
