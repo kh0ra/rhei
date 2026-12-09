@@ -156,6 +156,25 @@ def check_converse():
             linear_schemes(2, 4, 1, [(0,), (1,)], 2, 2))
 
 
+def check_used_symbols(prime, max_paths):
+    cases = 0
+    for paths in range(1, max_paths + 1):
+        for width in range(1, paths + 1):
+            unit = [[int(j == i) for j in range(width)] for i in range(width)]
+            for used in range(1, width + 1):
+                for size in range(paths + 1):
+                    for leaked in itertools.combinations(range(1, paths + 1), size):
+                        view = [[pow(x, j, prime) for j in range(width)] for x in leaked]
+                        relations = rank(view, prime) + used - rank(view + unit[:used], prime)
+                        assert relations == max(0, min(size, width) - (width - used))
+                        if size <= width - used:
+                            for target in range(used):
+                                others = [unit[i] for i in range(used) if i != target]
+                                assert rank(view + others + [unit[target]], prime) == rank(view + others, prime) + 1
+                        cases += 1
+    return cases
+
+
 def is_mds(matrix, prime):
     return all(rank([[row[j] for j in chosen] for row in matrix], prime) == len(matrix)
                for chosen in itertools.combinations(range(len(matrix[0])), len(matrix)))
@@ -195,7 +214,10 @@ if __name__ == "__main__":
     chain = check_chain_rank(7, 5, random.Random(2026))
     print(f"chain, rank test: {chain} parameter and burst patterns, protected keys uniform, others exposed")
     check_over_rate(7)
-    print("chain above the rate bound: leaks, as the converse predicts")
+    print("one chain instance above the rate bound leaks (the converse itself is proved, not tested)")
+    used = check_used_symbols(5, 4) + check_used_symbols(7, 5)
+    print(f"used symbols: {used} leak sets; jointly secret exactly while leaks <= unused coefficients, "
+          f"and then each one stays secret when all the others are known")
     stream = sum(check_streaming(prime) for prime in (7, 11, 13))
     print(f"streaming generator: {stream} prefixes are MDS and causal")
     print(f"streaming, enumeration: {check_streaming_enumeration()} inputs, keys independent of any 2 recorded")

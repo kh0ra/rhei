@@ -18,10 +18,10 @@ PUBLIC = {150: "module/cyclic-structure", 420: "quasi-cyclic-code"}
 SECRET = {1: "quasi-cyclic-code", 425: "generic-lattice"}
 
 
-def expect_failure(action):
+def expect_failure(action, error=ValueError):
     try:
         action()
-    except ValueError:
+    except error:
         return
     raise AssertionError("expected a failure")
 
@@ -38,6 +38,13 @@ def scenario_capacity(rng):
         assert hndl.ramp_recover({i + 1: shares[i] for i in delivered}, length, privacy, PRIME) == key
     short = {i + 1: shares[i] for i in range(PATHS - SILENCED - 1)}
     expect_failure(lambda: hndl.ramp_recover(short, length, privacy, PRIME))
+    shares = hndl.ramp_split(key, coins[:-1] + [1], PATHS, PRIME)
+    everything = {i + 1: share for i, share in enumerate(shares)}
+    assert hndl.ramp_recover(everything, length, privacy, PRIME) == key
+    expect_failure(lambda: hndl.ramp_recover(everything, length, privacy - 1, PRIME))
+    expect_failure(lambda: hndl.ramp_recover({**everything, 1: (shares[0] + 1) % PRIME}, length, privacy, PRIME))
+    expect_failure(lambda: hndl.ramp_split(key, coins, PATHS, 255))
+    expect_failure(lambda: hndl.hit(KILL_SETS, "generic-lattice"), TypeError)
     loads = {NAMES[family]: load for family, load in design["loads"].items()}
     print(f"[1] epoch capacity: {PATHS} paths, {SILENCED} silenced, {RECORDED} recorded, depth 2")
     print(f"    loads {loads}")
@@ -56,11 +63,11 @@ def scenario_allocation():
             print(f"    {paths:<6} {d:<6} {uniform:<15} {best:<8} {value}")
 
 
-def scenario_graded():
+def scenario_usage():
     loads = hndl.best_allocation(PATHS, KILL_SETS, 1)
     profile = hndl.durability(PATHS, SILENCED, RECORDED, loads, KILL_SETS)
     assert profile == [math.inf, 2, 1, 1, 1, 1, 0, 0, 0, 0]
-    print(f"[3] graded keys: discoveries survived by each of the {len(profile)} key symbols of an epoch")
+    print(f"[3] discoveries survived by an epoch key that uses 1, 2, ..., {len(profile)} symbols")
     print(f"    {profile}")
 
 
@@ -81,40 +88,40 @@ def plan(announced, depth, uniform):
 
 
 def timeline(depth, uniform, final):
-    plans, produced, exposed, covered = {}, 0, 0, 0
+    plans, produced, exposed, relations, covered = {}, 0, 0, 0, 0
     for x in range(1, EPOCHS + 1):
         announced = frozenset(name for epoch, name in PUBLIC.items() if epoch <= x)
         if announced not in plans:
             plans[announced] = plan(announced, depth, uniform)
         loads, privacy, length = plans[announced]
         actual = min(RECORDED, sum(load for family, load in loads.items() if KILL_SETS[family] & final))
-        lost = min(length, max(0, actual - privacy))
-        assert length - lost >= PATHS - SILENCED - RECORDED
+        known = min(length, max(0, actual - privacy))
+        assert length - known >= PATHS - SILENCED - RECORDED
         if len(final - announced) <= depth:
-            assert lost == 0
+            assert known == 0
             covered += 1
         produced += length
-        exposed += lost
-    return produced, exposed, covered
+        exposed += length if known else 0
+        relations += known
+    return produced, exposed, relations, covered
 
 
 def scenario_timeline():
     final = set(PUBLIC.values()) | set(SECRET.values())
     everything = set().union(*KILL_SETS)
-    floor = EPOCHS * (PATHS - SILENCED - RECORDED)
     policies = [("depth 3 (everlasting only)", 3, False), ("depth 2", 2, False), ("depth 1", 1, False),
                 ("depth 1, spread evenly", 1, True), ("depth 0 (nothing breaks)", 0, False)]
-    expected = [(600, 0, 600, 0), (1200, 0, 451, 600), (3600, 838, 181, 3000),
-                (2400, 838, 181, 1800), (6000, 3238, 0, 5400)]
+    expected = [(600, 0, 0, 600, 0), (1200, 0, 0, 451, 1200), (3600, 2514, 838, 181, 3600),
+                (2400, 1676, 838, 181, 2400), (6000, 6000, 3238, 0, 6000)]
     print(f"[4] {EPOCHS} epochs; public discoveries at {sorted(PUBLIC)}, secret ones at {sorted(SECRET)}")
-    print("    policy                      produced  exposed  covered  exposed if all break")
+    print("    policy                      produced  in exposed epochs  relations  covered  if all break")
     for (name, depth, uniform), wanted in zip(policies, expected):
-        produced, exposed, covered = timeline(depth, uniform, final)
+        produced, exposed, relations, covered = timeline(depth, uniform, final)
         worst = timeline(depth, uniform, everything)[1]
-        assert produced - worst == floor
-        assert (produced, exposed, covered, worst) == wanted, (name, produced, exposed, covered, worst)
-        print(f"    {name:<27} {produced:<9} {exposed:<8} {covered:<8} {worst}")
-    print(f"    every policy keeps the everlasting floor of {floor} symbols")
+        assert worst == (0 if depth >= 3 else produced)
+        assert (produced, exposed, relations, covered, worst) == wanted, (name, produced, exposed, relations, covered, worst)
+        print(f"    {name:<27} {produced:<9} {exposed:<18} {relations:<10} {covered:<8} {worst}")
+    print("    when every family falls, only the policy within the everlasting capacity keeps its keys")
 
 
 def scenario_chain(rng):
@@ -151,7 +158,7 @@ def scenario_chain(rng):
 
 
 def scenario_streaming(rng):
-    budget, uses, block = 40, 100, 10
+    budget, uses = 40, 100
     rows = hndl.streaming_generator(budget, uses, PRIME)
     symbols = [rng.randrange(PRIME) for _ in range(uses)]
     times = (40, 41, 70, 100)
@@ -164,7 +171,6 @@ def scenario_streaming(rng):
         hndl.solve([[row[i] if i < len(row) else 0 for i in unseen] for row in rows], [0] * len(rows), PRIME)
     print(f"[6] total recording budget {budget} of {uses} symbols: keys ready at times {times}: {counts}")
     print(f"    {len(rows)} keys independent of each of {len(tapes)} tapes (first, last, random)")
-    print(f"    a stateless scheme on blocks of {block} loses every key of {budget // block} blocks to one tape")
 
 
 def scenario_lifetime(rng):
@@ -198,7 +204,7 @@ if __name__ == "__main__":
     rng = random.Random(2026)
     scenario_capacity(rng)
     scenario_allocation()
-    scenario_graded()
+    scenario_usage()
     scenario_timeline()
     scenario_chain(rng)
     scenario_streaming(rng)

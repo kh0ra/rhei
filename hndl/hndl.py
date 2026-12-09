@@ -4,6 +4,8 @@ from fractions import Fraction
 
 
 def hit(kill_sets, discoveries):
+    if isinstance(discoveries, str):
+        raise TypeError("discoveries must be a collection of names, not a single string")
     found = set(discoveries)
     return {family for family, kills in enumerate(kill_sets) if kills & found}
 
@@ -146,7 +148,13 @@ def design_depth(mean, epsilon, held=0, limit=64):
     raise ValueError("no depth below the limit meets the target")
 
 
+def require_prime(prime):
+    if prime < 2 or any(prime % k == 0 for k in range(2, math.isqrt(prime) + 1)):
+        raise ValueError("the modulus must be prime")
+
+
 def solve(matrix, vector, prime):
+    require_prime(prime)
     size = len(matrix)
     rows = [list(row) + [value] for row, value in zip(matrix, vector)]
     for column in range(size):
@@ -164,6 +172,7 @@ def solve(matrix, vector, prime):
 
 
 def ramp_split(secret, coins, shares, prime):
+    require_prime(prime)
     if prime <= shares:
         raise ValueError("the field must have more elements than there are shares")
     coefficients = list(secret) + list(coins)
@@ -173,11 +182,15 @@ def ramp_split(secret, coins, shares, prime):
 
 def ramp_recover(points, secret_length, privacy, prime):
     needed = secret_length + privacy
-    xs = sorted(points)[:needed]
+    xs = sorted(points)
     if len(xs) < needed:
         raise ValueError(f"not enough shares: {len(xs)} < {needed}")
-    matrix = [[pow(x, j, prime) for j in range(needed)] for x in xs]
-    return solve(matrix, [points[x] for x in xs], prime)[:secret_length]
+    matrix = [[pow(x, j, prime) for j in range(needed)] for x in xs[:needed]]
+    coefficients = solve(matrix, [points[x] for x in xs[:needed]], prime)
+    if any(sum(c * pow(x, j, prime) for j, c in enumerate(coefficients)) % prime != points[x] % prime
+           for x in xs[needed:]):
+        raise ValueError("the shares do not lie on one polynomial of the stated degree")
+    return coefficients[:secret_length]
 
 
 def chain_step(state, fresh, prime):
@@ -196,6 +209,7 @@ def protected_epochs(good, burst):
 
 
 def streaming_generator(budget, uses, prime):
+    require_prime(prime)
     if prime < uses:
         raise ValueError("the field must have at least as many elements as there are symbols")
     return [[math.prod(i - t for t in range(length, uses)) % prime for i in range(length)]
