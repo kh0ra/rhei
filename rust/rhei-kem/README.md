@@ -107,8 +107,8 @@ The unit-weight functions use `Ciphertext`, `CcaCiphertext` and `Part`, whose bo
 `[u8; 32]`. The weighted functions use `WeightedCiphertext`, `WeightedCcaCiphertext`
 and `WeightedPart`, whose body is a `Vec<u8>` of `32 * w_i` bytes;
 `WeightedPart::default()` is the empty part of a family of weight 0. `unavailable`
-lists indices of components (families) in both. `SharedKey` is 32 bytes, compares in
-constant time and is wiped on drop; `Error` names the reason for a failure
+lists indices of components (families) in both. `SharedKey` is 32 bytes, is compared
+with `subtle` and is wiped on drop; `Error` names the reason for a failure
 (`UnsupportedLiboqs`, `UnknownComponent`, `InvalidArguments`, `Malformed`,
 `PolicyMismatch`, `NotEnoughComponents`, `Rejected`, `InvalidLength`, `Liboqs`,
 `RandomSource`).
@@ -141,7 +141,8 @@ constant time and is wiped on drop; `Error` names the reason for a failure
     one opaque array of five pointers, and would not notice if they were ordered
     differently.
 - Crates: `sha3` 0.11 (SHAKE256, SHA3-256, with its `zeroize` feature), `subtle`,
-  `zeroize`; for tests and the example only `hex` and `serde_json`.
+  `zeroize`; for the tests and the interoperability example only `hex` and
+  `serde_json`. The timing example needs no further crate.
 - For the interoperability tools: the repository virtual environment `.venv` with
   liboqs-python 0.16.0.2 (see `rhei/README.md`).
 
@@ -160,6 +161,10 @@ Run inside `rust/rhei-kem`:
 `cargo test` takes about 25 seconds on an Apple M-series machine, in a debug build and
 in a release build alike: most of it is spent inside liboqs, in the CCA
 decapsulations, each of which re-encrypts every candidate set.
+
+`cargo run --release --example timing` is not a test. It measures running times,
+prints t statistics and always exits with status 0; "Timing experiment" under
+"Security scope" describes it and records two runs.
 
 The unit tests cover the encoding, GF(2^8) and Shamir, the liboqs wrapper (the struct
 layout described above, round trips and wrong lengths, deterministic derandomised
@@ -342,9 +347,10 @@ What it does not cover:
   not guaranteed to stay branch-free under every optimisation, and moves of arrays can
   leave stack copies that `zeroize` cannot reach), the CPU, the `keccak` and `subtle`
   crates, and the OpenSSL or system random source used through liboqs.
-- Measurements: no timing measurements were made. There was one instruction-level
-  inspection, done once by hand when the crate was written (arm64, rustc 1.95.0,
-  release mode), through `#[inline(never)]` wrappers in a throwaway crate: `gf_mul`,
+- Measurements: there is one timing experiment (see "Timing experiment" below, with
+  its limits) and one instruction-level inspection. The inspection was done once by
+  hand when the crate was written (arm64, rustc 1.95.0, release mode), through
+  `#[inline(never)]` wrappers in a throwaway crate: `gf_mul`,
   and a 32-byte loop of the same shape as the inner loops of `split` and `recover`
   (secret byte times public field element), compiled without conditional branches and
   without loads indexed by data; `gf_inv` had one conditional branch, the counter of
@@ -387,6 +393,95 @@ Timing differences that remain, and why they concern public information:
   decryption failure, and an adversary who can provoke and observe decryption failures
   of one component learns about that component's secret key. The liboqs part of the
   work can still vary with the coins of each candidate, as stated above.
+
+### Timing experiment
+
+`examples/timing.rs` measures whether the running time depends on which shares are
+correct, in the style of the dudect method: two classes of inputs, measured in one
+randomly interleaved order (a shuffle drawn from SHAKE256 of a seed, with the same
+number of measurements in both classes), `std::time::Instant` around each measured
+call, and Welch's t statistic on the two sets of running times. The statistic is
+computed twice: on all measurements, and without the slowest 5% (everything above the
+95th percentile of the two classes taken together). `|t| > 4.5`, the usual dudect
+threshold, on either of the two counts as a difference. The input of a measurement is
+prepared before the clock starts, in the same buffer and by the same code for both
+classes; 200 unrecorded measurements come first.
+
+| | First class | Second class | Per class |
+|---|---|---|---|
+| (a) | `shamir::recover` at five points on all-zero shares | the same on fresh random shares | 100000 measurements of 64 calls each |
+| (b) | CPA `decaps` of an intact ciphertext: the first subset verifies | the same ciphertext with the first byte of the body of family 0 inverted: the six subsets with family 0 fail and the seventh verifies | 30000 calls |
+| (c) | `cca_decaps` of an intact ciphertext with the right keys: the first subset verifies | the same call with the first byte of the secret key of family 0 inverted: family 0 opens to a wrong share and the seventh subset verifies | 10000 calls |
+| (d) | `cca_decaps` of an intact ciphertext: accepted | the same ciphertext with the first byte of the check value inverted: `Rejected` | 10000 calls |
+
+(b), (c) and (d) use the unit-weight functions with `k = 3` over five ML-KEM-768 key
+pairs, so ten subsets. ML-KEM-768 is the cheapest component of the portfolio, which
+makes this crate's share of the running time as large as it can be; the real
+portfolio of five different components was not measured. (c) cannot be built from a
+corrupted body: the CCA variant compares the whole re-encrypted ciphertext, bodies
+included, and rejects, which is what (d) measures. Its wrong share therefore comes
+from the receiver's key. With that one byte inverted liboqs still reports success
+(the example asserts it), and the key it returns, the implicit-rejection key of
+ML-KEM, leads to a wrong share: the example also asserts that the first subset alone
+is rejected in the second class of (b) and of (c). (d) is the positive control. Its
+two classes run the same search on the same candidates and differ only in the public
+final branch (item 1 above): the accepting call derives the key with one more
+SHAKE256 pass over the ciphertext.
+
+Two runs on 10 December 2026, `cargo run --release --example timing -- 1` and
+`cargo run --release --example timing -- 2` (the argument is the seed; a run takes
+about 65 seconds): Apple M4 Max (Mac16,5, 12 performance and 4 efficiency cores),
+macOS 27.2.1 (Darwin 27.2.0, arm64), rustc 1.95.0, liboqs 0.16.0 from Homebrew, on AC
+power, with other processes running (load average between 3.7 and 5.0). Times are
+means in nanoseconds, first class then second class; t is positive when the first
+class is slower; the standard error is that of the difference of the two means, in
+nanoseconds; "cropped" is without the slowest 5%.
+
+| | Run | Mean times | t, all | Standard error, all | t, cropped | Standard error, cropped |
+|---|---|---|---|---|---|---|
+| (a) | 1 | 31095, 31091 | +0.42 | 7.8 | +0.37 | 4.6 |
+| (a) | 2 | 31070, 31064 | +0.78 | 8.1 | -0.52 | 4.7 |
+| (b) | 1 | 129070, 129055 | +0.41 | 38.5 | +0.75 | 26.7 |
+| (b) | 2 | 129539, 129491 | +1.21 | 39.5 | +1.25 | 27.0 |
+| (c) | 1 | 1223251, 1223258 | -0.02 | 311.1 | +1.27 | 190.8 |
+| (c) | 2 | 1232137, 1231394 | +1.57 | 473.5 | +0.36 | 221.9 |
+| (d) | 1 | 1222074, 1215660 | +23.81 | 269.4 | +28.03 | 199.8 |
+| (d) | 2 | 1227096, 1220735 | +15.03 | 423.3 | +24.99 | 213.0 |
+
+What this shows:
+
+- (a), (b) and (c) show no difference in either run: `|t|` is at most 1.57, against
+  the threshold of 4.5.
+- (d) shows a difference in both runs: accepting is 5.3 to 6.4 microseconds slower
+  than rejecting, about 0.5% of 1.2 milliseconds, with t between 15 and 28. The method
+  does detect a difference of that size in `cca_decaps` at this number of
+  measurements.
+- A difference reaches the threshold at about 4.5 standard errors. In these runs that
+  is 21 to 36 ns per measurement in (a) (about 0.1% of 64 calls, or 0.3 to 0.6 ns per
+  call of 0.49 microseconds), 120 to 180 ns in (b) (about 0.1% of 129 microseconds)
+  and 0.9 to 2.1 microseconds in (c) (at most 0.2% of 1.2 milliseconds). A search that
+  returned at the first subset that verifies would skip nine of the ten interpolations
+  and tests in the first class of (b) and of (c).
+
+What it does not show:
+
+- It is evidence about this crate's own code, as compiled here, on this machine and
+  for these inputs. It is not a proof. A difference smaller than the figures above,
+  one that needs other inputs (other fixed values, other `k`, other unavailable sets),
+  or one that appears with another compiler, optimisation level or CPU is not
+  excluded.
+- It says nothing about liboqs internals. In (b) and (d) liboqs runs on the same
+  inputs in both classes. In (c) it does not: the secret key of family 0 differs in
+  one byte and six of the ten candidates are re-encrypted with other coins, so a
+  difference in (c) could also have come from liboqs; none was seen for ML-KEM-768.
+  FrodoKEM-976-SHAKE, sntrup761, HQC-3 and Classic-McEliece-460896 were not measured.
+- The weighted functions were measured only through the unit-weight functions, which
+  call them with all weights equal to one. No other weight vector was measured.
+- A family whose decapsulation reports an error, which is masked out of the search,
+  was not measured: in (c) liboqs reports success.
+- The machine was not idle and the process was not pinned to a core. Random
+  interleaving protects the comparison against drift, not against a loss of
+  sensitivity from the extra noise.
 
 ### The reader of a derandomised encapsulation
 
