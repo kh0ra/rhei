@@ -554,6 +554,18 @@ for bad in ([1] * (n - 1), [1, 1, 0, 1, 1, -2], [True] * n, [0] * n, [250, 6, 0,
 print(f"  unit weights (Correction 9): a short body is tolerated and {len(bad_inputs)} malformed CPA "
       f"ciphertexts are rejected instead of raising IndexError; thresholds 0, n+1 and True and seven "
       f"invalid weight vectors are refused")
+crowd = [rhei.IdealComponent(f"crowd-{i}") for i in range(256)]
+crowd_pks = [component.keygen()[0] for component in crowd]
+for call in (lambda: rhei_encaps(crowd, crowd_pks, 64, 2),
+             lambda: rhei_cca_encrypt(crowd, crowd_pks, 64, 2, bytes(32)),
+             lambda: rhei.share_weights(None, 256)):
+    try:
+        call()
+        raise AssertionError("accepted more than 255 components")
+    except ValueError:
+        pass
+assert len(rhei.share_weights(None, 255)) == 255
+print("  Correction 12: more than 255 components are refused at unit weights, as for explicit weights")
 
 def starts(weights, down, tau, broken=()):
     try:

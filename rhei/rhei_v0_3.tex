@@ -186,6 +186,15 @@ program artık $Q$ değerini teoremin formülünden hesaplıyor; teorem de $N$ d
 yalnızca mertebe olarak bilindiğini söylüyor. Teoremin ifadesi ve kanıtı bunun dışında
 değişmedi. Altbölümün bağımsız incelemesinde bulundu.
 
+\paragraph{Düzeltme 12 (255'ten fazla bileşen).} Birim ağırlıklarla prototip 255'ten
+fazla bileşeni kabul ediyordu. $\mathrm{GF}(2^8)$ cisminde sıfırdan farklı yalnızca 255
+değerlendirme noktası vardır; bu yüzden iki bileşen aynı payı taşıyordu ve elinde $k$
+bileşen olan bir alıcı sırrı geri kazanamayabiliyordu. Gizlilik etkilenmedi: eşit
+paylar saldırgana daha çok değil daha az şey söyler. Prototip, $W>255$ olan açık
+ağırlıkları zaten reddediyordu (Tanım~\ref{def:weights}); artık $n>255$ olan birim
+ağırlıkları da reddediyor ve bir gerileme sınaması eklendi. Simülasyonda başlayan
+hiçbir epok ve belgedeki hiçbir ifade etkilenmedi. Rust uygulaması incelenirken bulundu.
+
 \paragraph{§\ref{sec:qrom} incelemesinin öteki bulguları.}
 Sonuç~\ref{cor:qromperfect} özetleri artık koşullarını da söylüyor: önceden
 sabitlenmiş sonlu bir bağlam kümesi, $|\mathcal C|$ çarpanı, birim ağırlıklar.

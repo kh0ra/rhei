@@ -180,6 +180,15 @@ theorem, and the theorem says that $N$ is known only in order of magnitude. The
 statement and the proof of the theorem are otherwise unchanged. Found by the
 independent review of the subsection.
 
+\paragraph{Correction 12 (more than 255 components).} With unit weights the prototype
+accepted more than 255 components. The field $\mathrm{GF}(2^8)$ has only 255 nonzero
+evaluation points, so two components then carried the same share, and a receiver
+holding $k$ components could fail to recover the secret. Secrecy was not affected:
+equal shares tell an adversary less, not more. The prototype already refused explicit
+weights with $W>255$ (Definition~\ref{def:weights}); it now refuses unit weights with
+$n>255$ as well, and a regression test was added. No started epoch of the simulation
+and no statement of the paper was affected. Found while the Rust port was reviewed.
+
 \paragraph{Other findings of the review of §\ref{sec:qrom}.} The summaries of
 Corollary~\ref{cor:qromperfect} now name its conditions: a finite set of contexts
 fixed in advance, the factor $|\mathcal C|$, unit weights. Remark~\ref{rem:qromgap}

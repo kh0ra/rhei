@@ -100,7 +100,7 @@ def _is_plain_int(value):
 
 def share_weights(weights, n):
     if weights is None:
-        return [1] * n
+        weights = [1] * n
     if not (isinstance(weights, (list, tuple)) and len(weights) == n
             and all(_is_plain_int(w) and w >= 0 for w in weights) and 1 <= sum(weights) <= 255):
         raise ValueError("weights must be n non-negative integers whose sum is between 1 and 255")
