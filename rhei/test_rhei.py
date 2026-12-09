@@ -27,6 +27,16 @@ else:
     print("  mlkem.py and liboqs ML-KEM-768 interoperate in both directions, 10/10")
 assert real_count == (1 if rhei.IDEAL_ONLY else n - 1)
 
+section("0b. Injective encoding of hash inputs (Correction 2)")
+assert shake(b"rhei-share", 1, 11, 4, 6, bytes(32)) != shake(b"rhei-share", 11, 1, 4, 6, bytes(32))
+assert sha3(b"ab", b"c") != sha3(b"a", b"bc")
+pool = [0, 1, 11, 111, b"", b"1", b"11", "1", "11", (1, 1), (11,)]
+encodings = {}
+for size in (1, 2, 3):
+    for parts in itertools.product(pool, repeat=size):
+        assert encodings.setdefault(rhei.encode(*parts), parts) == parts
+print(f"  {len(encodings)} input tuples, {len(encodings)} distinct encodings; (1, 11) and (11, 1) now differ")
+
 # ---------------------------------------------------------------- 1. threshold break depth
 section("1. Threshold break depth τ_k (portfolio: " + ", ".join(names) + ")")
 taus = {k: tau_k(kills, k) for k in range(1, n + 1)}

@@ -29,16 +29,27 @@ if not IDEAL_ONLY:
 
 # ------------------------------------------------------------------ helpers
 def xor(a, b): return bytes(x ^ y for x, y in zip(a, b))
+def encode(*parts):
+    out = bytearray()
+    for p in parts:
+        if isinstance(p, (bytes, bytearray)):
+            tag, body = b"b", bytes(p)
+        elif isinstance(p, bool):
+            raise TypeError("bool is not an encodable hash input")
+        elif isinstance(p, int):
+            tag, body = b"i", str(p).encode("ascii")
+        elif isinstance(p, str):
+            tag, body = b"s", p.encode("utf-8")
+        elif isinstance(p, (tuple, list)):
+            tag, body = b"l", encode(*p)
+        else:
+            raise TypeError(f"not an encodable hash input: {type(p).__name__}")
+        out += tag + len(body).to_bytes(8, "big") + body
+    return bytes(out)
 def shake(*parts, n=32):
-    m = hashlib.shake_256()
-    for p in parts:
-        m.update(p if isinstance(p, bytes) else repr(p).encode())
-    return m.digest(n)
+    return hashlib.shake_256(encode(*parts)).digest(n)
 def sha3(*parts):
-    m = hashlib.sha3_256()
-    for p in parts:
-        m.update(p if isinstance(p, bytes) else repr(p).encode())
-    return m.digest()
+    return hashlib.sha3_256(encode(*parts)).digest()
 
 # ------------------------------------------------------------------ GF(256) Shamir
 def _gmul(a, b):
