@@ -551,25 +551,20 @@ print(f"  unit weights (Correction 9): a short body is tolerated and {len(bad_in
       f"ciphertexts are rejected instead of raising IndexError; thresholds 0, n+1 and True and seven "
       f"invalid weight vectors are refused")
 
+def starts(weights, down, tau):
+    try:
+        weighted_threshold(kills, weights, (), down, tau)
+        return True
+    except NoSafeThreshold:
+        return False
+
 table = {}
 print("  availability for the example portfolio (one unavailable family; all 64 unavailable sets):")
 for label, weights in (("unit weights", [1] * n), ("weights (1,1,0,1,1,2)", WEIGHTS)):
     for tau in (2, 3):
         k = weighted_threshold(kills, weights, (), (), tau)
-        row = []
-        for i in range(n):
-            try:
-                weighted_threshold(kills, weights, (), {i}, tau)
-                row.append("start")
-            except NoSafeThreshold:
-                row.append("refuse")
-        starting = 0
-        for down in every_down:
-            try:
-                weighted_threshold(kills, weights, (), down, tau)
-                starting += 1
-            except NoSafeThreshold:
-                pass
+        row = ["start" if starts(weights, {i}, tau) else "refuse" for i in range(n)]
+        starting = sum(starts(weights, down, tau) for down in every_down)
         table[label, tau] = (k, row, starting)
         print(f"    {label:22s} tau*={tau}: k={k} of {sum(weights)}; " +
               ", ".join(f"{names[i]} {row[i]}" for i in range(n)) + f"; {starting}/64 sets start")
@@ -580,6 +575,15 @@ assert table["weights (1,1,0,1,1,2)", 2] == (3, ["start"] * 6, 40)
 assert [coverage(WEIGHTS, kills, d) for d in (1, 2)] == [2, 4] and [coverage([1] * n, kills, d) for d in (1, 2)] == [3, 5]
 assert all(weighted_threshold(kills, [1] * n, broken, (), 2) == depth_threshold(kills, broken, (), 2)
            for broken in ({0}, {4}, {0, 3}))
+unit_only = {tau: [sorted(down) for down in every_down if starts([1] * n, down, tau) and not starts(WEIGHTS, down, tau)]
+             for tau in (1, 2, 3)}
+assert unit_only == {1: [[0, 1, 3, 4, 5]], 2: [], 3: []}
+assert sum(starts([1] * n, down, 1) for down in every_down) == 63 and sum(starts(WEIGHTS, down, 1) for down in every_down) == 62
+after_module = [weighted_threshold(kills, weights, {0}, (), tau) for tau in (2, 3) for weights in ([1] * n, WEIGHTS)]
+assert after_module == [4, 4, 6, 6]
+print("  unit weights start an epoch that the weights refuse only at tau*=1, when every family except "
+      "sntrup761 (weight 0) is unavailable (63 and 62 of 64 sets start); with ML-KEM announced broken "
+      "both need k=4 at tau*=2 and k=6 at tau*=3")
 print(f"  time {time.time() - t0:.1f} s")
 
 section("9. Board governance: one Byzantine authority that double-signs")
