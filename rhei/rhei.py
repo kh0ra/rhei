@@ -206,10 +206,12 @@ def rhei_encaps(comps, pks, x, k):
     tag = sha3(b"rhei-tag", S, h)[:16]
     return key, RheiCiphertext(x, k, parts, tag)
 
-def rhei_decaps(comps, sks, ct: RheiCiphertext, unavailable=frozenset()):
+def rhei_decaps(comps, sks, ct: RheiCiphertext, unavailable=frozenset(), policy=None):
     """Recovers the shares from the reachable components and tries k-subsets until one
     verifies the tag (robust decoding that filters out corrupted shares)."""
     n = len(comps)
+    if policy is not None and (ct.x, ct.k) != tuple(policy):
+        raise ValueError("rejected: ciphertext does not match the epoch policy")
     full = [p for p in ct.parts]
     if any(p is None for p in full):
         raise ValueError("missing component ciphertext: transport error, retransmission needed")
@@ -261,19 +263,30 @@ def rhei_cca_encaps(comps, pks, x, k):
     ct = rhei_cca_encrypt(comps, pks, x, k, m)
     return _cca_key(_cca_context(comps, pks, x, k), m, ct), ct
 
+def _is_plain_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+def _is_cca_ciphertext(ct, n):
+    return (_is_plain_int(ct.x) and _is_plain_int(ct.k) and 1 <= ct.k <= n
+            and isinstance(ct.check, bytes) and len(ct.check) == 32
+            and isinstance(ct.parts, (list, tuple)) and len(ct.parts) == n
+            and all(isinstance(part, (list, tuple)) and len(part) == 2
+                    and isinstance(part[0], bytes) and isinstance(part[1], bytes)
+                    and len(part[1]) == 32 for part in ct.parts))
+
 def rhei_cca_decaps(comps, pks, sks, ct: RheiCcaCiphertext, unavailable=frozenset(), policy=None):
     n = len(comps)
+    if not _is_cca_ciphertext(ct, n):
+        raise ValueError("rejected: malformed ciphertext")
     if policy is not None and (ct.x, ct.k) != tuple(policy):
         raise ValueError("rejected: ciphertext does not match the epoch policy")
-    if (len(ct.parts) != n or not 1 <= ct.k <= n or len(ct.check) != 32
-            or any(len(body) != 32 for _, body in ct.parts)):
-        raise ValueError("rejected: malformed ciphertext")
-    if n - len(set(unavailable)) < ct.k:
-        raise ValueError(f"not enough healthy components: {n - len(set(unavailable))} < k={ct.k}")
+    skipped = set(unavailable) & set(range(n))
+    if n - len(skipped) < ct.k:
+        raise ValueError(f"not enough healthy components: {n - len(skipped)} < k={ct.k}")
     context = _cca_context(comps, pks, ct.x, ct.k)
     shares = {}
     for i, (comp, sk) in enumerate(zip(comps, sks)):
-        if i in unavailable:
+        if i in skipped:
             continue
         c_i, body = ct.parts[i]
         try:

@@ -124,6 +124,14 @@ print("  bulletin  " + " | ".join(f"{label}: {ok}" for label, ok in accepted.ite
 assert [label for label, ok in accepted.items() if ok] == ["valid epoch 1", "valid epoch 2"]
 assert chain.status(2) == ({0}, {4})
 
+def truncated(signatures):
+    return [(j, (s[0], [], s[2], s[3])) for j, s in signatures]
+forged_bulletin = {"x": 3, "broken": (), "unavailable": (), "previous": chain.head,
+                   "signatures": truncated(second["signatures"])}
+forged_signal = dict(good, component=3, signatures=truncated(good["signatures"]))
+assert not chain.accept(forged_bulletin) and not verify_signal(forged_signal, auth.roots, 2)
+print("  truncated signatures copied from published ones: forged bulletin and forged signal rejected")
+
 # ---------------------------------------------------------------- 5. threshold rules
 section("5. Threshold rules: residual depth versus the flat margin")
 TAU_STAR = TAU_TARGET
@@ -149,16 +157,16 @@ section("6. 600 epochs: discoveries, deprecation, network adversary")
 T = 600
 PUBLIC_DISCOVERIES = {150: "module/cyclic-structure", 420: "quasi-cyclic-code"}
 DEPRECATIONS = {300: names.index("Classic-McEliece-460896")}
-SECRET_PAPER = {1: "quasi-cyclic-code", 425: "NTRU-Prime-structure"}
-SECRET_LATTICE = {1: "quasi-cyclic-code", 425: "generic-lattice"}
+SECRET_SINGLE = {1: "quasi-cyclic-code", 425: "NTRU-Prime-structure"}
+SECRET_BURST = {1: "quasi-cyclic-code", 425: "generic-lattice"}
 
 def public_status(x):
     discoveries = {d for e, d in PUBLIC_DISCOVERIES.items() if e <= x}
     return hit(kills, discoveries), {i for e, i in DEPRECATIONS.items() if e <= x}
 
-def truly_broken(secret, x):
-    public = {d for e, d in PUBLIC_DISCOVERIES.items() if e <= x}
-    return hit(kills, public | {d for e, d in secret.items() if e <= x})
+def discoveries_held(secret, x):
+    return ({d for e, d in PUBLIC_DISCOVERIES.items() if e <= x}
+            | {d for e, d in secret.items() if e <= x})
 
 @functools.lru_cache(maxsize=None)
 def cached_depth_threshold(broken, unavailable):
@@ -174,19 +182,39 @@ for x in range(1, T + 1):
 signals = {150: board.issue("broken", 0, 150), 300: board.issue("unavailable", 4, 300),
            420: board.issue("broken", 3, 420)}
 
-def run(policy, secret, seed=0, withhold=0.0, drop=0.0, replay=False, suppressed=(), real_crypto=False):
+def hostile_bulletin(chain, rng):
+    y = len(chain.bulletins) + 1
+    kind = rng.choice(("replay", "single key", "truncated signatures", "fork", "future"))
+    if kind == "single key":
+        return kind, sign_bulletin(board, y, (), (), chain.head, who=[2])
+    if kind == "future" and y < T:
+        return kind, bulletins[y]
+    if not chain.bulletins:
+        return None, None
+    if kind == "replay":
+        return kind, rng.choice(chain.bulletins)
+    if kind == "truncated signatures":
+        return kind, {"x": y, "broken": (), "unavailable": (), "previous": chain.head,
+                      "signatures": truncated(chain.bulletins[-1]["signatures"])}
+    if kind == "fork":
+        return kind, sign_bulletin(board, y - 1, (), (), chain.bulletins[-1]["previous"], who=[2])
+    return None, None
+
+def run(policy, secret, seed=0, withhold=0.0, hostile=False, suppressed=(), real_crypto=False):
     rng = random.Random(seed)
     chain = BulletinChain(board.roots, 2)
     learner = ThresholdLearner(n=n, k_min=K_MIN, T=T, mu=2)
     heard_broken, heard_unavailable = set(), set()
-    out = {"ks": {}, "violations": 0, "stalled": 0, "refused": 0, "real_ok": 0, "replays": 0,
-           "retransmissions": 0, "loss": 0.0}
+    broken_by_the_end = hit(kills, discoveries_held(secret, T))
+    out = {"ks": {}, "leaks": 0, "exposed_later": 0, "covered": 0, "stalled": 0, "refused": 0,
+           "real_ok": 0, "hostile": 0, "loss": 0.0}
     for x in range(1, T + 1):
-        out["retransmissions"] += sum(rng.random() < drop for _ in range(n))
         if policy in ("rhei", "flat1", "flat3", "hedge"):
-            if replay and chain.bulletins and rng.random() < 0.2:
-                out["replays"] += 1
-                assert not chain.accept(rng.choice(chain.bulletins))
+            if hostile and rng.random() < 0.2:
+                kind, forged = hostile_bulletin(chain, rng)
+                if forged is not None:
+                    out["hostile"] += 1
+                    assert not chain.accept(forged), kind
             if rng.random() >= withhold:
                 while len(chain.bulletins) < x:
                     y = len(chain.bulletins) + 1
@@ -222,26 +250,33 @@ def run(policy, secret, seed=0, withhold=0.0, drop=0.0, replay=False, suppressed
             broken, unavailable = set(heard_broken), set(heard_unavailable)
             k = cached_depth_threshold(frozenset(broken), frozenset(unavailable))
         out["ks"][x] = k
-        out["violations"] += len(truly_broken(secret, x)) >= k
+        out["leaks"] += len(hit(kills, discoveries_held(secret, x))) >= k
+        out["exposed_later"] += len(broken_by_the_end) >= k
+        if policy == "rhei":
+            unannounced = {d for d in discoveries_held(secret, T) if not hit(kills, {d}) <= broken}
+            if len(unannounced) <= TAU_STAR - 1:
+                assert len(broken | broken_by_the_end) < k
+                out["covered"] += 1
         out["loss"] += learner.loss(k, *map(len, public_status(x)))
         if real_crypto and x % 10 == 0:
             key, ct = rhei_encaps(comps, pks, x, k)
-            out["real_ok"] += rhei_decaps(comps, sks, ct, unavailable=frozenset(unavailable)) == key
+            out["real_ok"] += rhei_decaps(comps, sks, ct, unavailable=frozenset(unavailable),
+                                          policy=(x, k)) == key
     return out
 
-reference = run("rhei", SECRET_PAPER, real_crypto=True)
-assert reference["stalled"] == 0 and reference["violations"] == 0 and reference["real_ok"] == T // 10
+reference = run("rhei", SECRET_SINGLE, real_crypto=True)
+assert reference["stalled"] == 0 and reference["leaks"] == 0 and reference["real_ok"] == T // 10
 for policy in ("rhei", "hedge"):
-    calm = run(policy, SECRET_PAPER)
-    attacked = [run(policy, SECRET_PAPER, seed=s, withhold=w, drop=d, replay=True)
-                for s, w, d in ((1, 0.1, 0.5), (2, 0.3, 0.9), (3, 0.6, 0.9))]
+    calm = run(policy, SECRET_SINGLE)
+    attacked = [run(policy, SECRET_SINGLE, seed=s, withhold=w, hostile=True)
+                for s, w in ((1, 0.1), (2, 0.3), (3, 0.6))]
     for result in attacked:
-        assert result["stalled"] > 0 and result["replays"] > 0
+        assert result["stalled"] > 0 and result["hostile"] > 0
         assert all(k == calm["ks"][x] for x, k in result["ks"].items())
+    hostile_total = sum(r["hostile"] for r in attacked)
     print(f"  {policy}: under three network adversaries every started epoch uses the reference threshold; "
-          f"stalled epochs {[r['stalled'] for r in attacked]}, replayed bulletins rejected "
-          f"{sum(r['replays'] for r in attacked)}/{sum(r['replays'] for r in attacked)}")
-assert all(r["violations"] == 0 for r in [run("rhei", SECRET_PAPER, seed=4, withhold=0.5)])
+          f"stalled epochs {[r['stalled'] for r in attacked]}; replayed, forked, future, single-key and "
+          f"truncated-signature bulletins rejected {hostile_total}/{hostile_total}")
 
 def seg(ks, a, b): return sorted({ks[x] for x in range(a, b + 1) if x in ks})
 rows = [("Rhei v0.2: depth rule, fresh bulletins", "rhei", {}),
@@ -250,31 +285,35 @@ rows = [("Rhei v0.2: depth rule, fresh bulletins", "rhei", {}),
         ("Hedge (v0.1 learner), fresh bulletins", "hedge", {}),
         ("v0.1 learner believing unsigned claims", "naive", {}),
         ("depth rule, signals without freshness", "unfresh", {"suppressed": (420,)})]
-results = {}
-for label, secret in (("each discovery breaks one family", SECRET_PAPER),
-                      ("one discovery breaks three families", SECRET_LATTICE)):
-    print(f"  scenario: {label}")
-    print(f"    {'policy':42s} {'k (1-149)':10s} {'k (150-419)':12s} {'k (420-600)':12s} "
-          f"{'violations':11s} refused")
-    for name, policy, options in rows:
-        result = results[(label, policy)] = run(policy, secret, **options)
-        ks = result["ks"]
-        print(f"    {name:42s} {str(seg(ks, 1, 149)):10s} {str(seg(ks, 150, 419)):12s} "
-              f"{str(seg(ks, 420, 600)):12s} {result['violations']:<11d} {result['refused']}")
-single, burst = "each discovery breaks one family", "one discovery breaks three families"
-assert all(results[(single, policy)]["violations"] == 0 for _, policy, _ in rows)
-for scenario in (single, burst):
-    assert (results[(scenario, "rhei")]["violations"], results[(scenario, "rhei")]["refused"]) == (0, 0)
-    assert (results[(scenario, "flat3")]["violations"], results[(scenario, "flat3")]["refused"]) == (0, T - 419)
-assert results[(burst, "flat1")]["violations"] == T - 424
-assert results[(burst, "naive")]["violations"] == T - 424
-assert results[(burst, "unfresh")]["violations"] == T - 424
-assert 0 < results[(burst, "hedge")]["violations"] < T - 424
+single = {policy: run(policy, SECRET_SINGLE, **options) for _, policy, options in rows}
+burst = {policy: run(policy, SECRET_BURST, **options) for _, policy, options in rows}
+print("  scenario: the secret discovery of epoch 425 breaks three families (generic lattice)")
+print(f"    {'policy':42s} {'k (1-149)':10s} {'k (150-419)':12s} {'k (420-600)':12s} "
+      f"{'leaks at use':13s} {'exposed by the end':19s} refused")
+for name, policy, _ in rows:
+    result = burst[policy]
+    ks = result["ks"]
+    print(f"    {name:42s} {str(seg(ks, 1, 149)):10s} {str(seg(ks, 150, 419)):12s} "
+          f"{str(seg(ks, 420, 600)):12s} {result['leaks']:<13d} {result['exposed_later']:<19d} {result['refused']}")
+too_low = sum(burst["unfresh"]["ks"][x] < burst["rhei"]["ks"][x] for x in range(1, T + 1))
+print(f"  suppressing the one valid signal of epoch 420 leaves the threshold too low in {too_low} epochs")
+print(f"  scenario where that discovery breaks one family (NTRU Prime structure): no policy leaks, "
+      f"at use or by the end; the flat margin with mu=3 still refuses {single['flat3']['refused']} epochs")
+print(f"  residual depth theorem: its hypothesis holds in {single['rhei']['covered']} and "
+      f"{burst['rhei']['covered']} epochs of the two scenarios; none of them is exposed, also by the end")
+assert all(result["leaks"] == 0 and result["exposed_later"] == 0 for result in single.values())
+assert single["flat3"]["refused"] == T - 419 and single["rhei"]["refused"] == 0
+expected = {"rhei": (0, 419, 0), "flat1": (T - 424, T, 0), "flat3": (0, 149, T - 419),
+            "naive": (T - 424, T, 0), "unfresh": (T - 424, T, 0)}
+for policy, numbers in expected.items():
+    assert (burst[policy]["leaks"], burst[policy]["exposed_later"], burst[policy]["refused"]) == numbers, policy
+assert 0 < burst["hedge"]["leaks"] < T - 424 and too_low == T - 419
+assert single["rhei"]["covered"] == burst["rhei"]["covered"] == T - 419
 
 m = len(range(K_MIN, n + 1))
 bound = math.sqrt(T * math.log(m) / 2)
 hedge = ThresholdLearner(n=n, k_min=K_MIN, T=T, mu=2)
-hedge_loss = results[(single, "hedge")]["loss"]
+hedge_loss = single["hedge"]["loss"]
 rule_loss = sum(hedge.loss(margin_threshold(n, K_MIN, hedge.mu, len(b), len(f)), len(b), len(f))
                 for b, f in map(public_status, range(1, T + 1)))
 print(f"  v0.1 loss (mu={hedge.mu}) over {T} epochs: Hedge {hedge_loss:.1f}, margin rule with the same mu "
@@ -329,13 +368,19 @@ assert rhei_decaps(comps, sks, cpa_ct) == cpa_key and cca_open(with_part(ct, 2, 
 print("  the same corrupted body: tolerated by the CPA variant, rejected by the CCA variant")
 
 assert cca_open(ct, policy=(8, 4)) == key and cca_open(ct, policy=(8, 5)) is None and cca_open(ct, policy=(9, 4)) is None
+assert cca_open(ct, unavailable=frozenset({10, 11, 12})) == key
+malformed = [dataclasses.replace(ct, k=True), dataclasses.replace(ct, x=1.5),
+             dataclasses.replace(ct, check="0" * 32), with_part(ct, 0, (None, ct.parts[0][1])),
+             with_part(ct, 0, (ct.parts[0][0], "0" * 32)), dataclasses.replace(ct, parts=ct.parts[:-1])]
+assert all(cca_open(bad) is None for bad in malformed)
 replaced_pk, replaced_sk = comps[1].keygen()
 try:
     rhei_cca_decaps(comps, pks[:1] + [replaced_pk] + pks[2:], sks[:1] + [replaced_sk] + sks[2:], ct)
     raise AssertionError("accepted under a substituted public key")
 except ValueError:
     pass
-print("  epoch policy (x, k) enforced; a substituted component key pair is rejected")
+print(f"  epoch policy (x, k) enforced; a substituted component key pair and {len(malformed)} "
+      f"malformed inputs are rejected")
 
 class FailingDecaps:
     def __init__(self, inner):
