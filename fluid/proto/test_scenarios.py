@@ -2,7 +2,9 @@
 import copy, secrets
 from fluid_proto import *
 
-FAMS = ["ML-KEM-768", "HQC", "McEliece", "FrodoKEM"]
+FAMS = ["ML-KEM-768", "HQC-3", "Classic-McEliece-460896", "FrodoKEM-976-SHAKE"]
+SIZES = {"FrodoKEM-976-SHAKE": (15632, 15792), "sntrup761": (1158, 1039),
+         "HQC-3": (4514, 8978), "Classic-McEliece-460896": (524160, 156)}
 
 def setup(n=3, m=2, c=2, epochs=40):
     adv, log = Adversary(), Log()
@@ -282,10 +284,47 @@ def t_real_mlkem():
             f"recorded but unbroken: the adversary has only {len(wires)} ciphertexts; "
             f"bit on the wire: {msg}")
 
+def t_real_liboqs():
+    import fluid_proto as fp
+    import hashsig
+    before = dict(fp.KEM_STATS)
+    A, B, paths, hubs, adv, log, _ = setup(n=len(LIBOQS_FAMILIES), m=1)
+    A.signer, B.signer = hashsig.Signer(4), hashsig.Signer(4)
+    for ch in paths:
+        ch.family_of = lambda i, x: LIBOQS_FAMILIES[i]
+    adv.recorded_paths |= {(i, x) for i in range(len(paths)) for x in range(1, 4)}
+    for _ in range(2):
+        KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+        assert KA == KB
+    real = fp.KEM_STATS["real"] - before["real"]
+    ideal = fp.KEM_STATS["ideal"] - before["ideal"]
+    assert not [v for v in adv.view if v[0] == "path"]
+    adv.modify.add((len(paths) - 1, A.epoch + 1))
+    try:
+        run_epoch(A, B, paths, hubs, adv, log); raise AssertionError("corruption got through")
+    except Abort as e:
+        msg = str(e)
+    assert A.epoch == B.epoch == 2
+    sends = 2 * 2 * len(paths)
+    if fp.IDEAL_ONLY:
+        assert real == 0 and ideal == sends
+        return (f"FLUID_IDEAL=1: the {len(paths)} liboqs families ran as ideal channels "
+                f"({ideal} sends); keys equal; bit flip: {msg}")
+    assert real == sends and ideal == 0
+    width = (A.c + 1) * ELL
+    wires = [(i, w) for (k, i, ep, w) in adv.view if k == "wire" and ep <= 2]
+    assert len(wires) == sends
+    ct = {f: min(len(w) for i, w in wires if LIBOQS_FAMILIES[i] == f) - width for f in LIBOQS_FAMILIES}
+    pk = {f: len(fp.real_kem(f).keygen()[0]) for f in LIBOQS_FAMILIES}
+    assert all((pk[f], ct[f]) == SIZES[f] for f in LIBOQS_FAMILIES)
+    sizes = ", ".join(f"{f} pk {pk[f]} ct {ct[f]}" for f in LIBOQS_FAMILIES)
+    return (f"{real} real liboqs encapsulations (liboqs {fp.oqs_components.LIBOQS_VERSION}); keys equal; "
+            f"recorded but unbroken: only ciphertexts; bytes: {sizes}; bit on the wire: {msg}")
+
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
               t_active_theft, t_revoke, t_hub_audit, t_window_recovery,
               t_signed_paths, t_malformed_signatures, t_commit_rule, t_threshold_drop,
               t_threshold_secrecy,
-              t_future_block, t_real_mlkem]:
+              t_future_block, t_real_mlkem, t_real_liboqs]:
         print(f"[PASS] {t.__name__}: {t()}")

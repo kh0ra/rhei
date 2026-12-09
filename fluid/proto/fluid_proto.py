@@ -3,9 +3,13 @@ fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.4.1)
 
 RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
 Numbers of definitions, constructions and results refer to the paper of the same version.
-- Paths bound to an ML-KEM parameter set are real path channels (Construction 8.1;
-  mlkem.py, FIPS 203). Paths bound to any other family (HQC, Classic McEliece,
-  FrodoKEM) are ideal channels (Definition 3.3).
+- Paths bound to an ML-KEM parameter set (mlkem.py, FIPS 203) or to one of
+  LIBOQS_FAMILIES (FrodoKEM-976-SHAKE, sntrup761, HQC-3, Classic-McEliece-460896;
+  liboqs through oqs_components.py) are real path channels (Construction 8.1).
+  With FLUID_IDEAL=1 the liboqs families are ideal channels (Definition 3.3) and
+  liboqs is not needed; ML-KEM stays real. Without it, a missing liboqs is an
+  ImportError. A family with any other name (for example an isogeny slot) is an ideal
+  channel in both modes.
 - Path messages are signed with the stateful hash-based signatures of hashsig.py when
   both parties have a signer; otherwise authentication (Definition 3.4) is assumed.
   Hub shares carry the one-time MAC of Construction 5.4. The log (Assumption 3.5) is a
@@ -14,10 +18,20 @@ Numbers of definitions, constructions and results refer to the paper of the same
   revocation layers runnable and testable.
 """
 from __future__ import annotations
-import hashlib, secrets
+import hashlib, os, secrets
 import hashsig
 import mlkem
 from dataclasses import dataclass, field
+
+IDEAL_ONLY = os.environ.get("FLUID_IDEAL") == "1"
+if not IDEAL_ONLY:
+    try:
+        import oqs_components
+    except ImportError as missing:
+        raise ImportError(
+            "liboqs-python not found. Run with the project virtual environment for real "
+            "components (../../.venv/bin/python), or set FLUID_IDEAL=1 for ideal components only."
+        ) from missing
 
 # ------------------------------------------------------------------ parameters
 APP, MACK, G = 32, 32, 16          # K = app | mac | confirmation pad G
@@ -62,13 +76,34 @@ class Adversary:
     view: list = field(default_factory=list)
 
 KEM_STATS = {"real": 0, "ideal": 0}
+LIBOQS_FAMILIES = ("FrodoKEM-976-SHAKE", "sntrup761", "HQC-3", "Classic-McEliece-460896")
+
+class MLKEMComponent:
+    def __init__(self, name):
+        self.name = name
+
+    def keygen(self):
+        return mlkem.keygen(self.name)
+
+    def encaps(self, pk):
+        return mlkem.encaps(pk, self.name)
+
+    def decaps(self, sk, c):
+        return mlkem.decaps(sk, c, self.name)
+
+def real_kem(family):
+    if family in mlkem.PARAMS:
+        return MLKEMComponent(family)
+    if family in LIBOQS_FAMILIES and not IDEAL_ONLY:
+        return oqs_components.OQSComponent(family)
+    return None
 
 class PathChannel:
-    """Path channel (Construction 8.1). If the family is an ML-KEM parameter set the
-    channel is REAL: the receiver generates a fresh ephemeral key, the sender
-    encapsulates, the share is masked with SHAKE256(K), and the receiver decapsulates
-    and erases the ephemeral secret key. The other families (HQC, McEliece, FrodoKEM)
-    stay abstract here as ideal channels (Definition 3.3).
+    """Path channel (Construction 8.1). If real_kem gives a KEM for the family (ML-KEM,
+    or a liboqs family unless FLUID_IDEAL=1) the channel is REAL: the receiver generates
+    a fresh ephemeral key, the sender encapsulates, the share is masked with SHAKE256(K),
+    and the receiver decapsulates and erases the ephemeral secret key. Every other
+    family is an ideal channel (Definition 3.3).
     The leakage rule is Definition 4.3 in both cases: recorded and family broken."""
     def __init__(self, idx, adv: Adversary, family_of):
         self.idx, self.adv, self.family_of = idx, adv, family_of
@@ -81,16 +116,17 @@ class PathChannel:
     def send(self, epoch, payload):
         fam = self.family_of(self.idx, epoch)
         recorded = (self.idx, epoch) in self.adv.recorded_paths
-        if fam in mlkem.PARAMS:
-            ek, dk = mlkem.keygen(fam)                          # receiver, fresh
-            K, c = mlkem.encaps(ek, fam)                        # sender
+        kem = real_kem(fam)
+        if kem is not None:
+            ek, dk = kem.keygen()                               # receiver, fresh
+            K, c = kem.encaps(ek)                               # sender
             wire = c + xor(payload, self._mask(K, epoch, self.idx, len(payload)))
             if (self.idx, epoch) in self.adv.modify:            # active adversary
                 wire = wire[:-1] + bytes([wire[-1] ^ 1])
             if recorded:
                 self.adv.view.append(("wire", self.idx, epoch, wire))
             clen = len(c)
-            K2 = mlkem.decaps(dk, wire[:clen], fam)             # receiver
+            K2 = kem.decaps(dk, wire[:clen])                    # receiver
             del dk                                              # Requirement 3.6
             out = xor(wire[clen:], self._mask(K2, epoch, self.idx, len(payload)))
             KEM_STATS["real"] += 1
