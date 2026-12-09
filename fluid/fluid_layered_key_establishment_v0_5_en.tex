@@ -1,5 +1,5 @@
 % !TEX program = xelatex
-% Fluid Layered Key Establishment, formal model v0.5 (English)
+% Fluid Layered Key Establishment, formal model v0.5.1 (English)
 \documentclass[11pt,a4paper]{article}
 
 \usepackage{iftex}
@@ -55,7 +55,7 @@
 \title{Fluid Layered Key Establishment\\[4pt]
 \large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
 \author{Baturalp Güvenç}
-\date{Version 0.5, 9 December 2026\\[2pt]
+\date{Version 0.5.1, 9 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use.}
 
 \begin{document}
@@ -79,7 +79,7 @@ randomness extraction (§\ref{sec:rng}), fork detection and revocation
 (§\ref{sec:diversity}). Version 0.5 adds a ramp variant of the threshold sharing
 (Corollary~\ref{cor:ramp}) and compares the rate of the chain with the bound of the
 note on harvesting \cite{HNDL01} (Remark~\ref{rem:rate}). A working reference protocol,
-in which every path family is now a real KEM, and its scenario tests are in
+in which five path families are real KEMs, and its scenario tests are in
 §\ref{sec:protocol}. Everything that is unproven, or unprovable in principle, is
 listed separately in §\ref{sec:limits}.
 \end{abstract}
@@ -89,6 +89,123 @@ listed separately in §\ref{sec:limits}.
 % =====================================================================
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.5 $\to$ v0.5.1}
+
+An independent review of version 0.5 found the errors recorded below as
+Corrections~12 to~16 and a number of smaller points. For every correction we say
+whether a statement or a scenario result changed.
+
+\paragraph{Correction 12 (the view contained the whole key of a revealed epoch).}
+Definition~\ref{def:view} put into the view the keys $K^{e'}$ revealed through
+application use. A key $K^{e'}$ contains the confirmation pad $G^{e'}$, and the proof of
+Theorem~\ref{thm:main} uses that $G$ coordinates are never published: its shift map
+changes $G^{x+s}$. With $G^{e'}$ in the view an unbounded adversary computes
+$C^{e'}\oplus G^{e'}=\mathrm{H}(\Khat^{e'}\|R^{e'})$ from the published confirmation
+value. This is a hash of a state that contains the block protecting the target key, so
+the theorem was false as stated. It is true, and it is what the proof shows, when only
+the secret part $\Khat^{e'}$ (application key and MAC key) is revealed. The definition
+now says so, and that $G$ never leaves the endpoints. \texttt{check/view\_scope.py}
+enumerates every outcome of four toy chains ($c=1$, two epochs): with $\Khat^1$ in the
+view the posterior of $\Khat^2$ is uniform in all 215\,040 views; with the whole key
+$K^1=(\Khat^1,G^1)$ in the view it is not uniform in 336\,528 of 389\,440 views.
+Changed: the statement of Definition~\ref{def:view}. The wording of
+Theorems~\ref{thm:main}, \ref{thm:comp} and~\ref{thm:everlasting} and of
+Corollaries~\ref{cor:threshold} and~\ref{cor:ramp} did not change, but they refer to
+the view and are now claimed for the narrower one. No scenario result changed.
+
+\paragraph{Correction 13 (the audit digest was a hash of a plaintext hub share).}
+In Construction~\ref{con:audit} the hub wrote ``a digest of each relay'' to the log, the
+view contains all log entries, and the reference implementation computed the digest
+from the plaintext hub share. A deterministic hash of a share in the log lets an
+unbounded adversary test candidate values of every hub share. This contradicts the
+information-theoretic statements (Theorems~\ref{thm:main} and~\ref{thm:everlasting},
+Corollary~\ref{cor:props}(d)) whenever an honest hub is the only witness. The hub now
+commits to the ciphertext it sends on the network, which is already in the view, and
+the receiver's receipt is the ciphertext it received; the proof of
+Theorem~\ref{thm:main} notes that the digests are functions of ciphertexts that the pad
+adjustment keeps fixed. Changed: Construction~\ref{con:audit} and message M4. No
+theorem statement changed. No scenario result changed; the audit scenario now compares
+the commitment made in a real relay with the ciphertext the receiver got.
+
+\paragraph{Correction 14 (loss tolerance and the hub tags).}
+Corollary~\ref{cor:threshold} and Corollary~\ref{cor:ramp}(a) said that the protocol
+tolerates the loss of $N-t$ and of $N-r$ channels, where $N$ counts the hubs. In
+Construction~\ref{con:shareauth} the tags of the hub shares are keyed by a value derived
+from the extensions carried on all paths, so one lost path makes every hub tag
+unverifiable and the epoch aborts. The claim holds when every channel is authenticated
+on its own, which is what Theorem~\ref{thm:tradeoff} assumes and how the reference
+implementation runs these two variants (abstract authenticated channels). Both
+corollaries now state this scope, and loss-tolerant authentication of hub shares is
+listed as open (§\ref{sec:limits}). Changed: the statements of
+Corollary~\ref{cor:threshold} and of Corollary~\ref{cor:ramp}(a), which are narrower.
+No scenario result changed.
+
+\paragraph{Correction 15 (the rate remark).}
+Remark~\ref{rem:rate} was titled ``The chain is optimal in rate'' and said that the
+chain reaches the bound of \cite[Theorem~5.4]{HNDL01} up to the confirmation pad; the
+abstract and the notes of version 0.5 repeated it. In \cite{HNDL01} the traffic $w$
+counts all symbols a path carries per epoch, in both directions. In this paper both
+parties send a share on every channel, every path share of $A$ also carries the
+authentication extension and every hub message carries a tag. The hub pads are consumed
+in every epoch, so they are not ``a constant once''. The remark now claims only what is
+true: the one-sender chain without extensions meets the bound with equality apart from
+the confirmation pad; the two-way construction of this paper reaches at most
+$(\ell-|G|)/(2\ell)$ of the bound, $0.4$ at the reference parameters, before extensions
+and tags; hubs enter the bound as channels. Changed: Remark~\ref{rem:rate}, its title
+and its status, the abstract and the notes of v0.5. No theorem statement and no
+scenario result changed; the ramp chain scenario now also checks the two fractions.
+
+\paragraph{Correction 16 (encoding of hash inputs in the reference implementation).}
+The hash function \texttt{h} of \texttt{fluid\_proto.py} concatenated its parts with no
+separator, so the contexts of (epoch~1, path~23) and (epoch~12, path~3) were equal and
+a path signature made for one was valid for the other. This is the same class of error
+as Correction~2 of the Rhei paper. Exploiting it needed a reused session identifier,
+because the context also contains the session identifier. Every part is now encoded
+with a type byte and its length. The other hash inputs of the prototype were checked:
+they join parts of fixed width with at most one part of variable length and were left
+as they are. A new scenario asserts that the two contexts differ and that a signature
+made for the first is rejected for the second. No theorem statement and no scenario
+result changed.
+
+\paragraph{Other findings of the independent review.} None of these is an error in a
+statement.
+\emph{Proof of Corollary~\ref{cor:ramp}(b).} The leak set $S$ may depend on adaptive
+choices of the adversary; the proof now says why the shift map is still well defined.
+\emph{Message M1.} In the simulation the receiver's signature on the ephemeral public
+key was created and verified in one step, so the check could not fail. The adversary of
+the reference implementation can now replace the ephemeral public key in transit. With
+signatures the sender refuses the key before anything is encapsulated, and the state is
+unchanged. Without signatures, where authentication is an assumption that this
+adversary violates, the adversary reads the share and the epoch aborts, through the MAC
+when there is a hub and through the confirmation value otherwise.
+\emph{Signing keys.} On a real path each party spends two one-time signing keys per
+path and epoch. An exhausted signer raised a Python error; it now aborts the exchange
+with the state unchanged (§\ref{sec:protocol}).
+\emph{Wording of the notes of v0.5.} Correction~9, the paragraphs on real KEMs and on
+the allocation, the abstract and the item on real KEMs in §\ref{sec:limits} said more
+than the code does and were corrected: eleven of the sixteen earlier scenarios, not all
+of them, ran over real KEMs of liboqs (twelve since v0.5.1, because the audit scenario
+now runs an epoch); the isogeny slot is an ideal channel in
+every mode, so not every family is a real KEM; the allocation scenario binds two of its
+six paths to that slot; and the size check of the seventeenth scenario runs only
+without \texttt{FLUID\_IDEAL=1}.
+\emph{Scope of ``Tested'' for Corollary~\ref{cor:ramp}.} \texttt{check/ramp\_rank.py}
+now also checks the detection claim of (a), with several modified shares and with the
+tightness of the bound, and the step from one sharing to $F^x$ in (c); the counts are
+given after the corollary.
+\emph{Silent failure modes.} The reference implementation now rejects six kinds of
+input that it accepted or mishandled: a ramp epoch with $u=0$, channel indices outside
+the range, empty shares or blocks, a negative path index of an allocation, an unknown
+family name (it silently became an ideal channel, against the statement that a real
+component is never replaced silently) and, in the threshold variant, recovered material
+of the wrong length. A scenario asserts each of them.
+\emph{Public parameters.} A receiver that recovers with another $r$ than the sender
+used, from exactly that many shares, obtains a wrong value and no error. The paper did
+not claim otherwise; $N$, $r$ and $u$ are public parameters that both parties must
+share.
+The reference implementation now has 25 scenarios; they pass with real components and
+with ideal ones.
 
 \subsection*{v0.4.1 $\to$ v0.5}
 
@@ -106,10 +223,13 @@ directions as Remark 5.5 (Construction~\ref{con:chain}). A scenario message cite
 for the limit of Remark~\ref{rem:integrity-limit}, the README of the Lean files cited
 the XOR lemma as Lemma 2.3 (it is Lemma~\ref{lem:xor}), and the docstring of the
 threshold function listed three of its four return values. The numbers were read from
-the compiled document and corrected. One comment in the scenario file still cites the
-rotation as Definition 3.2 (rotation is Proposition~\ref{prop:rotation}); it is left
-unchanged, because this release edits comments only in \texttt{fluid\_proto.py}. No
-statement of this document is affected.
+the compiled document and corrected. One comment in the scenario file cited the
+rotation as Definition 3.2, which is the definition of the long-term secrets
+(Definition~\ref{def:longterm}). The binding $\pi_x(i)$ of a path to a family, which
+that line of code computes, is in Definition~\ref{def:parties}, and what rotation buys
+is in Proposition~\ref{prop:rotation}. The notes of version 0.5 said that this comment
+was left unchanged; in the merged code it cites Definition~\ref{def:parties}, which is
+correct (this note was corrected in v0.5.1). No statement of this document is affected.
 
 \paragraph{Correction 10 (what a path signature covers).} §\ref{sec:protocol} said
 that path messages are signed, next to the messages M1 and M2, which sign the
@@ -142,17 +262,25 @@ The corollary keeps the lesson of Correction~2 of \cite{HNDL01}: all pieces of
 one sharing are protected by the same unused coefficients, and no piece is claimed to
 last longer than another.
 
-\paragraph{Real KEMs on every path family.} Paths bound to FrodoKEM-976-SHAKE,
+\paragraph{Real KEMs on five path families.} Paths bound to FrodoKEM-976-SHAKE,
 sntrup761, HQC-3 or Classic-McEliece-460896 now run through liboqs~0.16.0, with the
 wrapper that Rhei uses; with \texttt{FLUID\_IDEAL=1} they are ideal channels again and
-liboqs is not needed. The sixteen earlier scenarios now run over real code-based and
-lattice KEMs, and a seventeenth checks the sizes of keys and ciphertexts
+liboqs is not needed. With ML-KEM, real since v0.4, five families are real KEMs; the
+isogeny slot has no implementation and is an ideal channel in every mode. Of the
+sixteen earlier scenarios, eleven now run over paths that the rotation binds to real
+KEMs of liboqs (code-based HQC-3 and Classic-McEliece-460896, lattice
+FrodoKEM-976-SHAKE), nine of them also over ML-KEM-768; a scenario of a single epoch
+meets only the families of that epoch. One scenario uses ML-KEM only, and four use no
+KEM path (the delivery audit, the malformed signatures and the two threshold
+scenarios). A seventeenth checks the sizes of keys
+and ciphertexts, which it does only without \texttt{FLUID\_IDEAL=1}
 (§\ref{sec:protocol}).
 
 \paragraph{Allocation and checks.} Paths can be bound to families from an allocation.
 A scenario binds them with the optimal allocation of \cite{HNDL01} for the portfolio
-of Rhei and checks over real paths that the worst single discovery reads exactly the
-coverage of that allocation. The new program \texttt{check/ramp\_rank.py} checks
+of Rhei and checks that the worst single discovery reads exactly the coverage of that
+allocation; four of its six paths are real KEM paths and two are bound to the isogeny
+slot, an ideal channel. The new program \texttt{check/ramp\_rank.py} checks
 Corollary~\ref{cor:ramp} by rank computations over $\mathrm{GF}(2^8)$, and 21
 scenarios pass with real components and with ideal ones.
 
@@ -366,7 +494,7 @@ $\SD=\tfrac12\|P-U\|_1\le\tfrac12\,2^{m/2}\|P-U\|_2$.
 % =====================================================================
 \section{System model}\label{sec:system}
 
-\begin{definition}[Parties, epochs, channels]
+\begin{definition}[Parties, epochs, channels]\label{def:parties}
 Two parties $A$ and $B$ exchange keys in epochs $x=1,2,\dots$. The channel set is
 $P\cup H$: network paths $P=\{1,\dots,n\}$ and hubs $H=\{1,\dots,m\}$ (possibly
 $m=0$). In epoch $x$, path $i$ is bound to a public-key family $\pi_x(i)\in\cF$.
@@ -1421,7 +1549,10 @@ path the implementation signs M1 and M2: the receiver signs the ephemeral public
 and the sender signs the ciphertext with the masked share, each bound to the epoch,
 the path, the direction and the session identifier; on an ideal path the sender signs
 the content of the channel. The signatures do not enter the simulated view
-(Correction~10). Paths bound to ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3 or
+(Correction~10). A real path therefore costs four one-time signatures per epoch, two
+for each party (one M1 as receiver, one M2 as sender), and an ideal path two. A signer
+of height~7 has 128 one-time keys; when a signer is exhausted the exchange aborts with
+the state unchanged. Paths bound to ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3 or
 Classic-McEliece-460896 are \emph{real}: in each epoch the receiver generates a fresh
 key of the family, the sender encapsulates, the share is masked with
 $\mathrm{SHAKE256}(K)$, and the receiver decapsulates and erases the ephemeral secret
@@ -1430,13 +1561,17 @@ four come from liboqs~0.16.0 through \texttt{oqs\_components.py}, the wrapper of
 whose liboqs components are checked against official test vectors there. With
 \texttt{FLUID\_IDEAL=1} the liboqs families are ideal channels and liboqs is not
 needed; without it a missing liboqs is an error, so a real component is never replaced
-silently. A family without an implementation, such as an isogeny slot, is an ideal
-channel. Per path, direction and epoch the ephemeral public key and the ciphertext
+silently. The isogeny slot has no implementation and is the one family listed as an
+ideal channel in every mode; any other unknown family name is an error, so a
+misspelled family does not become an ideal channel. In the simulation the adversary
+can also replace the ephemeral public key of a real path in transit.
+Per path, direction and epoch the ephemeral public key and the ciphertext
 take 15\,632 and 15\,792 bytes for FrodoKEM-976-SHAKE, 1\,158 and 1\,039 for
 sntrup761, 4\,514 and 8\,978 for HQC-3, and 524\,160 and 156 for
 Classic-McEliece-460896, whose key generation took about 0.8~s on the test machine;
-there the 21 scenarios took between two and a half and four minutes with real
-components. The threshold and ramp variants run over abstract authenticated channels.
+there the 25 scenarios took about two and a half minutes with real components. The
+threshold and ramp variants run over abstract authenticated channels; in the ramp
+harness shares are modified in the direction from $A$ to $B$ only.
 
 \begin{longtable}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
 \toprule
@@ -1463,7 +1598,11 @@ Real liboqs paths, one per family & Keys equal; recorded but unbroken paths yiel
 Ramp, $N=7$, $r=5$, $u=3$, losses & All 29 sets of at most 2 losses recovered; 3 losses abort; too few shares, unequal lengths and a zero point rejected \\
 Ramp, modified share & With an extra share the consistency check rejects; without one, $C$ mismatch; state preserved \\
 Ramp chain, $c=2$, 8 epochs, 2 losses and 2 leaks each & Keys equal; match Lemma~\ref{lem:expand}; shares of 80 bytes instead of 240; 0.8 (one sender) and 0.4 (two senders) of the rate bound \\
-Allocation of \cite{HNDL01}, portfolio of Rhei, 6 paths & Worst single discovery reads 2 paths, the coverage; one path per family: 3 \\
+Allocation of \cite{HNDL01}, portfolio of Rhei, 6 paths (2 on the isogeny slot) & Worst single discovery reads 2 paths, the coverage; one path per family: 3 \\
+Hash inputs of the prototype & Contexts of (epoch 1, path 23) and (epoch 12, path 3) differ; a path signature for one is rejected for the other (Correction 16) \\
+Ephemeral public key replaced in transit & With signatures: refused before encapsulation, state preserved. Without: the adversary reads the share and the epoch aborts through the MAC or through $C$ \\
+Signer with 4 one-time keys & A real path lasts 2 epochs, an ideal path 4; then abort, state and counters unchanged \\
+Invalid inputs of the prototype & 9 inputs rejected, among them a misspelled family name; a threshold sharing of the wrong length aborts \\
 \bottomrule
 \end{longtable}
 
@@ -1539,12 +1678,13 @@ cannot be closed in principle or are outside this work.
         proved, and the joint-liability mechanism makes collusion costly under
         assumption (iv) (Theorem~\ref{thm:betrayal}). Open against multiparty
         collusion that outputs plaintext without revealing the key. \status{Open}
-  \item \textbf{Real KEM.} Every path family of the reference implementation is a
-        real KEM: ML-KEM, validated against official vectors, and FrodoKEM,
+  \item \textbf{Real KEM.} Five path families of the reference implementation are
+        real KEMs: ML-KEM, validated against official vectors, and FrodoKEM,
         sntrup761, HQC and Classic McEliece through liboqs. None of them is
-        constant-time or protected against side channels, and an isogeny family has no
-        implementation. The signatures are real (hash-based) and cover the messages M1
-        and M2 (Correction~10).
+        constant-time or protected against side channels. An isogeny family has no
+        implementation: a path bound to the isogeny slot is an ideal channel in every
+        mode. The signatures are real (hash-based) and cover the messages M1 and M2
+        (Correction~10).
   \item \textbf{Cost.} Real families differ widely in size and speed: a Classic
         McEliece path costs a 524\,160-byte ephemeral public key and about 0.8~s of key
         generation per direction and epoch (§\ref{sec:protocol}). The allocation of
