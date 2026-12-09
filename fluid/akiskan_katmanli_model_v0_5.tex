@@ -78,7 +78,7 @@ birbirinden bağımsız kanallardan (farklı açık anahtar ailelerine bağlı a
 önceden şerit paylaşılmış düğümler) taşınan payların XOR'u ile önceki epoklardan
 devreden bir durumun birleşimidir. Ana sonuç (Teorem~\ref{thm:main}): son $c+1$
 epoktan birinde tek bir payın saldırgan görüşüne girmemiş olması, anahtarın
-uygulama kısmını görüşten bağımsız ve tekdüze kılar; bu, sonradan gelen hiçbir
+gizli kısmını görüşten bağımsız ve tekdüze kılar; bu, sonradan gelen hiçbir
 hesap gücüyle bozulamaz. Sürüm 0.2'de v0.1'de taslak olarak bırakılan bütün
 önermeler kanıtlanmıştır: hesaplamalı gerçekleme ve kalıcılık (§\ref{sec:realize}),
 pay bütünlüğü ve uzlaşma (§\ref{sec:integrity}), dayanıklılık ile gizlilik arasındaki
@@ -446,8 +446,9 @@ bir aileyi kıramayan saldırgan da o epokun yol bileşenini öğrenemez.
 \begin{definition}[Görüş]\label{def:view}
 $\View_\cA$: sızdıran kanallardaki bütün değerler; ağda görünen bütün şifreli
 metinler; bütün günlük kayıtları (her epokun onay değeri $C^x$ dahil); Tanım~\ref{def:compromise}
-ile açılan her şey; uygulama kullanımında açılan $K^{e'}$ anahtarları ($e'$ hedef
-epok değilse); kendi rastgeleliği.
+ile açılan her şey; uygulama kullanımında açılan anahtarların gizli kısımları
+$\Khat^{e'}$ ($e'$ hedef epok değilse); kendi rastgeleliği. $G^{e'}$ maskesi uç
+noktalardan hiç çıkmaz: yalnızca $C^{e'}$ içinde kullanılır ve uygulamaya verilmez.
 \end{definition}
 
 % =====================================================================
@@ -464,7 +465,8 @@ $R^0=0$:
 \]
 $K^x=(K^x_{\mathrm{app}}\,\|\,K^x_{\mathrm{mac}}\,\|\,G^x)$ ayrık parçalara bölünür.
 $\Khat^x=(K^x_{\mathrm{app}},K^x_{\mathrm{mac}})$ gizli kalması amaçlanan kısımdır.
-$G^x$ hiçbir zaman yayımlanmaz; yalnızca günlüğe yazılan onay değerini maskeler:
+$G^x$ hiçbir zaman yayımlanmaz ve uygulamaya verilmez; yalnızca günlüğe yazılan onay
+değerini maskeler:
 \[
   C^x \;=\; G^x\oplus \mathrm{H}\bigl(\text{``onay''}\,\|\,\Khat^x\,\|\,R^x\bigr)_{[1..|G|]} .
 \]
@@ -555,7 +557,8 @@ boyunca görüşün aynı kaldığı çıkar. Tek tek bakalım:
   \item $F^x$ yalnızca $t$. blokta ve yalnızca $\Khat$ koordinatlarında değişir.
         Sonuç~\ref{cor:disjoint} gereği bu blok yalnızca $K^e$ anahtarında ve
         $x\le y<e$ olan $R^y$ durumlarında yer alır; $e'\ne e$ için $\Khat^{e'}$
-        değişmez. Onay değerleri: $y<x$ ya da $y>e$ ise $C^y$'nin hiçbir girdisi
+        değişmez, dolayısıyla uygulama kullanımında açılan gizli kısımlar aynı
+        kalır. Onay değerleri: $y<x$ ya da $y>e$ ise $C^y$'nin hiçbir girdisi
         değişmez. $y=x+s$ ($0\le s\le t$) için $G^y$, $h$'nin $s$. bloğunun $G$
         koordinatlarını içerir (Önsav~\ref{lem:expand}). $\sigma_\delta$ bu
         koordinatlara, $C^y$'yi sabit tutan bir düzeltme $d_s$ ekler. $C^{x+s}$
@@ -563,7 +566,8 @@ boyunca görüşün aynı kaldığı çıkar. Tek tek bakalım:
         bağlıdır; bu yüzden düzeltmeler $s=t,t-1,\dots,0$ sırasıyla hesaplanır ve
         her $d_s$ yalnızca kendinden büyük indisli düzeltmelere bağlıdır. Sistem
         üçgendir; eşleme terslenebilir kalır. $G$ koordinatları hiçbir zaman
-        yayımlanmadığı için bu düzeltmeler başka hiçbir yerde görünmez.
+        yayımlanmadığı ve uygulama kullanımında açılmadığı için
+        (Tanım~\ref{def:view}) bu düzeltmeler başka hiçbir yerde görünmez.
   \item $y\in E$ için açılan durumlar: (iii) gereği $y<x$ ya da $y>e$. $y<x$ ise
         açılanlar $x$'ten önceki epoklara bağlıdır. $y>e$ ise $y-1\ge x+t$ olur ve
         Sonuç~\ref{cor:disjoint} gereği blok ne $R^{y-1}$'de ne $R^{y}$'de yer alır.
@@ -632,7 +636,13 @@ v0.1'in tüketici sınaması (245 saldırgan yapısı) burada da geçerlidir. Le
 ifadelerinin birebir Python aynası 754\,000 durumda doğru çıktı. Eşikli düğüm
 varyantı küçük bir sonlu cisimde tüketici sayımla sınandı, ihlal yok. v0.4 onay
 değeri $C^y=G^y\oplus\mathrm{H}(\Khat^y\|R^y)$ görüşe dahilken teorem ayrıca 65
-saldırgan yapısında bütün pay değerleri sayılarak sınandı; ihlal yok.
+saldırgan yapısında bütün pay değerleri sayılarak sınandı; ihlal yok. O sınamada görüş,
+Tanım~\ref{def:view} içindeki gibi, öteki anahtarların gizli kısımlarını içerir.
+Tanımın kapsamı \texttt{check/view\_scope.py} ile sınandı; program $c=1$ olan iki
+epoklu dört oyuncak zincirin (epok~1'de gizli kalan bir pay, epok~2'de tam sızıntı)
+bütün sonuçlarını sayar: görüşte $\Khat^1$ varken $\Khat^2$'nin sonsal dağılımı
+215\,040 görüşün hepsinde tekdüzedir; görüşte anahtarın bütünü $K^1=(\Khat^1,G^1)$
+varken 389\,440 görüşün 336\,528 tanesinde tekdüze değildir (Düzeltme~12).
 \end{remark}
 
 % =====================================================================
@@ -1428,7 +1438,11 @@ kapanamaz ya da bu çalışmanın dışındadır.
   \item \textbf{Etkin, sürekli taklit.} Çalınan imza anahtarıyla her epokta araya
         giren saldırgana karşı iyileşme imkânsızdır \cite{CCG16}; yanıt tespit ve
         iptaldir.
-  \item \textbf{Uç nokta.} Düz metni gören cihaz ele geçirilirse o veri açıktır.
+  \item \textbf{Uç nokta.} Düz metni gören cihaz ele geçirilirse o veri açıktır. Bir
+        onay maskesini $G^x$ ya da bir anahtarın bütününü $K^x$ dışarı veren bir
+        uygulama modelin dışına çıkar: Teorem~\ref{thm:main}, öteki anahtarların
+        yalnızca gizli kısımlarını içeren bir görüş için ifade edilmiştir
+        (Tanım~\ref{def:view}).
   \item \textbf{Hesabın gizlenmesi.} ``Akışkan devre'' burada durumun ve payların
         her epokta yeniden rastgelelenmesi ile aile rotasyonudur (kanıtlı).
         Hesabın kendisini gizlemek genel program karartma gerektirir; bugün

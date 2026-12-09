@@ -447,9 +447,10 @@ unable to learn that epoch's path component.
 \begin{definition}[View]\label{def:view}
 $\View_\cA$: all values on leaking channels; all ciphertexts visible on the
 network; all log entries (including each epoch's confirmation value $C^x$);
-everything exposed by Definition~\ref{def:compromise}; keys $K^{e'}$ revealed
-through application use (for $e'$ other than the target epoch); and the
-adversary's own randomness.
+everything exposed by Definition~\ref{def:compromise}; the secret parts
+$\Khat^{e'}$ of keys revealed through application use (for $e'$ other than the
+target epoch); and the adversary's own randomness. The pad $G^{e'}$ never leaves the
+endpoints: it is used only inside $C^{e'}$ and is not handed to the application.
 \end{definition}
 
 % =====================================================================
@@ -466,8 +467,8 @@ $R^{x-1}=(R^{x-1}_1,\dots,R^{x-1}_c)$ and $R^0=0$:
 \]
 $K^x=(K^x_{\mathrm{app}}\,\|\,K^x_{\mathrm{mac}}\,\|\,G^x)$ is split into disjoint
 parts. $\Khat^x=(K^x_{\mathrm{app}},K^x_{\mathrm{mac}})$ is the part meant to stay
-secret. $G^x$ is never published; it only masks the confirmation value written to
-the log:
+secret. $G^x$ is never published and never handed to the application; it only masks
+the confirmation value written to the log:
 \[
   C^x \;=\; G^x\oplus \mathrm{H}\bigl(\text{``confirm''}\,\|\,\Khat^x\,\|\,R^x\bigr)_{[1..|G|]} .
 \]
@@ -559,14 +560,16 @@ interaction the whole view stays the same. In detail:
   \item $F^x$ changes only in block $t$ and only on the $\Khat$ coordinates. By
         Corollary~\ref{cor:disjoint} this block appears only in the key $K^e$ and
         in the states $R^y$ with $x\le y<e$; for $e'\ne e$, $\Khat^{e'}$ does not
-        change. Confirmation values: if $y<x$ or $y>e$, no input of $C^y$
+        change, so the secret parts revealed through application use stay the
+        same. Confirmation values: if $y<x$ or $y>e$, no input of $C^y$
         changes. For $y=x+s$ ($0\le s\le t$), $G^y$ contains the $G$ coordinates
         of block $s$ of $h$ (Lemma~\ref{lem:expand}). $\sigma_\delta$ adds to these
         coordinates an adjustment $d_s$ that keeps $C^y$ fixed. $C^{x+s}$ depends
         only on block $s$ and (through the state) on blocks with larger index, so
         the adjustments are computed in the order $s=t,t-1,\dots,0$ and each $d_s$
         depends only on adjustments with larger index. The system is triangular,
-        so the map stays invertible. $G$ coordinates are never published, so these
+        so the map stays invertible. $G$ coordinates are never published and never
+        revealed through application use (Definition~\ref{def:view}), so these
         adjustments appear nowhere else.
   \item States exposed for $y\in E$: by (iii) either $y<x$ or $y>e$. If $y<x$, what
         is exposed depends only on epochs before $x$. If $y>e$, then $y-1\ge x+t$
@@ -639,7 +642,13 @@ Python mirror of the Lean statements held in 754\,000 cases. The threshold-hub
 variant was tested by exhaustive counting over a small finite field with no
 violation. With the v0.4 confirmation value $C^y=G^y\oplus\mathrm{H}(\Khat^y\|R^y)$
 in the view, the theorem was also tested by enumerating every share value over 65
-adversary structures; no violation.
+adversary structures; no violation. In that test the view holds the secret parts of
+the other keys, as in Definition~\ref{def:view}. The scope of the definition was
+tested with \texttt{check/view\_scope.py}, which enumerates every outcome of four toy
+chains with $c=1$ and two epochs (one hidden share in epoch~1, a full leak in
+epoch~2): with $\Khat^1$ in the view the posterior of $\Khat^2$ is uniform in all
+215\,040 views, and with the whole key $K^1=(\Khat^1,G^1)$ in the view it is not
+uniform in 336\,528 of 389\,440 views (Correction~12).
 \end{remark}
 
 % =====================================================================
@@ -1446,7 +1455,9 @@ cannot be closed in principle or are outside this work.
         that sits in the middle in every epoch with a stolen signing key is
         impossible \cite{CCG16}; the answer is detection and revocation.
   \item \textbf{Endpoint.} If the device that sees the plaintext is compromised, that
-        data is exposed.
+        data is exposed. An application that exports a confirmation pad $G^x$, or a
+        whole key $K^x$, leaves the model: Theorem~\ref{thm:main} is stated for a view
+        that holds only the secret parts of the other keys (Definition~\ref{def:view}).
   \item \textbf{Hiding the computation.} The ``fluid circuit'' here is the per-epoch
         re-randomisation of state and shares plus family rotation (proved). Hiding
         the computation itself would require general program obfuscation; it is
