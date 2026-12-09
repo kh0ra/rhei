@@ -1,6 +1,11 @@
-# Reference protocol (v0.4.1)
+# Reference protocol (v0.5)
 
 This is research code and is not for production use (it is not constant time and has no side-channel protection).
+
+The paper is `../fluid_layered_key_establishment_v0_5_en.pdf` (Turkish edition
+`../akiskan_katmanli_model_v0_5.pdf`); numbers in the code refer to it. The
+prototype signs the plaintext share of a path, not the public key and ciphertext of
+messages M1 and M2 (Correction 10 of the paper).
 
 | File | Contents |
 |---|---|
@@ -21,7 +26,7 @@ repository root (setup in `../../rhei/README.md`).
 
 | Command (inside `fluid/proto/`) | Expected |
 |---|---|
-| `../../.venv/bin/python test_scenarios.py` | 21 `[PASS]`, liboqs paths real (about 2.5 minutes) |
+| `../../.venv/bin/python test_scenarios.py` | 21 `[PASS]`, liboqs paths real (2.5 to 4 minutes) |
 | `FLUID_IDEAL=1 python3 test_scenarios.py` | 21 `[PASS]` without liboqs, liboqs families ideal |
 | `python3 ../check/ramp_rank.py` | `RAMP CHECKS PASSED` (rank checks of the ramp variant) |
 | `python3 -I ../check/mlkem_acvp.py ../check/acvp .` | `TOTAL 240/240` (official NIST vectors) |

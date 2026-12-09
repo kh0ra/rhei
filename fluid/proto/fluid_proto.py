@@ -1,8 +1,9 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.4.1)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.5)
 
 RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
-Numbers of definitions, constructions and results refer to the paper of the same version.
+Numbers of definitions, constructions and results refer to the paper of the same version
+(../fluid_layered_key_establishment_v0_5_en.pdf).
 - Paths bound to an ML-KEM parameter set (mlkem.py, FIPS 203) or to one of
   LIBOQS_FAMILIES (FrodoKEM-976-SHAKE, sntrup761, HQC-3, Classic-McEliece-460896;
   liboqs through oqs_components.py) are real path channels (Construction 8.1).
@@ -12,8 +13,13 @@ Numbers of definitions, constructions and results refer to the paper of the same
   channel in both modes.
 - Path messages are signed with the stateful hash-based signatures of hashsig.py when
   both parties have a signer; otherwise authentication (Definition 3.4) is assumed.
+  The signature covers (epoch, path, direction) and the plaintext share with its
+  extension, not the ephemeral public key and the ciphertext as messages M1 and M2 of
+  the paper do (Correction 10); signatures do not enter the adversary's view.
   Hub shares carry the one-time MAC of Construction 5.4. The log (Assumption 3.5) is a
   local list.
+- The threshold and ramp variants (Corollaries 9.3 and 9.4) share the fresh material
+  over abstract authenticated channels (run_epoch_threshold, run_epoch_ramp).
 - Purpose: to make the message flow, the epoch logic, the log and the detection and
   revocation layers runnable and testable.
 """

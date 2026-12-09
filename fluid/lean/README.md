@@ -1,7 +1,9 @@
 # Fluid: Lean 4 proofs (L1, L2, L3, L4; v0.3)
 
 The algebraic core of the formal model of Fluid Layered Key Establishment.
-Mathlib is **not** needed (no imports, compiles in seconds).
+Mathlib is **not** needed (no imports, compiles in seconds). Lemma, construction and
+theorem numbers below refer to the paper `../fluid_layered_key_establishment_v0_5_en.pdf`
+(Turkish edition `../akiskan_katmanli_model_v0_5.pdf`).
 
 RESEARCH CODE; not for production use.
 
