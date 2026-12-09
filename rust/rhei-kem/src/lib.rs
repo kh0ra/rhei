@@ -763,6 +763,25 @@ mod tests {
     }
 
     #[test]
+    fn every_minimal_set_is_tested_even_after_one_was_accepted() {
+        let slots: Vec<Slot> = (0..5u8)
+            .map(|i| Slot {
+                x: i + 1,
+                share: Zeroizing::new([i; 32]),
+                usable: Choice::from(u8::from(i != 1)),
+            })
+            .collect();
+        let mut calls = 0;
+        let (found, _) = first_accepted(&slots, &[1; 5], 3, |_| {
+            calls += 1;
+            Ok(Choice::from(1))
+        })
+        .unwrap();
+        assert!(bool::from(found));
+        assert_eq!(calls, 10);
+    }
+
+    #[test]
     fn the_first_accepted_usable_subset_wins_whatever_comes_later() {
         let slots: Vec<Slot> = (0..5u8)
             .map(|i| Slot {

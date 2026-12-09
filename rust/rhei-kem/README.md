@@ -70,7 +70,8 @@ which is `weights=None` in the reference.
   are the minimal sets of the available families, by size and then lexicographically
   (the order of `minimal_family_sets`), and each candidate is the interpolation at the
   first `k` points of its set.
-- Cost of decapsulation: the search has no cap, exactly as the reference has none. At
+- Cost of decapsulation: the search has no cap. The reference has none either, but it
+  returns at the first set that verifies, while this crate always visits every set. At
   unit weights it visits all `C(a, k)` subsets of the `a` available components. With
   weights it visits the minimal sets among the `a` available families of positive
   weight, at most `C(a, floor(a/2))` of them (Sperner's theorem, see the lemma
@@ -82,8 +83,10 @@ which is `weights=None` in the reference.
   per family of positive weight per visited set. This is meant for small `n`, as in
   the reference: the portfolio has five components, so at most `C(5, 2) = 10` sets. Up
   to 255 shares are accepted, and nothing stops a call such as `n = 40`, `k = 20` at
-  unit weights, which means about 1.4e11 subsets. A cap was left out on purpose,
-  because the two implementations would then disagree on such inputs.
+  unit weights, which means about 1.4e11 subsets. The threshold `k` is read from the
+  ciphertext, so for a ciphertext from an untrusted source pass `policy` (the expected
+  epoch and threshold): it is checked before the search starts. A caller that accepts
+  many families should also bound the number of sets itself.
 
 Public API in short:
 
@@ -108,7 +111,9 @@ The unit-weight functions use `Ciphertext`, `CcaCiphertext` and `Part`, whose bo
 `[u8; 32]`. The weighted functions use `WeightedCiphertext`, `WeightedCcaCiphertext`
 and `WeightedPart`, whose body is a `Vec<u8>` of `32 * w_i` bytes;
 `WeightedPart::default()` is the empty part of a family of weight 0. `unavailable`
-lists indices of components (families) in both. `SharedKey` is 32 bytes, is compared
+lists indices of components (families) in both. In the weighted functions `unavailable`
+and `weights` are both slices of `usize`, so the compiler does not catch a swapped
+pair. `SharedKey` is 32 bytes, is compared
 with `subtle` and is wiped on drop; `Error` names the reason for a failure
 (`UnsupportedLiboqs`, `UnknownComponent`, `InvalidArguments`, `Malformed`,
 `PolicyMismatch`, `NotEnoughComponents`, `Rejected`, `InvalidLength`, `Liboqs`,
@@ -154,13 +159,13 @@ Run inside `rust/rhei-kem`:
 | Command | Expected |
 |---|---|
 | `cargo build` | `Finished` with no warnings |
-| `cargo test` | `test result: ok. 18 passed` (unit), `6 passed` (interop), `16 passed` (combiner), doc-tests `0 passed` |
+| `cargo test` | `test result: ok. 19 passed` (unit), `6 passed` (interop), `16 passed` (combiner), doc-tests `0 passed` |
 | `cargo test --release` | the same counts |
 | `cargo clippy --all-targets` | `Finished` with no warnings |
 | `cargo fmt --check` | no output, exit status 0 |
 
-`cargo test` takes about 25 seconds on an Apple M-series machine, in a debug build and
-in a release build alike: most of it is spent inside liboqs, in the CCA
+`cargo test` takes about 25 seconds in a debug build on an Apple M-series machine and
+about 15 in a release build: most of it is spent inside liboqs, in the CCA
 decapsulations, each of which re-encrypts every candidate set.
 
 `cargo run --release --example timing` is not a test. It measures running times,
@@ -309,7 +314,9 @@ line per case and ends with
 
 What this crate's own code does:
 
-- No branch, early exit or memory access depends on a secret value. GF(2^8)
+- In the share arithmetic and in the search, no branch, early exit or memory access
+  depends on a secret value, apart from the cases listed below under
+  "Secret-dependent control flow that remains". GF(2^8)
   multiplication is shift-and-add with masks and inversion is a fixed exponentiation
   (the Lagrange coefficients only involve the public share indices anyway).
 - Decapsulation visits every minimal set of the available families of positive weight,
@@ -390,7 +397,9 @@ Timing differences that remain, and why they concern public information:
   wrong length is not handed to liboqs and is masked like a failing one; lengths are
   public.
 - Format, policy and availability checks run on public inputs only.
-- Which set of families succeeds no longer changes the work done by this crate. The
+- Which set of families succeeds does not change the sequence of operations of this
+  crate: every set is visited (a unit test counts the visits), and the timing
+  experiment below detected no difference in its cases (b) and (c). The
   Python reference returns at the first set that verifies and skips repeated
   candidates, so its running time reveals which components produced a correct share.
   For honestly generated ciphertexts that is public, except when a component suffers a
@@ -454,8 +463,8 @@ nanoseconds; "cropped" is without the slowest 5%.
 
 What this shows:
 
-- (a), (b) and (c) show no difference in either run: `|t|` is at most 1.57, against
-  the threshold of 4.5.
+- In (a), (b) and (c) no difference was detected in either run: `|t|` is at most 1.57,
+  against the threshold of 4.5.
 - (d) shows a difference in both runs: accepting is 5.3 to 6.4 microseconds slower
   than rejecting, about 0.5% of 1.2 milliseconds, with t between 15 and 28. The method
   does detect a difference of that size in `cca_decaps` at this number of
@@ -466,6 +475,12 @@ What this shows:
   and 0.9 to 2.1 microseconds in (c) (at most 0.2% of 1.2 milliseconds). A search that
   returned at the first subset that verifies would skip nine of the ten interpolations
   and tests in the first class of (b) and of (c).
+- Control for (b) and (c). The example was run once more, with seed 1 and on a loaded
+  machine, against a copy of the crate in which the search returns at the first set
+  that verifies. Without the slowest 5%, (b) gave t = -123.3 (a difference of 3.1
+  microseconds) and (c) gave t = -937.3 (0.72 milliseconds). On all measurements (c)
+  gave t = -52.2, and (b), with outliers from the load, t = -1.44. So the method
+  detects such an early exit, in (b) through the cropped statistic.
 
 What it does not show:
 
@@ -571,7 +586,8 @@ differences:
    `margin_threshold`, `coverage`, `weighted_threshold`), bulletins, signatures, the
    simulation, the Hedge learner and the `BREAK_LOG` side effect of `rhei_encaps`. Only
    the KEM layer is ported.
-2. Types. Epochs are `u64`, and `k` and the weights are `usize`; Python accepts any
+2. Types. `cca_encrypt` takes a message of exactly 32 bytes; the Python function
+   accepts any length. Epochs are `u64`, and `k` and the weights are `usize`; Python accepts any
    integer as an epoch (negative, or above 2^64 - 1). Check values are `[u8; 32]`, the
    CPA tag is `[u8; 16]` and every part has both of its fields, so some inputs that
    Python has to judge cannot be written down here: a tag or check value of another
@@ -614,13 +630,10 @@ differences:
    rejection.
 7. Re-encryption errors abort the CCA search here at the first set, whereas Python
    only meets them for a candidate that passes the check value. Both end in an error.
-8. Sizes walked by the search. `minimal_family_sets` goes through the subsets of the
-   opened families of every size from 1 to their number and keeps the minimal ones.
-   This crate skips a size that cannot hold a minimal set, which changes neither the
-   sets nor their order and leaves exactly size `k` at unit weights, as in version
-   0.2. With many families the two differ in running time only: 255 unit-weight
-   components with `k = 255` are one set here (tested), while the reference walks all
-   smaller sizes first.
+8. Sizes walked by the search: no difference since version 0.3.1 of the reference.
+   Both skip a size that cannot hold a minimal set, which changes neither the sets nor
+   their order and leaves exactly size `k` at unit weights. (Version 0.3 of the
+   reference walked every size; this port is where that was noticed.)
 9. Component names. liboqs matches names without regard to letter case.
    `Component::new` accepts every spelling that liboqs accepts and stores the canonical
    name that liboqs reports (`"ml-kem-768"` gives a component named `ML-KEM-768`), so
