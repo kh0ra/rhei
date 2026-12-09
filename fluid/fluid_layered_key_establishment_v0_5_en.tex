@@ -924,7 +924,11 @@ $\alpha_i$ are nonzero, so it has rank $|S|$, as in
 \cite[Proposition~3.5(a)]{HNDL01}. Fix a linear map that solves the system for every
 right-hand side. The shares on $S$ stay the same; the other shares change, but they
 travel over channels that do not leak, and at hubs the pads are adjusted as in
-Theorem~\ref{thm:main}. The new map is invertible, because the change of the pieces
+Theorem~\ref{thm:main}. The set $S$ may depend on adaptive choices of the adversary.
+The map is defined for each $S$, and it is well defined as a map on outcomes because
+the shifted outcome has the same leak set: the view is unchanged, and $S$ is a
+function of the view and of the adversary's randomness. The new map is invertible,
+because the change of the pieces
 is recovered as in Theorem~\ref{thm:main} and determines the change of the other
 coefficients, so it preserves the uniform measure. The rest of the proof is unchanged.
 
