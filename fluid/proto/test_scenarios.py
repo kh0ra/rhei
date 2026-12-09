@@ -22,6 +22,7 @@ def setup(n=3, m=2, c=2, epochs=40):
     for j in range(m):
         hubs.append(Hub(j, pad_A=[secrets.token_bytes(width + 16) for _ in range(epochs)],
                         pad_B=[secrets.token_bytes(width + 16) for _ in range(epochs)]))
+        hubs[-1].pledge()
     A = PartyState("A", c, [b""] + [bytes(ELL)] * c)
     B = PartyState("B", c, [b""] + [bytes(ELL)] * c)
     return A, B, paths, hubs, adv, log, fam
@@ -156,6 +157,51 @@ def t_hub_audit():
             "share; the ciphertext the receiver got is clean, and a receipt that differs from the commitment "
             "is slashed, bond 500 to 300; a hub that modifies the share before it commits passes the audit "
             f"and is caught only by the tag ({caught})")
+
+def t_attributable_relay():
+    import hashsig
+    A, B, paths, hubs, adv, log, _ = setup(n=2, m=1, c=1)
+    for ch in paths:
+        ch.family_of = lambda i, x: "isogeny"
+    hub = hubs[0]
+    A.signer, B.signer, hub.signer = hashsig.Signer(5), hashsig.Signer(4), hashsig.Signer(2)
+
+    def verdict(entry, **changed):
+        k, epoch, sid, ct_in, vouch, out, receipt = entry
+        given = dict(ct_in=ct_in, vouch=vouch, out=out, receipt=receipt)
+        given.update(changed)
+        return relay_verdict(hub.idx, k, epoch, sid, A.signer.root, hub.signer.root, pledge=hub.pledges[k], **given)
+
+    KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+    honest = hub.relayed[-1]
+    assert KA == KB and verdict(honest) == "innocent"
+    flipped = bytes([honest[5][0] ^ 1]) + honest[5][1:]
+    assert verdict(honest, out=flipped) == "no evidence" and verdict(honest, receipt=None) == "no evidence"
+    assert verdict(honest, vouch=None) == "no evidence" and verdict(honest, out=None) == "no evidence"
+    other_in = bytes([honest[3][0] ^ 1]) + honest[3][1:]
+    second = A.signer.sign(hub_messages(hub.idx, honest[0], honest[1], honest[2], other_in)[0])
+    assert verdict(honest, ct_in=other_in, vouch=second) == "no evidence"
+    adv.tamper[(hub.idx, 2)] = bytes([1]) + bytes((A.c + 1) * ELL - 1)
+    caught = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    cheat = hub.relayed[-1]
+    assert "could not be verified" in caught and A.epoch == B.epoch == 1
+    assert audit_hub(hub, 2, cheat[5], 1.0, b"seed") == "clean" and verdict(cheat) == "guilty"
+    adv.tamper.clear()
+    RA, RB, spent = list(A.R), list(B.R), ""
+    try:
+        while True:
+            at = A.epoch
+            KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+            assert KA == KB and verdict(hub.relayed[-1]) == "innocent"
+            RA, RB = list(A.R), list(B.R)
+    except Abort as e:
+        spent = str(e)
+    assert "exhausted" in spent and A.R == RA and B.R == RB and A.epoch == B.epoch == at
+    return (f"signed relay with a commitment to the pad difference: honest hub innocent; an out modified in "
+            f"transit, a missing signature of the hub or of the sender, and a second in signed by the "
+            f"sender give no evidence; a hub that modifies the share: {caught}, its audit digest is clean "
+            f"and the evidence says guilty; after {len(hub.relayed)} relays the hub signer is spent: {spent}, "
+            f"state and counters unchanged")
 
 def t_window_recovery():
     """c=2: after a compromise, secrecy returns from the first epoch that does not leak."""
@@ -627,7 +673,7 @@ def t_rejected_inputs():
 
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
-              t_active_theft, t_revoke, t_hub_audit, t_window_recovery,
+              t_active_theft, t_revoke, t_hub_audit, t_attributable_relay, t_window_recovery,
               t_signed_paths, t_malformed_signatures, t_commit_rule, t_lost_epochs, t_one_sided_commit,
               t_threshold_drop,
               t_threshold_secrecy,

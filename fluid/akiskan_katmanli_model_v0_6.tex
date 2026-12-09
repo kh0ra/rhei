@@ -86,7 +86,9 @@ olasılığıyla sınırlıdır ve bu, sonradan gelen hiçbir hesap gücüyle bo
 yazıldıktan sonra başarısız olan değişim güvenceye değil epoka mal olur: epok kaybedilir
 ve zincir ilerler. Düğüm paylarını doğrulayan MAC anahtarları yollar üzerinde eşikli
 olarak paylaşılabilir; böylece etiketler yolların kaybına dayanır
-(Önerme~\ref{prop:kappa}). Sürüm 0.2'de v0.1'de taslak olarak bırakılan bütün
+(Önerme~\ref{prop:kappa}). Düğüm iletileri imzalanır ve her düğüm iki şeridinin farkına
+taahhüt verir; böylece değiştirilmiş bir pay aktaran düğümü herkes suçlu çıkarabilir
+(Önerme~\ref{prop:relay}). Sürüm 0.2'de v0.1'de taslak olarak bırakılan bütün
 önermeler kanıtlanmıştır: hesaplamalı gerçekleme ve kalıcılık (§\ref{sec:realize}),
 pay bütünlüğü ve uzlaşma (§\ref{sec:integrity}), dayanıklılık ile gizlilik arasındaki
 sıkı sınır (§\ref{sec:tradeoff}), iki kaynaklı rastgelelik çıkarımı
@@ -109,7 +111,7 @@ kanıtlanamayan her şey §\ref{sec:limits}'te ayrıca listelenmiştir.
 \subsection*{v0.5.2 $\to$ v0.6}
 
 Bu sürüm, §\ref{sec:limits} içinde açık olarak listelenen maddeleri mekanizmalara
-çevirir. İlk ikisi burada anlatılır.
+çevirir. Üçü burada anlatılır.
 
 \paragraph{Yeni: taraf başına bir onay maskesi ve kayıp epoklar.}
 Anahtar bloğu artık iki maske, $G_A$ ve $G_B$, içerir ve $P$ tarafı günlüğe
@@ -143,7 +145,7 @@ Not~\ref{rem:rate} kesirleri $2/3$ ve $1/3$ olur ($0{,}8$ ve $0{,}4$ idi) ve
 Teorem~\ref{thm:integrity} etiketi 19 yerine 22 dilimi kapsar. Elde edilmeyen: her taraf
 bir epokun sonucuna kendi karşılaştırmasından karar verir ve iki karşılaştırma
 ayrışabilir (Önerme~\ref{prop:confirm}(c)); bu, §\ref{sec:limits} içinde listelenir.
-Referans uygulamanın 28 senaryosu vardır; hepsi gerçek bileşenlerle de ideal bileşenlerle
+Referans uygulamanın 29 senaryosu vardır; hepsi gerçek bileşenlerle de ideal bileşenlerle
 de geçer.
 
 \paragraph{Yeni: yolların kaybına dayanan düğüm etiketleri.}
@@ -162,6 +164,22 @@ ifadesini $n\le8$ olan 36 $(n,t_\kappa)$ çifti için sınar (her biri için 502
 ve bir senaryo bir anahtarı 3-de-5 paylaştırır. Referans uygulama anahtar
 paylaştırmasını kendi başına sınar; iki varyantı hâlâ soyut, kimlik doğrulamalı kanallar
 üzerinde çalıştırır. Bedeli yapıda yazılıdır: iki yöndeki şeritler ve iki tarafın ekleri.
+
+\paragraph{Yeni: atfedilebilir aktarım.}
+Düzeltme~18, teslim denetiminin payı değiştiren bir düğümü yakalamadığını ve bir
+uyuşmazlığın düğüme karşı kanıt olmadığını kaydetmişti. Yapı~\ref{con:relay} içinde her
+düğüm günlükte iki şeridinin farkına taahhüt verir, $A$ düğüme gönderdiğini imzalar ve
+düğüm aldığını, ilettiğiyle birlikte imzalar. İmzalı iki şifreli metin ve taahhüt,
+herkesin denetleyebileceği bir delildir: düğüm, tam olarak iki şifreli metnin XOR'u
+taahhüt edilen fark değilse suçludur. Önerme~\ref{prop:relay} şunları kanıtlar: dürüst
+bir düğüm hiçbir zaman suçlu bulunmaz; değiştirilmiş bir payı imzası altında aktaran
+düğüm suçlu bulunur; iletmeme kanıtlanamaz; taahhüt ve imzalar görüşe hiçbir şey eklemez.
+Teorem~\ref{thm:main} kanıtı, eşlemesinin bunları neden koruduğunu söyler. Düğüm yalnızca
+giden şifreli metni değil, şifreli metin çiftini imzalar: yoksa bir gönderici, imzaladığı
+ikinci bir iletiyle dürüst bir düğümü suçlu çıkarabilirdi. Değişen: M3 iletisi,
+Tanım~\ref{def:longterm}, Yapı~\ref{con:audit}, Önerme~\ref{prop:bond} ve
+§\ref{sec:limits} içindeki teslim denetimi maddesi. Bir senaryo imzalı aktarımı ve hükmü
+referans uygulamanın hash tabanlı imzalarıyla yürütür.
 
 \paragraph{Düzeltme 19 (kesme kümesi sonucunda anlaşma koşulu yoktu).}
 Düzeltme~17, Teorem~\ref{thm:main} ifadesine üzerinde anlaşılmış epoklar koşulunu ekledi
@@ -654,7 +672,8 @@ havuzları tutar; düzen \cite{DSKE22} ile aynıdır.
 
 \begin{definition}[Uzun ömürlü sırlar]\label{def:longterm}
 Her tarafın uzun ömürlü sırları imza anahtarı ve kullanılmamış düğüm şeritleridir.
-Anlık durumu, zincir durumu $R$'dir.
+Anlık durumu, zincir durumu $R$'dir. Bir düğümün uzun ömürlü sırları şeritleri ve,
+Yapı~\ref{con:relay} ile, imza anahtarıdır.
 \end{definition}
 
 \begin{definition}[İdeal kanal]\label{def:channel}
@@ -896,7 +915,7 @@ karşılaştırma yapabildiği $(Q,y)$ çiftlerinin sayısı olsun (Tanım~\ref{
 $a\le2(e-x+1)$. $\varepsilon_{\mathrm{conf}}$, bu çiftlerin her biri için, $Q$'nun epok
 $y$'de eşleşmeyen bir karşılaştırma yapması ve karşılaştırmanın başarılı olması
 olasılığını sınırlasın; onay özeti için rastlantısal kehanet modelinde
-$\varepsilon_{\mathrm{conf}}\le2^{-|G|}+q_{\mathrm H}\,2^{-\Hmin}$
+$\varepsilon_{\mathrm{conf}}\le2^{-|G|}+2^{-|\Khat|}+q_{\mathrm H}\,2^{-\Hmin}$
 (Önerme~\ref{prop:confirm}(b)). O hâlde
 \[
   \SD_W\;:=\;\tfrac12\sum_{v,k}\Bigl|\Pr[W,\ \View_\cA=v,\ \Khat^e_P=k]
@@ -920,7 +939,9 @@ tarafların ve düğümlerin bütün rastgele seçimleri (paylar, ekler, şeritl
 sayılar, geçici anahtarlar), saldırganın rastgeleliği ve, $\mathrm H$ rastlantısal
 kehanet olarak modelleniyorsa, ortaya çıkabilecek girdilerdeki değerleri. Döküm $\Omega$
 üzerinde tekdüzedir ve yürütmeyi belirler. Görüş için $V(\omega)$, $W$ üzerinde tanımlı
-olan $\Khat^e_P$ için $K(\omega)$ yazalım. $h$ tanık pay ve $t:=e-x\in[0,c]$ olsun.
+olan $\Khat^e_P$ için $K(\omega)$ yazalım. $h$ tanık pay olsun; her yürütmede, $P$'nin
+onay kaydını yazdığı tek epok $x$ değişiminden alınır ($W$ üzerinde bu, $P$'nin
+kesinleştirdiği değişimdir); $t:=e-x\in[0,c]$ olsun.
 $0\le s\le t$ için, $h$ bir $Q$ tarafının epok $x$ taze malzemesinin parçasıysa ve,
 $s\ge1$ iken, $Q$ epok $x$'i kesinleştiriyorsa $Q$ \emph{$s$. adımda $h$'yi tutar}
 diyelim. Önsav~\ref{lem:expand}, $Q$'nun adımlarına kayıp epoklarında $F=0$ alınarak
@@ -981,7 +1002,10 @@ uyarlanarak seçse de, sızıntı kümeleri, $E$ kümesi ve $h$ seçimi aynıdı
         değişimleri başka paylar ve başka şeritler kullanmıştır.
   \item \emph{Düğüm payı.} $h$ bir düğüm payıysa ağdaki şifreli metinler aynıdır; bu
         şifreli metinlerin fonksiyonu olan teslim denetimi özetleri de
-        (Yapı~\ref{con:audit}) aynıdır. Şeritler görüşte değildir: $\Gamma_j(x)$
+        (Yapı~\ref{con:audit}) aynıdır. Aynısı Yapı~\ref{con:relay} içindeki şerit farkı
+        taahhütleri ve düğüm imzaları için de geçerlidir: eşleme düğümün iki şeridini
+        aynı miktarda kaydırır, dolayısıyla XOR'ları değişmez; imzalar ise şifreli
+        metinler üzerinde hesaplanır. Şeritler görüşte değildir: $\Gamma_j(x)$
         yanlıştır ve Tanım~\ref{def:compromise}(b) gereği onları açacak bir ele geçirme
         $x$'ten önce olmuş olsaydı $\Gamma_j(x)$ doğru olurdu. (ii) gereği alıcı $h$'yi
         gönderildiği gibi almıştır ve $\Auth(x)$ gereği göndericinin kullandığı MAC
@@ -990,9 +1014,9 @@ uyarlanarak seçse de, sızıntı kümeleri, $E$ kümesi ve $h$ seçimi aynıdı
   \item \emph{Uygulamalara verilen anahtarlar.} Sonuç~\ref{cor:disjoint} gereği $F^x$'in
         $t$. bloğu yalnızca epok $e$'nin anahtarlarına girer ve düzeltmeler $G$
         koordinatlarındadır. Dolayısıyla $e'\ne e$ için $\Khat^{e'}$ iki taraf için de
-        değişmez. Epok $e$'de öteki taraf ya kesinleştirmez ve o zaman anahtar üretmez
-        ya da karşılaştırması eşleşendir ve o zaman gizli kısmı $P$'ninkine, yani hedefe
-        eşittir.
+        değişmez. Epok $e$'de öteki taraf ya $h$'yi tutmaz ve o zaman anahtarı $h$'ye bağlı
+        değildir, ya kesinleştirmez ve o zaman anahtar üretmez, ya da karşılaştırması
+        eşleşendir ve o zaman gizli kısmı $P$'ninkine, yani hedefe eşittir.
   \item \emph{Onay değerleri.} Epok $x$'ten önce yazılan bir değer $h$'ye bağlı değildir.
         Epok $e$'den sonra yazılan bir değer $F^x$'e yalnızca indisi $t$'den büyük
         bloklar üzerinden bağlıdır (Önsav~\ref{lem:expand}); eşleme bunları değiştirmez.
@@ -1232,6 +1256,9 @@ durumdan başlayan taraflar aynı anahtarı türetir.
         karşılaştırma en çok $2^{-|G|}+q_{\mathrm H}\,2^{-\Hmin}$ olasılıkla başarılı
         olur. Burada $q_{\mathrm H}$ kehanet sorgu sayısı, $\Hmin$ ise $Q$'nun özet
         girdisi $(\Khat^x_Q,R^x_Q)$'nin saldırgan görüşü altındaki min-entropisidir.
+        Karşılaştırma bunun yerine, (c) içindeki gibi, bir taraf ötekinin tutmadığı taze
+        malzemeyi tuttuğu için eşleşmeyen ise en çok $2^{-|G|}+2^{-|\Khat|}$ olasılıkla
+        başarılı olur.
   \item \textbf{Aynı adım.} Her taraf kendi karşılaştırmasından karar verir; bu yüzden
         bir epok iki taraf için aynı biçimde bitmeyebilir. İki karşılaştırma da eşleşen
         ise iki taraf da kesinleştirir. Tam biri eşleşen ise o taraf kesinleştirir; iki
@@ -1255,7 +1282,10 @@ günlükteki değer ve $Q$'nun maskesiyle belirlenen bir diziye eşit olması de
 günlükteki değer ise ya bir saldırganca seçilmiştir ya da farklı bir girdinin özetini
 içerir. Saldırgan kehaneti $Q$'nun girdisinde sorgulamadıkça o girdinin özeti tekdüzedir
 ve diziden bağımsızdır; eşitlik $2^{-|G|}$ olasılıkla oluşur. Böyle bir sorgunun
-olasılığı ikinci terimle sınırlıdır. (c) $A$ ancak ve ancak $B$'nin değeri $A$'da
+olasılığı ikinci terimle sınırlıdır. (b) içindeki son durumda iki anahtar tekdüze bir
+malzeme bloğu kadar ayrılır; bu blok $\Khat$ koordinatlarında $2^{-|\Khat|}$ olasılıkla
+sıfırdır, değilse iki özet girdisi farklıdır ve özetler bağımsızdır. (c) $A$ ancak ve
+ancak $B$'nin değeri $A$'da
 geçerse, $B$ de ancak ve ancak $A$'nın değeri $B$'de geçerse kesinleştirir; bunlar
 $C^x_B$ ve $C^x_A$ için iki ayrı karşılaştırmadır. Eşleşen karşılaştırmalar başarılıdır
 (Tanım~\ref{def:agreed}). $C^x_B$, anahtar bloğunun $G_A$ koordinatlarına bağlı değildir.
@@ -1884,22 +1914,30 @@ sınırsız bir saldırganın aday payları sınamasına izin verirdi ve dürüs
 bilgi-kuramsal tanık olamazdı. Denetim tek bir kusuru yakalar: taahhüdü teslim
 ettiğinden farklı olan ya da hiçbir şey teslim etmeyen düğüm. Payı taahhütten önce
 değiştiren bir düğüm denetimden geçer; onu alıcıdaki etiket yakalar
-(Teorem~\ref{thm:integrity}) ve bu yalnızca alıcıyı ikna eder. Makbuzun kimliği
+(Teorem~\ref{thm:integrity}) ve bu yalnızca alıcıyı ikna eder. Makbuzun kimliği tek başına
 doğrulanmaz: alıcı ya da düğüm ile alıcı arasındaki ağ bir uyuşmazlık üretebilir; yani
-uyuşmazlık düğüme karşı bir kanıt değildir. Düğümün imzaladığı bir makbuz onu kanıt
-yapardı; bu tanımlanmamıştır.
+uyuşmazlık düğüme karşı bir kanıt değildir. Yapı~\ref{con:relay}, Düzeltme~18'in iki
+boşluğunu da kapatır: oradaki aktarımı düğüm imzalar, dolayısıyla makbuz düğümün kendi
+beyanıdır ve bir payı imzası altında değiştiren düğüm, herkesin denetleyebileceği bir
+delille suçlu bulunur. Denetim özetini korur. Kanıtlanamaz kalan, iletmemedir
+(Önerme~\ref{prop:relay}(c)).
 \end{construction}
 
 \begin{proposition}[Başa baş teminat]\label{prop:bond}\status{Kanıtlı; Sınandı}
 Tur başına ödül $r$, bağımsız denetim olasılığı $p$ ve yakalanınca teminatın tamamı
 kesiliyorsa, her turda bir şifreli metne taahhüt verip başkasını teslim eden ya da hiçbir
 şey teslim etmeyen bir düğümün beklenen kârı ancak ve ancak $\mathsf{B}\ge r(1-p)/p$
-ise pozitif değildir. Hilenin dışsal değeri $V$ ise $r$ yerine $r+V$ alınır. Önerme,
-denetimin yakalamadığı kusurları kapsamaz (Yapı~\ref{con:audit}).
+ise pozitif değildir. Hilenin dışsal değeri $V$ ise $r$ yerine $r+V$ alınır. Aynı sınır,
+$p$ yerine $p_e$ ile, her turda değiştirilmiş bir payı imzası altında aktaran bir düğüm
+için de geçerlidir; burada alıcı Yapı~\ref{con:relay} delilini her turda $p_e$
+olasılıkla sunar ve suçlu hükmü teminatı keser; $p_e=1$ için sınır sıfırdır. Önerme, ne
+denetimin ne de delilin yakaladığı kusurları kapsamaz; iletmemeyi yalnızca denetim,
+alıcının sözüne dayanarak yakalar (Önerme~\ref{prop:relay}(c)).
 \end{proposition}
 \begin{proof}
 Yakalanmadan geçen tur sayısı geometrik dağılımlıdır ve beklentisi $(1-p)/p$'dir.
-Beklenen kazanç $r(1-p)/p$, kayıp $\mathsf{B}$'dir.
+Beklenen kazanç $r(1-p)/p$, kayıp $\mathsf{B}$'dir. Aynı hesap $p_e$ ile geçerlidir:
+Önerme~\ref{prop:relay}(b) gereği delil, sunulduğu her durumda düğümü suçlu çıkarır.
 \end{proof}
 
 \begin{proposition}[Gizli iş birliği tespit edilemez]\label{prop:collusion}\status{Kanıtlı}
@@ -1915,6 +1953,96 @@ dürüst tarafın görüşünü değiştirmez; protokol içinden tespit edilemez
 olması gerektiğini gösterir: Sonuç~\ref{cor:props}(c). İkinci savunma, iş birliğini
 ekonomik olarak kararsız kılmaktır (§\ref{sec:betrayal}).
 \end{remark}
+
+\begin{construction}[Atfedilebilir aktarım]\label{con:relay}
+Düğümlerin, tarafların anahtarları gibi hash tabanlı imza anahtarları vardır.
+\begin{enumerate}
+  \item \emph{Taahhüt.} $j$ düğümünün epok $x$ şeritleri kurulduğunda düğüm günlüğe
+        \[
+          c_{j,x}=\mathrm{H}\bigl(\text{``şerit-farkı''}\,\|\,j\,\|\,x\,\|\,
+          \mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x\bigr)
+        \]
+        değerini yazar.
+  \item \emph{İmzalı aktarım.} $A$,
+        $\mathit{in}_j=(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$ değerini imzasıyla
+        gönderir. Düğüm imzayı denetler,
+        $\mathit{out}_j=\mathit{in}_j\oplus\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x$
+        değerini hesaplar ve $\mathit{in}_j$'yi, $A$'nın imzasını, $\mathit{out}_j$'yi
+        ve $(\mathit{in}_j,\mathit{out}_j)$ çifti üzerindeki kendi imzasını iletir. İki
+        imza da $j$'ye, $x$'e ve oturuma bağlıdır. $B$, geçerli iki imzayı taşımayan bir
+        iletiyi teslim edilmemiş sayar.
+  \item \emph{Hüküm.} \emph{Delil}, aynı $j$, $x$ ve oturum için geçerli iki imzasıyla
+        birlikte $(\mathit{in}_j,\mathit{out}_j)$ çiftidir. Delil ve günlükteki
+        $c_{j,x}$ verildiğinde,
+        $\mathrm{H}(\text{``şerit-farkı''}\|j\|x\|\mathit{in}_j\oplus\mathit{out}_j)\ne c_{j,x}$
+        ise düğüm \emph{suçludur}, değilse \emph{suçsuzdur}. Hükmü herkes hesaplayabilir;
+        hiçbir sır gerekmez. Delil yoksa hüküm yoktur.
+\end{enumerate}
+Düğüm yalnızca $\mathit{out}_j$'yi değil, çifti imzalar: yoksa ikinci ve farklı bir
+$\mathit{in}_j$ imzalayan bir gönderici onu düğümün imzasıyla birleştirip dürüst bir
+düğümü suçlu çıkarabilirdi. Teslim denetimi özetini korur (Yapı~\ref{con:audit}).
+Teorem~\ref{thm:main} için imzalar, bir düğüm payı bakımından (ii) koşulunun son kısmını
+verir: alıcının kabul ettiği bir pay $A$ tarafından imzalanmış ve düğümün imzası altında
+aktarılmıştır; dolayısıyla dürüst bir düğümle, bir imza sahtelenmedikçe, gönderildiği
+gibi ulaşır.
+\end{construction}
+
+\begin{proposition}[Değiştirilmiş bir aktarımın atfı]\label{prop:relay}\status{Kanıtlı; Sınandı}
+Yapı~\ref{con:relay} içinde:
+\begin{enumerate}[label=(\alph*)]
+  \item Dürüst bir düğüm, taraflar ve ağ ne yaparsa yapsın, imzası sahtelenmedikçe
+        hiçbir zaman suçlu bulunmaz.
+  \item Bir düğüm imzası altında, $\mathit{out}_j\ne\mathit{in}_j\oplus\Delta_{j,x}$
+        olan bir çift gönderirse (burada
+        $\Delta_{j,x}=\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x$ taahhüt ettiği
+        farktır), $\mathrm{H}$ çakışmadıkça delil onu suçlu çıkarır. Özellikle payı ya
+        da etiketi değiştiren bir düğüm, alıcı aldığını sunduğunda suçlu bulunur.
+        Tersine, suçsuz hükmü, bir çakışma dışında, düğümün $A$'nın imzaladığı iletiyi
+        aktardığını gösterir.
+  \item Hiçbir şey almayan ya da düğümün imzasını taşımayan bir şey alan bir alıcının
+        delili yoktur: iletmeme kanıtlanamaz.
+  \item Aktarım yapıldıktan sonra taahhütler ve imzalar saldırganın görüşüne hiçbir şey
+        eklemez; Teorem~\ref{thm:main}, \ref{thm:comp} ve~\ref{thm:everlasting}
+        etkilenmez.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) Dürüst bir düğüm $(j,x)$ için bir çifti ancak
+$\mathit{out}_j=\mathit{in}_j\oplus\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x$ ise
+imzalar. Dolayısıyla imzasını taşıyan her çiftte
+$\mathit{in}_j\oplus\mathit{out}_j=\Delta_{j,x}$ olur ve hükümdeki özet taahhüt edilen
+özettir. Bu, $\mathit{in}_j$'nin nasıl ortaya çıktığına bağlı değildir: birkaç ileti
+imzalayan bir gönderici ve $\mathit{in}_j$'yi düğüme giderken değiştiren bir ağ çifti
+değiştirir, iki parçası arasındaki bağıntıyı değil. Başka herhangi bir çiftle delil,
+düğümün sahte bir imzasını gerektirir.
+
+(b) Hüküm, aynı $j$ ve $x$ ile $\mathit{in}_j\oplus\mathit{out}_j\ne\Delta_{j,x}$
+değerini özetler; sonuç $c_{j,x}$'e ancak $\mathrm{H}$ çakışırsa eşittir. $(u\|\tau)$
+değerini $B$ için şifrelemeden önce değiştiren bir düğüm böyle bir çift gönderir. Hüküm
+suçsuz ise, bir çakışma dışında, $\mathit{out}_j=\mathit{in}_j\oplus\Delta_{j,x}$ olur;
+bu, dürüst bir düğümün $A$'nın imzasını taşıyan $\mathit{in}_j$'den hesapladığıdır.
+
+(c) Hüküm yalnızca delil için tanımlıdır ve delil düğümün bir imzasını içerir. İmzayı
+içermeyen bir döküm düğüm olmadan da üretilebilir; bu yüzden hiçbir kural, hiçbir şey
+göndermemiş bir düğümü öyle olduğunu söyleyen bir alıcıdan ayıramaz; bu,
+Önerme~\ref{prop:attrib} gerekçesidir.
+
+(d) Dürüst bir düğüm için $c_{j,x}$, ağdaki iki şifreli metnin XOR'u olan
+$\mathit{in}_j\oplus\mathit{out}_j$'nin fonksiyonudur ve bu şifreli metinler görüştedir
+(Tanım~\ref{def:view}); imzalar şifreli metinler üzerinde hesaplanır.
+Teorem~\ref{thm:main} kanıtında $\sigma_\delta$ eşlemesi bir düğümün iki şeridini aynı
+miktarda kaydırır ve şifreli metinleri korur; dolayısıyla taahhüdü ve imzaları da korur;
+öteki iki teorem görüşü yalnızca o kanıt üzerinden kullanır. Aktarımdan önce taahhüt,
+iki şeridin XOR'unun özetidir: öteki şerit gizli kaldıkça her şerit tek başına, taahhüt
+verildiğinde de tekdüze kalır ve aktarım o XOR'u nasılsa yayımlar. Hiç kullanılmayan
+şeritlere verilen bir taahhüt, hiçbir paya ve hiçbir anahtara girmeyen dizilerle
+ilgilidir; ele geçirilmiş bir düğüm ise paylarını taahhüt olsa da olmasa da sızdırır.
+\end{proof}
+\status{Sınandı}: §\ref{sec:protocol} içindeki bir senaryo imzalı aktarımı referans
+uygulamanın hash tabanlı imzalarıyla yürütür. Dürüst düğüm her aktarımda suçsuzdur; payı
+değiştiren bir düğüm etiketle reddedilir, teslim denetiminden geçer ve suçlu bulunur;
+yolda değiştirilmiş bir $\mathit{out}_j$, eksik bir imza ve göndericinin imzaladığı
+ikinci bir $\mathit{in}_j$ delil oluşturmaz.
 
 % =====================================================================
 \section{İhanet ödülü}\label{sec:betrayal}
@@ -2057,11 +2185,15 @@ Not~\ref{rem:record}'daki kayıt sorunu geri gelir.
   \item[M1] Her yol $i$, iki yön: imzalı $(x,i,\mathit{pk}^{x}_{i},\nu)$.
   \item[M2] Her yol $i$, iki yön: imzalı
         $(x,i,\mathit{ct},(s^x_i\,\|\,e^x_i)\oplus\mathsf{PRG}(k))$.
-  \item[M3] Her düğüm $j$: $A\to j$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$;
-        $j\to B$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$.
+  \item[M3] Her düğüm $j$: $A\to j$: $A$'nın imzaladığı
+        $\mathit{in}_j=(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$; $j\to B$: $A$'nın
+        imzasıyla birlikte $\mathit{in}_j$ ve $j$ düğümünün $\mathit{in}_j$ ile birlikte
+        imzaladığı $\mathit{out}_j=(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$
+        (Yapı~\ref{con:relay}).
   \item[M4] Günlük: her $P$ tarafı için bir kayıt,
         $(x,P,\text{karşı},\mathit{sid},C^x_P)$; teslim
-        denetimi açıksa düğümün M3 şifreli metninin özeti; ihbar mekanizması açıksa
+        denetimi açıksa düğümün M3 şifreli metninin özeti; her düğümün şerit farkına
+        verdiği $c_{j,x}$ taahhüdü (Yapı~\ref{con:relay}); ihbar mekanizması açıksa
         pay ve anahtar taahhütleri.
 \end{enumerate}
 
@@ -2094,7 +2226,12 @@ görüşüne girmez (Düzeltme~10). Dolayısıyla gerçek bir yol epok başına 
 kullanımlık imzaya mal olur: her taraf için iki (alıcı olarak bir M1, gönderici olarak
 bir M2); ideal bir yol ikiye mal olur. Yüksekliği~7 olan bir imzalayıcının 128 tek
 kullanımlık anahtarı vardır; imzalayıcı tükendiğinde değişim, durum değişmeden iptal
-edilir. ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3
+edilir. İki tarafın ve bir düğümün imzalayıcısı varken $A$, $\mathit{in}_j$'yi, düğüm
+ise $(\mathit{in}_j,\mathit{out}_j)$ çiftini imzalar (her biri için bir tek kullanımlık
+imza daha) ve imzalayıcısı tükenen bir düğüm değişimi aynı biçimde iptal eder. Düğüm,
+şeritler kurulurken şerit farklarına taahhüt verir. Referans uygulama bir düğümün şerit
+dilimlerini kullanım sırasıyla numaralar, çünkü iptal edilen bir değişim bir dilim
+tüketir, ve her dilime taahhüt verir. ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3
 ya da Classic-McEliece-460896 ailesine bağlı yollar \emph{gerçektir}: alıcı her epokta
 o aileden taze bir anahtar üretir, gönderici kapsüller, pay $\mathrm{SHAKE256}(K)$ ile
 maskelenir, alıcı açar ve geçici gizli anahtarı siler. ML-KEM için \texttt{mlkem.py}
@@ -2110,8 +2247,9 @@ Yol, yön ve epok başına
 geçici açık anahtar ve şifreli metin FrodoKEM-976-SHAKE için 15\,632 ve 15\,792,
 sntrup761 için 1\,158 ve 1\,039, HQC-3 için 4\,514 ve 8\,978, Classic-McEliece-460896
 için 524\,160 ve 156 bayttır; sonuncusunun anahtar üretimi sınama makinesinde yaklaşık
-0,8~s sürdü; 28 senaryonun gerçek bileşenlerle bir çalıştırması aynı makinede, makinede
-başka işler de çalışırken 248~s sürdü. Benzetimde iki taraf tek bir işlev çağrısı içinde
+0,8~s sürdü; senaryolar gerçek bileşenlerle, bu sürümün üç kısmının her birinden sonra
+birer kez çalıştırıldı: 27, 28 ve 29 senaryo aynı makinede, makinede başka işler de
+çalışırken 279~s, 248~s ve 342~s sürdü. Benzetimde iki taraf tek bir işlev çağrısı içinde
 davranır: bir onay uyuşmazlığında her taraf kendi karşılaştırmasının verdiği adımı atar
 ve çağrı kayıp epoku bildirir; bir değişime katılmamış bir taraf günlüğü okuduğunda kayıp
 epok adımını atar. Eşikli ve rampa varyantları soyut, kimlik doğrulamalı kanallar üzerinde çalışır;
@@ -2132,6 +2270,7 @@ Edilgen durum hırsızlığı & Tek kaydedilmemiş yol tahmini boşa çıkarıyo
 Etkin taklit & Günlük alarmı; $A$ günlüğü okuyana kadar sayaç uyuşmazlığı; sonra $A$ epoku kaybediyor, 2 epok iki taraf için de kaybediliyor ve sonraki değişim uzlaşıyor \\
 Eşikli iptal (2 oy) & Tek oy yetmiyor; ikinci oyla esirgeme \\
 Teslim denetimi & Taahhüt, alıcının aldığı şifreli metnin özeti; uyuşmazlık teminatı kesiyor; payı taahhütten önce değiştiren düğüm denetimden geçiyor ve etiketle yakalanıyor \\
+İmzalı aktarım ve şerit farkına taahhüt (Yapı~\ref{con:relay}) & Dürüst düğüm: suçsuz. Payı değiştiren düğüm: etiket reddediyor, denetim özeti temiz, delil suçlu diyor. Yolda değiştirilmiş bir çıkış, eksik bir imza ya da göndericinin imzaladığı ikinci bir giriş: delil yok. Tükenmiş düğüm imzalayıcısı: iptal, durum aynı \\
 $c=2$ ile iyileşme & Tam sızıntı epokunda açık; sonraki epokta kapalı \\
 İmzalı yolda bit değiştirme & İmza reddediyor, durum korunuyor \\
 Biçimi bozuk imza (boş, kısaltılmış, yanlış biçimli) & Doğrulama reddediyor (Düzeltme 8) \\
@@ -2242,15 +2381,20 @@ kapanamaz ya da bu çalışmanın dışındadır.
         kesinleştirir (Önerme~\ref{prop:confirm}(c)). Sonucu günlüğün bir fonksiyonu
         yapan bir kural, örneğin karşılaştırmanın sonucunu taşıyan ikinci bir kayıt,
         tanımlanmamıştır. \status{Açık}
-  \item \textbf{Teslim denetimi.} Denetim, payı değiştiren bir düğümü yakalamaz ve bir
-        uyuşmazlık düğüme karşı kanıt değildir; düğümün imzaladığı bir makbuz gerekir
-        (Yapı~\ref{con:audit}). \status{Açık}
+  \item \textbf{Aktarım kusurlarının atfı.} Değiştirilmiş bir payı imzası altında
+        aktaran bir düğüm, herkesin denetleyebileceği bir delille suçlu bulunur
+        (Yapı~\ref{con:relay}, Önerme~\ref{prop:relay}); bu, Düzeltme~18'in iki noktasını
+        çözer. İletmeme atfedilemez: hiçbir şey göndermeyen ya da imzasını taşıyan hiçbir
+        şey göndermeyen bir düğüm delil bırakmaz ve Yapı~\ref{con:audit} denetimi bunu
+        yalnızca alıcının sözüne dayanarak yakalar. İletmemenin kanıtı, iki tarafın
+        dışında bir teslim tanığı gerektirirdi; bu tanımlanmamıştır. \status{Açık}
   \item \textbf{Gerçek KEM.} Referans uygulamadaki beş yol ailesi gerçek KEM'dir:
         resmî vektörlerle doğrulanmış ML-KEM ile liboqs üzerinden FrodoKEM,
         sntrup761, HQC ve Classic McEliece. Hiçbiri sabit zamanlı değildir ya da yan
         kanallara karşı korunmaz. Bir izojeni ailesinin gerçeklemesi yoktur: izojeni
         yuvasına bağlı bir yol her kipte ideal kanaldır. İmzalar gerçektir (hash
-        tabanlı) ve M1 ile M2 iletilerini kapsar (Düzeltme~10).
+        tabanlı) ve M1 ile M2 iletilerini (Düzeltme~10), bir düğümün imzalayıcısı varken
+        M3 düğüm iletilerini de kapsar (Yapı~\ref{con:relay}).
   \item \textbf{Maliyet.} Gerçek aileler boyut ve hız bakımından çok farklıdır: bir
         Classic McEliece yolu her yön ve epok için 524\,160 baytlık bir geçici açık
         anahtar ve yaklaşık 0,8~s anahtar üretimi gerektirir (§\ref{sec:protocol}).

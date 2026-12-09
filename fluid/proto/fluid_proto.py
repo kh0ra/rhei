@@ -189,10 +189,23 @@ class Hub:
     pad_A: list = field(default_factory=list)   # pad pre-shared with A
     pad_B: list = field(default_factory=list)   # pad pre-shared with B
     commits: dict = field(default_factory=dict)
+    signer: object = None
+    pledges: list = field(default_factory=list)
+    relayed: list = field(default_factory=list)
+    used: int = 0
 
-    def relay(self, epoch, ct_from_A, adv: Adversary):
+    def pledge(self):
+        self.pledges = [h("pad-difference", self.idx, k, xor(a, b))
+                        for k, (a, b) in enumerate(zip(self.pad_A, self.pad_B))]
+
+    def relay(self, epoch, ct_from_A, adv: Adversary, sid="", vouch=None, sender_root=None):
         """DSKE-style relay: decrypt with A's pad, re-encrypt with B's pad."""
+        slice_index = self.used
+        signed_in, signed_out = hub_messages(self.idx, slice_index, epoch, sid, ct_from_A)
+        if sender_root is not None and not hashsig.verify(sender_root, signed_in, vouch):
+            raise Abort(f"hub {self.idx} refuses a message without the sender's signature (epoch {epoch})")
         pa, pb = self.pad_A.pop(0), self.pad_B.pop(0)
+        self.used += 1
         adv.view.append(("net", self.idx, epoch, ct_from_A))   # network eavesdropper
         plain = xor(ct_from_A, pa)                              # u || tag
         u, tag = plain[:-16], plain[-16:]
@@ -205,7 +218,11 @@ class Hub:
         out = xor(u + tag, pb)                                  # the tag is inside the pad as well
         self.commits[epoch] = h(out)          # commitment to the ciphertext sent on to B
         adv.view.append(("net", self.idx, epoch, out))
-        return out, pb
+        receipt = None
+        if self.signer is not None:
+            receipt = _sign(self.signer, signed_out + out, f"hub {self.idx} (epoch {epoch})")
+        self.relayed.append((slice_index, epoch, sid, ct_from_A, vouch, out, receipt))
+        return out, pb, receipt
 
 # ------------------------------------------------------------------ log (append-only)
 class Log:
@@ -336,7 +353,14 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
         u = secrets.token_bytes(width)
         tag = mac(kappas_A[j], h(j, x) + u).to_bytes(16, "big")
         ct = xor(u + tag, hub.pad_A[0])                         # v0.2: the tag is encrypted
-        out, pb = hub.relay(x, ct, adv)
+        signed_in, signed_out = hub_messages(hub.idx, hub.used, x, sid, ct)
+        vouch = None
+        if signed and hub.signer is not None:
+            vouch = _sign(A.signer, signed_in, f"hub {j} (epoch {x}, in)")
+        out, pb, receipt = hub.relay(x, ct, adv, sid, vouch, A.signer.root if vouch is not None else None)
+        if hub.signer is not None and not (hashsig.verify(hub.signer.root, signed_out + out, receipt)
+                                           and (vouch is None or hashsig.verify(A.signer.root, signed_in, vouch))):
+            raise Abort(f"hub {j} signature invalid (epoch {x})")
         plain = xor(out, pb)
         u_b, tag_b = plain[:width], plain[width:]
         if mac(kappas[j], h(j, x) + u_b).to_bytes(16, "big") != tag_b:
@@ -371,6 +395,18 @@ def audit_hub(hub: Hub, epoch, received_wire, p_draw: float, seed: bytes, slash=
         hub.bond -= slash
         return "slashed"
     return "clean"
+
+def hub_messages(hub_idx, slice_index, epoch, sid, ct_in):
+    context = h("hub", hub_idx, slice_index, epoch, sid)
+    return b"M3in" + context + ct_in, b"M3out" + context + h(ct_in)
+
+def relay_verdict(hub_idx, slice_index, epoch, sid, sender_root, hub_root, ct_in, vouch, out, receipt, pledge):
+    if not (isinstance(ct_in, bytes) and isinstance(out, bytes)):
+        return "no evidence"
+    signed_in, signed_out = hub_messages(hub_idx, slice_index, epoch, sid, ct_in)
+    if not (hashsig.verify(sender_root, signed_in, vouch) and hashsig.verify(hub_root, signed_out + out, receipt)):
+        return "no evidence"
+    return "innocent" if h("pad-difference", hub_idx, slice_index, xor(ct_in, out)) == pledge else "guilty"
 
 def check_fork(log: Log, party: str, my_sessions: set, upto: int):
     """The party looks for records in its own name that it did not write."""

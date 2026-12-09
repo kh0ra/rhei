@@ -76,7 +76,9 @@ masks its confirmation value with a pad of its own, and an exchange that fails a
 confirmation value was written costs the epoch instead of the guarantee: the epoch is
 lost and the chain moves on. The MAC keys that authenticate the hub shares can be shared
 over the paths with a threshold, so that the tags survive the loss of paths
-(Proposition~\ref{prop:kappa}). Version 0.2 proved every statement left as a
+(Proposition~\ref{prop:kappa}). Hub messages are signed and every hub commits to the
+difference of its two pads, so that anyone can convict a hub that relays a modified share
+(Proposition~\ref{prop:relay}). Version 0.2 proved every statement left as a
 sketch in v0.1: computational realisation and everlasting secrecy
 (§\ref{sec:realize}), share integrity and agreement (§\ref{sec:integrity}), a
 tight bound between robustness and secrecy (§\ref{sec:tradeoff}), two-source
@@ -100,7 +102,7 @@ listed separately in §\ref{sec:limits}.
 \subsection*{v0.5.2 $\to$ v0.6}
 
 This version turns items that §\ref{sec:limits} listed as open into mechanisms. The
-first two are described here.
+three are described here.
 
 \paragraph{New: one confirmation pad per party, and lost epochs.}
 The key block now holds two pads, $G_A$ and $G_B$, and party $P$ writes
@@ -135,7 +137,7 @@ Remark~\ref{rem:rate} become $2/3$ and $1/3$ (they were $0.8$ and $0.4$), and th
 Theorem~\ref{thm:integrity} covers 22 chunks instead of 19. Not achieved: each party
 decides the outcome of an epoch from its own comparison, and the two comparisons can
 differ (Proposition~\ref{prop:confirm}(c)); this is listed in §\ref{sec:limits}. The
-reference implementation has 28 scenarios; they pass with real components and with ideal
+reference implementation has 29 scenarios; they pass with real components and with ideal
 ones.
 
 \paragraph{New: hub tags that survive lost paths.}
@@ -155,6 +157,23 @@ $n\le8$ (502 sets of extensions each), and a scenario shares a key 3-of-5. The r
 implementation tests the key sharing on its own; it still runs the two variants over
 abstract authenticated channels. The cost is stated in the construction: pads in both
 directions and extensions from both parties.
+
+\paragraph{New: attributable relay.}
+Correction~18 recorded that the delivery audit does not detect a hub that modifies a
+share and that a mismatch is not a proof against the hub. In Construction~\ref{con:relay}
+every hub commits, in the log, to the difference of its two pads, $A$ signs what it sends
+to the hub, and the hub signs what it received together with what it sends on. The two
+signed ciphertexts and the commitment are evidence that anyone can check: the hub is
+guilty exactly if the XOR of the two ciphertexts is not the committed difference.
+Proposition~\ref{prop:relay} proves that an honest hub is never convicted, that a hub
+which relays a modified share under its signature is, that omission cannot be proved,
+and that the commitment and the signatures add nothing to the view; the proof of
+Theorem~\ref{thm:main} says why its map keeps them. The hub signs the pair of
+ciphertexts, not the outgoing one alone: otherwise a sender could convict an honest hub
+with a second signed message. Changed: message M3, Definition~\ref{def:longterm},
+Construction~\ref{con:audit}, Proposition~\ref{prop:bond} and the item on the delivery
+audit in §\ref{sec:limits}. A scenario runs the signed relay and the verdict with the
+hash-based signatures of the reference implementation.
 
 \paragraph{Correction 19 (the cut-set corollary lacked the agreement hypothesis).}
 Correction~17 added the hypothesis of agreed epochs to Theorem~\ref{thm:main} and listed
@@ -664,7 +683,8 @@ $B$; the arrangement is that of \cite{DSKE22}.
 
 \begin{definition}[Long-term secrets]\label{def:longterm}
 Each party's long-term secrets are its signing key and its unused hub pads. Its
-ephemeral state is the chain state $R$.
+ephemeral state is the chain state $R$. The long-term secrets of a hub are its pads and,
+with Construction~\ref{con:relay}, its signing key.
 \end{definition}
 
 \begin{definition}[Ideal channel]\label{def:channel}
@@ -909,7 +929,7 @@ $Q$ can make an unmatched comparison in epoch $y$ (Definition~\ref{def:agreed});
 $a\le2(e-x+1)$. Let $\varepsilon_{\mathrm{conf}}$ bound, for each of these pairs, the
 probability that $Q$ makes an unmatched comparison in epoch $y$ and the comparison
 succeeds; in the random oracle model for the confirmation hash,
-$\varepsilon_{\mathrm{conf}}\le2^{-|G|}+q_{\mathrm H}\,2^{-\Hmin}$
+$\varepsilon_{\mathrm{conf}}\le2^{-|G|}+2^{-|\Khat|}+q_{\mathrm H}\,2^{-\Hmin}$
 (Proposition~\ref{prop:confirm}(b)). Then
 \[
   \SD_W\;:=\;\tfrac12\sum_{v,k}\Bigl|\Pr[W,\ \View_\cA=v,\ \Khat^e_P=k]
@@ -932,7 +952,9 @@ of the honest parties and hubs (shares, extensions, pads, nonces, ephemeral keys
 randomness of the adversary and, if $\mathrm H$ is modelled as a random oracle, its
 values on the inputs that can occur. The outcome is uniform on $\Omega$ and determines
 the run. Write $V(\omega)$ for the view and $K(\omega)$ for $\Khat^e_P$, which is defined
-on $W$. Let $h$ be the witness share and $t:=e-x\in[0,c]$. A party $Q$ \emph{holds $h$ at
+on $W$. Let $h$ be the witness share, taken in every run from the one exchange of epoch
+$x$ in which $P$ writes its confirmation record (on $W$ this is the exchange that $P$
+commits), and let $t:=e-x\in[0,c]$. A party $Q$ \emph{holds $h$ at
 step $s$}, for $0\le s\le t$, if $h$ is part of its fresh material of epoch $x$ and, when
 $s\ge1$, $Q$ commits epoch $x$. By Lemma~\ref{lem:expand}, applied to the steps of $Q$
 with $F=0$ in its lost epochs, the key block of such a party in epoch $x+s$ contains
@@ -996,7 +1018,11 @@ chooses adaptively.
         epoch $x$ that were aborted used other shares and other pads.
   \item \emph{Hub share.} If $h$ is a hub share, the network ciphertexts are the same,
         and so are the digests of the delivery audit (Construction~\ref{con:audit}),
-        which are functions of these ciphertexts. The pads are not in the view:
+        which are functions of these ciphertexts. The same holds for the commitments to
+        the pad differences and for the hub signatures of Construction~\ref{con:relay}:
+        the map shifts both pads of the hub by the same amount, so their XOR does not
+        change, and the signatures are computed on the ciphertexts. The pads are not in
+        the view:
         $\Gamma_j(x)$ is false, and by Definition~\ref{def:compromise}(b) a compromise
         before $x$ that exposed them would have made $\Gamma_j(x)$ true. By (ii) the
         receiver got $h$ as it was sent, and by $\Auth(x)$ it holds the MAC key that the
@@ -1005,8 +1031,9 @@ chooses adaptively.
   \item \emph{Keys given to applications.} By Corollary~\ref{cor:disjoint} block $t$ of
         $F^x$ enters only keys of epoch $e$, and the adjustments lie on $G$ coordinates.
         So $\Khat^{e'}$ is unchanged for $e'\ne e$ and for both parties. In epoch $e$ the
-        other party either does not commit, and then outputs no key, or its comparison is
-        matched, and then its secret part equals that of $P$, the target.
+        other party does not hold $h$, and then its key does not depend on $h$; or it
+        does not commit, and then it outputs no key; or its comparison is matched, and
+        then its secret part equals that of $P$, the target.
   \item \emph{Confirmation values.} A value written before epoch $x$ does not depend on
         $h$. A value written after epoch $e$ depends on $F^x$ only through blocks with
         index larger than $t$ (Lemma~\ref{lem:expand}), which the map does not change.
@@ -1250,7 +1277,9 @@ Parties starting from the same state derive the same key.
         an adversary made different. Then the comparison succeeds with probability at
         most $2^{-|G|}+q_{\mathrm H}\,2^{-\Hmin}$, where $q_{\mathrm H}$ is the number of
         oracle queries and $\Hmin$ is the min-entropy of the hash input
-        $(\Khat^x_Q,R^x_Q)$ of $Q$ given the adversary's view.
+        $(\Khat^x_Q,R^x_Q)$ of $Q$ given the adversary's view. If instead the comparison
+        is unmatched because one party holds fresh material that the other does not
+        hold, as in (c), it succeeds with probability at most $2^{-|G|}+2^{-|\Khat|}$.
   \item \textbf{Same step.} Each party decides from its own comparison, so an epoch need
         not end in the same way for both. If both comparisons are matched, both parties
         commit. If exactly one is matched, that party commits; this is the case when the
@@ -1273,7 +1302,10 @@ $Q$ equals a string that is fixed by the logged value and the pad of $Q$, and th
 value either was chosen by an adversary or contains the hash of a different input. Unless
 the adversary queries the oracle at the input of $Q$, the hash of that input is uniform
 and independent of the string, and equality has probability $2^{-|G|}$. The probability of
-such a query is bounded by the second term. (c) $A$ commits if and only if the value of
+such a query is bounded by the second term. In the last case of (b) the two keys differ
+by a block of uniform material; it vanishes on the $\Khat$ coordinates with probability
+$2^{-|\Khat|}$, and otherwise the two hash inputs differ and the hashes are independent.
+(c) $A$ commits if and only if the value of
 $B$ passes at $A$, and $B$ commits if and only if the value of $A$ passes at $B$; these
 are two comparisons, of $C^x_B$ and of $C^x_A$. Matched comparisons succeed
 (Definition~\ref{def:agreed}). $C^x_B$ does not depend on the $G_A$ coordinates of the
@@ -1913,9 +1945,13 @@ an honest hub could no longer be an information-theoretic witness. The audit det
 one fault only: a hub whose commitment differs from what it delivered, or that
 delivered nothing. A hub that modifies the share before it commits passes the audit;
 it is caught by the tag at the receiver (Theorem~\ref{thm:integrity}), which convinces
-the receiver and no one else. The receipt is not authenticated: the receiver, or the
-network between hub and receiver, can produce a mismatch, so a mismatch is not a proof
-against the hub. A receipt signed by the hub would make it one; this is not specified.
+the receiver and no one else. On its own the receipt is not authenticated: the receiver,
+or the network between hub and receiver, can produce a mismatch, so a mismatch is not a
+proof against the hub. Construction~\ref{con:relay} closes both gaps of Correction~18:
+its relay is signed by the hub, so the receipt is the hub's own statement, and a hub that
+modifies a share under its signature is convicted by evidence that anyone can check. The
+audit keeps its digest. What remains unprovable is omission
+(Proposition~\ref{prop:relay}(c)).
 \end{construction}
 
 \begin{proposition}[Break-even bond]\label{prop:bond}\status{Proved; Tested}
@@ -1923,12 +1959,18 @@ With reward $r$ per round, independent audit probability $p$ and the whole bond
 slashed on detection, a hub that in every round commits to one ciphertext and delivers
 another, or nothing, has non-positive expected profit if and only if
 $\mathsf{B}\ge r(1-p)/p$. If cheating has external value $V$, replace $r$ by $r+V$. The
-proposition does not cover faults that the audit does not detect
-(Construction~\ref{con:audit}).
+same bound holds, with $p_e$ in place of $p$, for a hub that in every round relays a
+modified share under its signature, when the receiver presents the evidence of
+Construction~\ref{con:relay} with probability $p_e$ in every round and a guilty verdict
+slashes the bond; for $p_e=1$ the bound is zero. The proposition does not cover faults
+that neither the audit nor the evidence detects; omission is detected by the audit only,
+on the word of the receiver (Proposition~\ref{prop:relay}(c)).
 \end{proposition}
 \begin{proof}
 The number of rounds before detection is geometric with mean $(1-p)/p$. The
-expected gain is $r(1-p)/p$ and the loss is $\mathsf{B}$.
+expected gain is $r(1-p)/p$ and the loss is $\mathsf{B}$. The same computation applies
+with $p_e$: by Proposition~\ref{prop:relay}(b) the evidence convicts whenever it is
+presented.
 \end{proof}
 
 \begin{proposition}[Covert collusion is undetectable]\label{prop:collusion}\status{Proved}
@@ -1944,6 +1986,97 @@ Proposition~\ref{prop:collusion} shows that the first line of defence must be th
 absence of sufficiency rather than detection: Corollary~\ref{cor:props}(c). The
 second line is to make collusion economically unstable (§\ref{sec:betrayal}).
 \end{remark}
+
+\begin{construction}[Attributable relay]\label{con:relay}
+Hubs have signing keys, hash-based like those of the parties.
+\begin{enumerate}
+  \item \emph{Commitment.} When the pads of hub $j$ for epoch $x$ are established, the
+        hub writes
+        \[
+          c_{j,x}=\mathrm{H}\bigl(\text{``pad-difference''}\,\|\,j\,\|\,x\,\|\,
+          \mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x\bigr)
+        \]
+        to the log.
+  \item \emph{Signed relay.} $A$ sends
+        $\mathit{in}_j=(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$ with its signature. The
+        hub checks the signature, computes
+        $\mathit{out}_j=\mathit{in}_j\oplus\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x$
+        and sends on $\mathit{in}_j$, the signature of $A$, $\mathit{out}_j$ and its own
+        signature on the pair $(\mathit{in}_j,\mathit{out}_j)$. Both signatures are bound
+        to $j$, $x$ and the session. $B$ treats a message without the two valid
+        signatures as not delivered.
+  \item \emph{Verdict.} The \emph{evidence} is the pair $(\mathit{in}_j,\mathit{out}_j)$
+        with the two signatures, valid for the same $j$, $x$ and session. Given the
+        evidence and $c_{j,x}$ from the log, the hub is \emph{guilty} if
+        $\mathrm{H}(\text{``pad-difference''}\|j\|x\|\mathit{in}_j\oplus\mathit{out}_j)\ne c_{j,x}$
+        and \emph{innocent} otherwise. Anyone can compute the verdict; it needs no
+        secret. Without the evidence there is no verdict.
+\end{enumerate}
+The hub signs the pair and not $\mathit{out}_j$ alone: otherwise a sender that signs a
+second, different $\mathit{in}_j$ could combine it with the signature of the hub and
+convict an honest hub. The delivery audit keeps its digest
+(Construction~\ref{con:audit}). For Theorem~\ref{thm:main} the signatures give the last
+clause of its hypothesis (ii) for a hub share: a share that the receiver accepts was
+signed by $A$ and relayed under the signature of the hub, so with an honest hub it
+arrives as it was sent unless a signature is forged.
+\end{construction}
+
+\begin{proposition}[Attribution of a modified relay]\label{prop:relay}\status{Proved; Tested}
+In Construction~\ref{con:relay}:
+\begin{enumerate}[label=(\alph*)]
+  \item An honest hub is never found guilty, whatever the parties and the network do,
+        unless its signature is forged.
+  \item If a hub sends, under its signature, a pair with
+        $\mathit{out}_j\ne\mathit{in}_j\oplus\Delta_{j,x}$, where
+        $\Delta_{j,x}=\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x$ is the difference
+        that it committed to, the evidence convicts it unless $\mathrm{H}$ collides. In
+        particular a hub that changes the share or the tag is convicted when the receiver
+        presents what it received. Conversely an innocent verdict shows, up to a
+        collision, that the hub relayed the message that $A$ signed.
+  \item A receiver that got nothing, or got something without the signature of the hub,
+        has no evidence: omission cannot be proved.
+  \item Once the relay has taken place, the commitments and the signatures add nothing to
+        the view of the adversary, and Theorems~\ref{thm:main}, \ref{thm:comp}
+        and~\ref{thm:everlasting} are unaffected.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) An honest hub signs a pair for $(j,x)$ only if
+$\mathit{out}_j=\mathit{in}_j\oplus\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x$. So
+every pair that carries its signature has $\mathit{in}_j\oplus\mathit{out}_j=\Delta_{j,x}$,
+and the hash in the verdict is the committed one. This does not depend on how
+$\mathit{in}_j$ came about: a sender that signs several messages and a network that
+alters $\mathit{in}_j$ on its way to the hub change the pair, not the relation between
+its two parts. Evidence with any other pair needs a forged signature of the hub.
+
+(b) The verdict hashes $\mathit{in}_j\oplus\mathit{out}_j\ne\Delta_{j,x}$ with the same
+$j$ and $x$; the result equals $c_{j,x}$ only if $\mathrm{H}$ collides. A hub that
+changes $(u\|\tau)$ before it encrypts for $B$ sends such a pair. If the verdict is
+innocent then, up to a collision, $\mathit{out}_j=\mathit{in}_j\oplus\Delta_{j,x}$, which
+is what an honest hub computes from the $\mathit{in}_j$ that carries the signature of
+$A$.
+
+(c) The verdict is defined for evidence only, and evidence contains a signature of the
+hub. A transcript without it can be produced without the hub, so no rule can tell a hub
+that sent nothing from a receiver that says so; this is the argument of
+Proposition~\ref{prop:attrib}.
+
+(d) For an honest hub $c_{j,x}$ is a function of $\mathit{in}_j\oplus\mathit{out}_j$,
+the XOR of two ciphertexts on the network, which are in the view
+(Definition~\ref{def:view}); the signatures are computed on the ciphertexts. In the proof
+of Theorem~\ref{thm:main} the map $\sigma_\delta$ shifts both pads of a hub by the same
+amount and keeps the ciphertexts, so it keeps the commitment and the signatures; the
+other two theorems use the view only through that proof. Before the relay the commitment
+is a hash of the XOR of two pads: each pad alone stays uniform given it as long as the
+other is secret, and the relay publishes that XOR in any case. A commitment to pads that
+are never used concerns strings that enter no share and no key, and a compromised hub
+leaks its shares with or without the commitment.
+\end{proof}
+\status{Tested}: a scenario of §\ref{sec:protocol} runs the signed relay with the
+hash-based signatures of the reference implementation. The honest hub is innocent in
+every relay; a hub that modifies the share is rejected by the tag, passes the delivery
+audit and is found guilty; an $\mathit{out}_j$ modified in transit, a missing signature
+and a second $\mathit{in}_j$ signed by the sender give no evidence.
 
 % =====================================================================
 \section{Betrayal reward}\label{sec:betrayal}
@@ -2085,11 +2218,16 @@ the recording problem of Remark~\ref{rem:record} returns.
   \item[M1] Each path $i$, both directions: signed $(x,i,\mathit{pk}^{x}_{i},\nu)$.
   \item[M2] Each path $i$, both directions: signed
         $(x,i,\mathit{ct},(s^x_i\,\|\,e^x_i)\oplus\mathsf{PRG}(k))$.
-  \item[M3] Each hub $j$: $A\to j$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$;
-        $j\to B$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$.
+  \item[M3] Each hub $j$: $A\to j$:
+        $\mathit{in}_j=(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$, signed by $A$;
+        $j\to B$: $\mathit{in}_j$ with the signature of $A$, and
+        $\mathit{out}_j=(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$, signed by hub $j$
+        together with $\mathit{in}_j$ (Construction~\ref{con:relay}).
   \item[M4] Log: $(x,P,\text{counterpart},\mathit{sid},C^x_P)$, one record for each
         party $P$; with the
-        delivery audit, the hub's digest of its ciphertext of M3; with the betrayal
+        delivery audit, the hub's digest of its ciphertext of M3; the commitment
+        $c_{j,x}$ of every hub to its pad difference (Construction~\ref{con:relay}); with
+        the betrayal
         mechanism, share and key commitments.
 \end{enumerate}
 
@@ -2123,7 +2261,12 @@ the content of the channel. The signatures do not enter the simulated view
 (Correction~10). A real path therefore costs four one-time signatures per epoch, two
 for each party (one M1 as receiver, one M2 as sender), and an ideal path two. A signer
 of height~7 has 128 one-time keys; when a signer is exhausted the exchange aborts with
-the state unchanged. Paths bound to ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3 or
+the state unchanged. When the two parties and a hub have signers, $A$ signs
+$\mathit{in}_j$ and the hub signs the pair $(\mathit{in}_j,\mathit{out}_j)$, one more
+one-time signature for each, and a hub whose signer is exhausted aborts the exchange in
+the same way. The hub commits to its pad differences when the pads are set up. The
+reference implementation numbers the pad slices of a hub in the order of use, because an
+aborted exchange consumes a slice, and commits to every slice. Paths bound to ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3 or
 Classic-McEliece-460896 are \emph{real}: in each epoch the receiver generates a fresh
 key of the family, the sender encapsulates, the share is masked with
 $\mathrm{SHAKE256}(K)$, and the receiver decapsulates and erases the ephemeral secret
@@ -2140,7 +2283,8 @@ Per path, direction and epoch the ephemeral public key and the ciphertext
 take 15\,632 and 15\,792 bytes for FrodoKEM-976-SHAKE, 1\,158 and 1\,039 for
 sntrup761, 4\,514 and 8\,978 for HQC-3, and 524\,160 and 156 for
 Classic-McEliece-460896, whose key generation took about 0.8~s on the test machine;
-there one run of the 28 scenarios with real components took 248~s, with other jobs
+there the scenarios were run with real components once after each of the three parts of
+this version: 27, 28 and 29 scenarios took 279~s, 248~s and 342~s, with other jobs
 running on the machine. In the simulation both parties act inside one function call: on
 a confirmation mismatch each party takes the step that its own comparison gives and the
 call reports the lost epoch; a party that did not take part in an exchange takes the
@@ -2163,6 +2307,7 @@ Passive state theft & One unrecorded path defeats the guess; if all leak, the gu
 Active impersonation & Log alarm; counter mismatch until $A$ reads the log; then $A$ loses the epoch, 2 epochs are lost for both and the next exchange agrees \\
 Threshold revocation (2 votes) & One vote is not enough; the second triggers withholding \\
 Delivery audit & The commitment is the digest of the ciphertext the receiver got; a mismatch slashes the bond; a hub that modifies the share before committing passes the audit and is caught by the tag \\
+Signed relay and commitment to the pad difference (Construction~\ref{con:relay}) & Honest hub: innocent. Hub that modifies the share: the tag rejects, the audit digest is clean, the evidence says guilty. An out modified in transit, a missing signature, or a second in signed by the sender: no evidence. Spent hub signer: abort, state unchanged \\
 Recovery with $c=2$ & Open in the full-leak epoch; closed in the next \\
 Bit flip on a signed path & Signature rejects, state preserved \\
 Malformed signature (empty, truncated, wrong shape) & Verification rejects (Correction 8) \\
@@ -2272,16 +2417,22 @@ cannot be closed in principle or are outside this work.
         other does not hold (Proposition~\ref{prop:confirm}(c)). A rule that makes the
         outcome a function of the log, for instance a second record with the result of
         the comparison, is not specified. \status{Open}
-  \item \textbf{Delivery audit.} The audit does not detect a hub that modifies a
-        share, and a mismatch is not a proof against the hub; a receipt signed by the
-        hub would be needed (Construction~\ref{con:audit}). \status{Open}
+  \item \textbf{Attribution of relay faults.} A hub that relays a modified share under
+        its signature is convicted by evidence that anyone can check
+        (Construction~\ref{con:relay}, Proposition~\ref{prop:relay}); this resolves the
+        two points of Correction~18. Omission is not attributable: a hub that sends
+        nothing, or nothing that carries its signature, leaves no evidence, and the audit
+        of Construction~\ref{con:audit} detects it only on the word of the receiver. A
+        proof of omission would need a witness of delivery other than the two parties;
+        this is not specified. \status{Open}
   \item \textbf{Real KEM.} Five path families of the reference implementation are
         real KEMs: ML-KEM, validated against official vectors, and FrodoKEM,
         sntrup761, HQC and Classic McEliece through liboqs. None of them is
         constant-time or protected against side channels. An isogeny family has no
         implementation: a path bound to the isogeny slot is an ideal channel in every
         mode. The signatures are real (hash-based) and cover the messages M1 and M2
-        (Correction~10).
+        (Correction~10) and, when a hub has a signer, the hub messages M3
+        (Construction~\ref{con:relay}).
   \item \textbf{Cost.} Real families differ widely in size and speed: a Classic
         McEliece path costs a 524\,160-byte ephemeral public key and about 0.8~s of key
         generation per direction and epoch (§\ref{sec:protocol}). The allocation of
