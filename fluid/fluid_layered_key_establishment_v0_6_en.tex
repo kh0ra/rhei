@@ -1224,7 +1224,12 @@ samples). (f)~With $c=2$, when both parties write a value, the epoch is lost and
 epoch commits, the key of that epoch is uniform in all 103\,936 views (258 samples).
 (g)~One pad per party is not enough without the lost-epoch step: when the epoch of (f)
 is repeated with the old state instead, the key is not uniform in 85\,856 of 102\,368
-views. The program asserts these counts.
+views. In these runs a comparison of differing values is taken as failed, as in the
+auxiliary experiment of the proof of Theorem~\ref{thm:main}: the views hold the published
+values and the revealed secret part, not the outcome of a comparison, which with pads of
+one or two bits would succeed too often to say anything. The term
+$2a\,\varepsilon_{\mathrm{conf}}$ of the theorem is proved, not tested. The program
+asserts these counts.
 \end{remark}
 
 \begin{remark}[Price of the lost-epoch rule]\label{rem:lost}
