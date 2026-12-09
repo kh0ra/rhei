@@ -55,7 +55,7 @@
 \title{Kaydet-sonra-kır\\[4pt]\large Kayıt bütçesi ve zamanla kırılan aileler
 altında\\ kalıcı anahtar kapasitesi}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.1.1, 9 Aralık 2026\\[2pt]
+\date{Sürüm 0.2, 9 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.}
 
 \begin{document}
@@ -74,7 +74,8 @@ epokun kusursuz gizli anahtar kapasitesi $n-s-\min(r,\cov_d(a))$ simgedir (bu sa
 $n-s-r$ kadarı kalıcıdır, gerisi keşifler $d$'yi aşana kadar yaşar. (2)~Bir anahtar
 simgesini koruyan şey konumu değil, paylaştırmanın kullanılmadan bırakılan
 katsayılarının sayısıdır: tek paylaştırmadan kullanılan simgelerin hepsi birlikte
-düşer; farklı ömürlü anahtarlar ayrı paylaştırma ister. (3)~Yolları ailelere
+düşer; farklı ömürlü anahtarlar ayrı paylaştırma ister ve ayrı paylaştırmaların en iyi
+olduğunu kanıtlıyoruz. (3)~Yolları ailelere
 bağlamak sıfır toplamlı bir oyundur; tek keşif için değeri $1/\tauf$ olur; burada
 $\tauf$ öldürücü kümelerin kesirli vurma sayısıdır. Aile başına bir pay en iyi dağıtım
 değildir: Rhei portföyünde tek keşfe yolların üçte biri yerine yarısını kaptırır.
@@ -83,17 +84,37 @@ $\ell(c+1)+s+\lambda\le n$; Fluid'in zinciri bu sınıra ulaşır. (5)~Toplam $M
 kayıt bütçesi altında, $t$ simge iletildikten sonra tam $t-M$ kalıcı anahtar simgesi
 vardır; bu, her $t$ için aynı anda, nedensel bir Reed-Solomon yapısıyla elde edilir.
 (6)~Keşifler $\rho$ hızlı bir Poisson süreci olarak gelirse, $d$ derinliğinde korunan bir anahtar $L$ ömrünü, olasılığı en çok $\Pr[\Pois(\rho L)>d]$ olan bir olay dışında
-tamamlar. Kullanılan araçlar bilinir (II.~tür dinleme kanalı, rampa şemaları, doğrusal
-programlama ikiliği); bu notun eklediği, modelin kendisi ile Fluid ve Rhei için
-sonuçlarıdır. Her yapı ve formül küçük parametrelerde tüketici ya da sayısal olarak
-sınanmıştır; ters yön sınırları kanıtlanmıştır ve §\ref{sec:proto} neyin sınandığını
-tam olarak söyler.
+tamamlar. Ardından üç genişletme gelir: ancak birkaç keşif buluşunca düşen bileşenler
+(melezler), beş ailenin gerçek boyutlarıyla bir anahtar simgesinin bayt cinsinden
+fiyatı ve hiçbir dağıtımın her derinlikte en iyi olmadığı bir örnek. Kullanılan
+araçlar bilinir (II.~tür dinleme kanalı, rampa şemaları, doğrusal programlama
+ikiliği); bu notun eklediği, modelin kendisi ile Fluid ve Rhei için sonuçlarıdır. Her
+yapı ve formül küçük parametrelerde tüketici ya da sayısal olarak sınanmıştır; ters
+yön sınırları kanıtlanmıştır, §\ref{sec:proto} neyin sınandığını tam olarak söyler ve
+aritmetik çekirdek Lean~4 ile denetlenmiştir.
 \end{abstract}
 
 \tableofcontents
 
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.1.1 $\to$ v0.2}
+Bu sürüm, 0.1.1 sürümünün açık bıraktığı üç soruyu kapatır ve modele iki parça ekler.
+\begin{itemize}
+  \item \textbf{Farklı ömürlü anahtarlar.} 0.1.1 sürümünde aralarında boşluk olan bir
+        sınır ve bir yapı vardı. Teorem~\ref{thm:tiers} boşluğu kapatır: ayrı
+        paylaştırmalar en iyisidir.
+  \item \textbf{Evrensel dağıtımlar.} 0.1.1 sürümü, tek bir dağıtımın her derinlikte
+        en iyi olup olamayacağını bilmiyordu. Önerme~\ref{prop:universal} hiçbirinin
+        en iyi olmadığı bir örnek ve tek bir dağıtımın ne kadar yaklaşabileceğinin
+        bir ölçüsünü verir.
+  \item \textbf{Melez bileşenler} (§\ref{sec:hybrid}) ve \textbf{maliyet}
+        (§\ref{sec:cost}) artık modelin parçasıdır.
+  \item \textbf{Sınamalar.} Teorem~\ref{thm:burst} ters yönü küçük doğrusal şemalarda
+        sınanır; §\ref{sec:cost} içindeki boyutlar liboqs ile karşılaştırılır;
+        aritmetik çekirdek Lean~4 ile kanıtlanmıştır (§\ref{sec:lean}).
+\end{itemize}
 
 \subsection*{v0.1 $\to$ v0.1.1}
 0.1 sürümünün bağımsız incelemesi iki yanlış ifade ve iki boşluk buldu. Burada
@@ -115,7 +136,7 @@ bilinmez kalmaz: sonradan sınırsız olan saldırgan onu koruduğu şeyden geri
 simge o zaman aynı paylaştırmanın öteki simgelerine karşı sızmış bir pay gibi
 davranır. Önerme~\ref{prop:graded} artık bunu söyleyen ikinci bir kısım içerir;
 ardındaki not, özet, Çizelge~\ref{tab:sim} ve benzetim düzeltildi;
-Önerme~\ref{prop:tiers} farklı ömürlü anahtarların nasıl bir arada durabileceğini
+Teorem~\ref{thm:tiers} farklı ömürlü anahtarların nasıl bir arada durabileceğini
 gösterir.
 
 \paragraph{Düzeltme 3 (geçmiş onarılmaz).} Önerme~\ref{prop:past} içindeki denklik tek
@@ -163,8 +184,8 @@ sınırlıdır; kırılmalar ise \cite{Fluid04,Rhei02} öldürücü kümeleri ü
 modelinde kanıtlanır: sızmayan bir yol saldırgana yalnızca taşıdığı şeyin uzunluğunu
 gösterir. Bu modelde gizlilik kusursuzdur. Önerme~\ref{prop:real} ifadeleri
 \cite{Fluid04} indirgemeleriyle gerçek bileşenlere taşır. Her önsav, önerme, teorem ve sonuç bir durum etiketi
-taşır (\status{Kanıtlı}, \status{Bilinen}, \status{Sınandı}, \status{Varsayım},
-\status{Açık}); notlar bunları açıklar ya da yineler.
+taşır (\status{Kanıtlı}, \status{Bilinen}, \status{Sınandı}, \status{Lean},
+\status{Varsayım}, \status{Açık}); notlar bunları açıklar ya da yineler.
 
 \paragraph{Ne iddia edilmiyor.}
 \begin{itemize}
@@ -363,7 +384,7 @@ sayımına genişletir; buradaki şemalar etkileşebildiği için kanıtı açı
 \end{remark}
 
 \begin{corollary}[Kaydet-sonra-kır altında kapasite]\label{cor:hndl}
-\status{Kanıtlı; Sınandı}
+\status{Kanıtlı; Lean; Sınandı}
 $a$ dağıtımı ve $(r,d,s)$ bütçeleri için
 \[
   C_{r,d}(a)\;=\;\max\bigl(0,\ n-s-\min(r,\cov_d(a))\bigr).
@@ -446,42 +467,71 @@ kullanılmadan bırakılabilir. Önek özelliği, rampa şemalarının güçlü 
 bir kümeye sızmaz.
 \end{remark}
 
-\begin{proposition}[Farklı ömürlü anahtarlar]\label{prop:tiers}
-\status{Kanıtlı; küçük durumlarda Sınandı}
+\begin{theorem}[Farklı ömürlü anahtarlar]\label{thm:tiers}
+\status{Kanıtlı; son adım Lean'de; küçük durumlarda Sınandı}
 Yol başına $w$ simgeli bir epok, $E$ simgelik bir kalıcı anahtar ve $V$ simgelik bir
 getiri anahtarı çıkarsın; öyle ki (1)~iki anahtar birlikte, $d$ derinlikli saldırganın
 her sızıntı kümesi verildiğinde tekdüze olsun ve (2)~kalıcı anahtar, sızan herhangi
-$r$ yol \emph{ile getiri anahtarı birlikte} verildiğinde tekdüze olsun. O zaman
+$r$ yol \emph{ile getiri anahtarı birlikte} verildiğinde tekdüze olsun.
+$C_d=C_{r,d}(a)$ yazalım. $\Cinf>0$ ise
 \[
-  E\le w\,\Cinf \qquad\text{ve}\qquad E+V\le w\,C_{r,d}(a).
+  \frac{E}{\Cinf}+\frac{V}{C_d}\;\le\;w ,
 \]
-Tersine, Teorem~\ref{thm:cap} şemasını simgelerin $\theta w$ tanesinde $L=\Cinf$ ile,
-öteki $(1-\theta)w$ simgede taze rastgelelikle $L=C_{r,d}(a)$ ile çalıştırmak
-$E=\theta w\,\Cinf$ ve $V=(1-\theta)w\,C_{r,d}(a)$ verir. Tek paylaştırma içinde ise
-$r$ yolu okuyan saldırgan, kullanılan simgeler arasında $E+V-\Cinf$ bağıntı tutar
+$\Cinf=0$ ise $E=0$ ve $V\le w\,C_d$ olur. Sınıra, Teorem~\ref{thm:cap} şemasını
+simgelerin $\theta w$ tanesinde $L=\Cinf$ ile, öteki $(1-\theta)w$ simgede taze
+rastgelelikle $L=C_d$ ile çalıştırarak ulaşılır. Tek paylaştırma içinde ise $r$ yolu
+okuyan saldırgan, kullanılan simgeler arasında $E+V-\Cinf$ bağıntı tutar
 (Önerme~\ref{prop:graded}(b)); getiri anahtarı öğrenilince bunlar kalıcı anahtar
 üzerinde bağıntı olur.
-\end{proposition}
+\end{theorem}
 \begin{proof}
-$r\le n-s$ olsun (değilse Teorem~\ref{thm:cap} gereği $E=0$); $\Lambda$,
-susturulanların dışında sızan $r$ yolluk bir küme, $\Lambda_d\subseteq\Lambda$ da
-$\lambda_d=\min(r,\cov_d(a))$ elemanlı, $d$ derinlikli bir sızıntı kümesi olsun.
-Teorem~\ref{thm:cap}(i)'deki gibi iki anahtar da teslim edilen döküm $\cT$'nin
-işlevidir. $\log q$ biriminde (2) koşulu
+$r\ge n-s$ ise $\Cinf=0$ olur; Teorem~\ref{thm:cap}(i) gereği $E=0$ ve
+$V\le w\,C_d$. $r<n-s=:N$ olsun. $\lambda_d=\min(r,\cov_d(a))$ elemanlı, $d$
+derinlikli bir $\Lambda_d$ sızıntı kümesi saptayalım, onun dışında $s$ yolu
+susturalım ve $A\supseteq\Lambda_d$ teslim edilen $N$ yolun kümesi olsun.
+Teorem~\ref{thm:cap}(i)'deki gibi iki anahtar da teslim edilen döküm
+$\cT=(\cT_i)_{i\in A}$'nın işlevidir. Entropiler $\log q$ birimindedir.
+
+$A\setminus\Lambda_d$ yollarını tekdüze rastgele sıralayalım:
+$i_1,\dots,i_{N-\lambda_d}$; ve
 \[
-  E=H(K_E\mid\cT_\Lambda,K_V)\le H(\cT\mid\cT_\Lambda)-H(K_V\mid\cT_\Lambda)
-  \le w(n-s-r)-H(K_V\mid\cT_\Lambda)
+  \beta_j=\mathbb{E}\,H\bigl(\cT_{i_j}\bigm|\cT_{\Lambda_d},\cT_{i_1},\dots,
+  \cT_{i_{j-1}},K_V\bigr)
 \]
-verir; (1) koşulu ise
-$H(K_V\mid\cT_\Lambda)\ge H(K_V\mid\cT_{\Lambda_d})-w(r-\lambda_d)=V-w(r-\lambda_d)$
-verir. Öyleyse $E\le w(n-s-r)$ ve $E+V\le w(n-s-\lambda_d)$. Yapı için: iki
-paylaştırma bağımsızdır; her biri $d$ derinlikli sızıntı kümelerine karşı gizlidir ve
-ilki herhangi $r$ yola karşı gizlidir.
+olsun; beklenen değer sıralama üzerindendir. O zaman $\beta_1\ge\beta_2\ge\cdots$:
+$j+1$.~terimin koşulundan $\cT_{i_j}$'yi çıkarmak onu ancak büyütür ve çıkarmadan
+sonra terim $j$.~terimle aynı dağılımlıdır; çünkü $(i_{j+1};i_1,\dots,i_{j-1})$ ile
+$(i_j;i_1,\dots,i_{j-1})$ eş dağılımlıdır.
+
+\emph{Getiri anahtarı.} (1) gereği $V=H(K_V\mid\cT_{\Lambda_d})$ ve $K_V$, $\cT$'nin
+işlevidir; öyleyse
+\[
+  V=H(\cT_{A\setminus\Lambda_d}\mid\cT_{\Lambda_d})
+  -H(\cT_{A\setminus\Lambda_d}\mid\cT_{\Lambda_d},K_V)
+  \;\le\;w(N-\lambda_d)-\sum_j\beta_j ;
+\]
+toplam, sıralama boyunca zincir kuralıdır.
+
+\emph{Kalıcı anahtar.} Her sıralama için
+$\Lambda=\Lambda_d\cup\{i_1,\dots,i_{r-\lambda_d}\}$, $r$ yolluk bir kümedir; (2)
+gereği $E=H(K_E\mid\cT_\Lambda,K_V)\le H(\cT_{A\setminus\Lambda}\mid\cT_\Lambda,K_V)$.
+Zincir kuralı ve sıralama üzerinden beklenen değerle
+$E\le\sum_{j>r-\lambda_d}\beta_j$.
+
+$\beta$ artmayan bir dizidir; son $N-r$ teriminin ortalaması, bütün $N-\lambda_d$
+teriminin ortalamasını aşmaz. Öyleyse
+\[
+  \frac{E}{N-r}\;\le\;\frac1{N-\lambda_d}\sum_j\beta_j\;\le\;w-\frac{V}{N-\lambda_d};
+\]
+$N-r=\Cinf$ ve $N-\lambda_d=C_d$ olduğundan iddia budur. Yapı için: iki paylaştırma
+bağımsızdır; her biri $d$ derinlikli sızıntı kümelerine karşı gizlidir ve ilki
+herhangi $r$ yola karşı gizlidir. Son adım Lean'de
+\texttt{later\_terms\_average\_less} ve \texttt{tier\_line} teoremleridir.
 \end{proof}
 \sezgi Getiri simgesi ailelere karşı alınmış bir borçtur. Aileler düşünce borç geri
 istenir ve tek paylaştırma içinde kalıcı simgelerden ödenir. İki ayrı paylaştırma iki
-hesabı ayrı tutar. Simgeleri bölmekten daha iyisinin yapılıp yapılamayacağı açıktır
-(§\ref{sec:limits}).
+hesabı ayrı tutar; teorem bundan iyisinin olmadığını söyler: her şema ``hepsi kalıcı''
+ile ``hepsi getiri'' arasındaki doğrunun üstünde ya da altındadır.
 
 \begin{proposition}[Hesaplamalı gerçekleme]\label{prop:real}
 \status{Kanıtlı, \cite{Fluid04} indirgemeleriyle}
@@ -627,6 +677,134 @@ $\tau_k(\Phi\mid B)\ge\tau^{*}$, $|D|\le\tau^{*}-1$ olan hiçbir $D$ için
 $|B\cup\hit(D)|\ge k$ olmaması, yani
 $k>|B|+\max_{|D|\le\tau^{*}-1}|\hit(D)\setminus B|$ demektir.
 \end{proof}
+
+\begin{proposition}[Her derinliğe uyan dağıtım yoktur]\label{prop:universal}
+\status{Kanıtlı; Sınandı}
+\[
+  \upsilon(\Phi)\;=\;\max_{p}\ \min_{1\le d<\tau}\
+  \frac{v_d}{\max_{|D|\le d}p(\hit(D))}
+\]
+olsun. O zaman $0<\upsilon\le1$ olur, $\upsilon$ bir doğrusal programın en iyi
+değeridir ve $\upsilon=1$ tam olarak tek bir $p$ vektörü her derinlikte en iyi
+olduğunda geçerlidir. Bu her zaman olmaz. Öldürücü kümeleri $\{0\}$, $\{1,2\}$,
+$\{1,3\}$, $\{2,3\}$ olan dört aile için $v_1=2/5$ değerine yalnızca
+$p=(2,1,1,1)/5$ ile, $v_2=3/4$ değerine yalnızca tekdüze vektörle ulaşılır;
+$\upsilon=19/20$ olur ve buna $p=(7,4,4,4)/19$ ile ulaşılır. $20$ yolla, tek keşfe
+karşı en iyi olan tek dağıtım $(8,4,4,4)$, iki keşfe karşı en iyi olan tek dağıtım
+$(5,5,5,5)$'tir. Rhei portföyünde $\upsilon=1$.
+\end{proposition}
+\begin{proof}
+$p(\hit(D))\le v_{|D|}/u$ kısıtları $p/u$ cinsinden doğrusaldır; doğrusal program
+buradan gelir. Hiçbir $p$, $v_d$'yi geçemediği için $\upsilon\le1$. Örnekte ilk aileyi
+$0$ keşfi kırar; öteki üçü $1$, $2$, $3$ keşiflerini ikişer ikişer paylaşır. $d=1$
+için kesirli eşleme sayısı $1+3/2$ olur ve buna yalnızca ilk ailenin ağırlığı $1$,
+ötekilerinki $1/2$ iken ulaşılır. $d=2$ için $\{0,e\}$ keşif çifti ilk aileyi ve
+ötekilerin ikisini, $0$ içermeyen bir çift öteki üçünü kırar. İlk ailenin ağırlığı
+$p_0$ ise birinci türden üç kısıtı toplamak $2+p_0\le3v$, ikinci tür $1-p_0\le v$
+verir; öyleyse $v\ge3/4$ ve eşitlik yalnızca $p_0=1/4$ için, o zaman da yalnızca
+tekdüze vektörle sağlanır. $\upsilon$ değeri ve $20$ yolla ilgili ifade
+hesaplanmıştır (§\ref{sec:proto}).
+\end{proof}
+\sezgi Doğru dağıtım tasarımın hedeflediği derinliğe, derinlik de ömre bağlıdır
+(§\ref{sec:life}). Ömür bilinmiyorsa doğrusal programın vektörü en iyi uzlaşmadır;
+burada iki derinlikte de en iyinin $20/19$ katı içindedir.
+
+\subsection{Melez bileşenler}\label{sec:hybrid}
+
+\begin{definition}[Koşullar]\label{def:clauses}
+\emph{Öldürücü yapı} her $f$ ailesine bir $\cK(f)$ \emph{koşul} kümesi verir; her
+koşul boş olmayan bir keşif kümesidir ve $D$, bir koşulun bütün keşiflerini
+içerdiğinde $f$'yi kırar:
+$\hit(D)=\{f:\ \text{bir } c\in\cK(f) \text{ için } c\subseteq D\}$. Öldürücü küme,
+her koşulun tek elemanlı olduğu durumdur. $f$ ile $g$'nin \emph{melezi},
+bileşenlerinden biri güvenli kaldıkça güvenli kalır; koşulları, $c\in\cK(f)$ ve
+$c'\in\cK(g)$ için $c\cup c'$ kümeleridir.
+\end{definition}
+
+\begin{proposition}[Genellemede ayakta kalanlar]\label{prop:hybrid}
+\status{Kanıtlı; Sınandı}
+Koşullarla ve $\tau(\Phi)=\min\{|D|:\hit(D)=\Phi\}$ ile Önsav~\ref{lem:leak},
+Teorem~\ref{thm:cap}, Sonuç~\ref{cor:hndl}, Önerme~\ref{prop:graded},
+Teorem~\ref{thm:tiers} ve Teorem~\ref{thm:alloc}(a), (b), (e) yazıldığı gibi
+geçerlidir; $v_d$ yine $|D|\le d$ olan en büyük $\hit(D)$ kümeleri üzerindeki bir
+doğrusal programın en iyi değeridir. Teorem~\ref{thm:alloc}(c) ve (d) ayakta kalmaz:
+hiçbir ailenin tek elemanlı koşulu yoksa $v_1=0$ olur. Her birinin tek öldürücü olayı
+olan üç gruptan alınan çiftlerin üç melezi için $(v_0,v_1,v_2,v_3)=(0,0,1/3,1)$; üç
+yalın aile için $(0,1/3,2/3,1)$. Bir öldürücü olayı paylaşan iki ailenin melezi o
+olaya karşı hiçbir şey kazanmaz: iki koşulun birleşimi olayın kendisidir.
+\end{proposition}
+\begin{proof}
+Sayılan ifadelerin kanıtları yalnızca $\hit$'in $D$'ye göre monoton olmasını
+kullanır. Örnekte tek keşif hiçbir koşulu, iki keşif tam bir koşulu tamamlar; bir
+ailenin ağırlığı en az $1/3$'tür ve tekdüze vektör buna ulaşır.
+\end{proof}
+\sezgi Melez bütün eğriyi bir adım sağa kaydırır: saldırganın herhangi bir şey
+okuması için bir keşif daha gerekir. Bedeli, her yolda iki düzenektir;
+§\ref{sec:cost} buna fiyat biçer.
+
+\subsection{Bir dağıtımın maliyeti}\label{sec:cost}
+
+\begin{definition}[Anahtar simgesinin fiyatı]\label{def:cost}
+$f$ ailesine bağlı bir yolun epok başına maliyeti $\kappa_f>0$ olsun; \cite{Fluid04}
+yol kanalında bu, bir geçici açık anahtar ile bir şifreli metnin boyudur. Gerçel
+$x\ge0$ yükleri için maliyet $\sum_f\kappa_fx_f$ olur. Her yolu kaydeden ve hiçbirini
+susturmayan saldırgana karşı, $d$ derinliğinde bir anahtar simgesinin \emph{fiyatı}
+\[
+  \varpi_d\;=\;\min\Bigl\{\sum_f\kappa_fx_f:\ x\ge0,\
+  \sum_{f\notin\hit(D)}x_f\ge1\ \text{her } |D|\le d \text{ için}\Bigr\}
+\]
+olur: $d$ keşfin kırabileceği her kümenin dışında bir birim bırakan en ucuz yüklerin
+maliyeti (Sonuç~\ref{cor:hndl}(b)).
+\end{definition}
+
+\begin{proposition}[Fiyat]\label{prop:cost}\status{Kanıtlı; Sınandı}
+\begin{enumerate}[label=(\alph*)]
+  \item $\varpi_d=\infty$ tam olarak $d\ge\tau$ iken geçerlidir.
+  \item $d<\tau$ için $\varpi_d$, Tanım~\ref{def:cost} doğrusal programının ve
+        ikilinin,
+        $\max\{\sum_Hy_H:\ y\ge0,\ \text{her } f \text{ için }
+        \sum_{H\not\ni f}y_H\le\kappa_f\}$,
+        en iyi değeridir; $H$, $|D|\le d$ olan en büyük $\hit(D)$ kümelerini dolaşır.
+  \item Her $\kappa_f=1$ ise $\varpi_d=1/(1-v_d)$ olur.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) $d\ge\tau$ ise bir $D$ her aileyi kırar ve kısıtı $0\ge1$ olur; değilse her
+aileye büyük bir yük olurludur. (b) doğrusal programlama ikiliğidir. (c) $p$ bir
+olasılık vektörü olmak üzere $x=Xp$ yazalım; kısıtlar $X(1-p(\hit(D)))\ge1$ olur;
+verilen $p$ için en küçük $X$, $1/(1-\max_Dp(\hit(D)))$'dir ve oyunun en iyi $p$'si
+bunu en küçük yapar.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+aile & açık anahtar & şifreli metin & $\kappa_f$\\
+\midrule
+ML-KEM-768 & 1184 & 1088 & 2272\\
+FrodoKEM-976 & 15632 & 15792 & 31424\\
+sntrup761 & 1158 & 1039 & 2197\\
+HQC-3 & 4514 & 8978 & 13492\\
+Classic McEliece 460896 & 524160 & 156 & 524316\\
+\bottomrule
+\end{tabular}
+\caption{\cite{Rhei02} prototipinin beş gerçek bileşeninin bayt cinsinden boyutları
+(liboqs 0.16.0'ın bildirdiği).}
+\label{tab:cost}
+\end{table}
+
+\begin{remark}[Sayılar]\label{rem:cost}
+Çizelge~\ref{tab:cost} içindeki beş aile iki grup oluşturur; öyleyse $\tau=2$. $1$
+derinliğinde fiyat, epok ve anahtar simgesi başına $\varpi_1=15689$ bayttır: bir yol
+sntrup761, bir yol HQC-3. Beş ailenin her birine bir yol, $573701$ bayta iki anahtar
+simgesi verir; simge başına $286850$: fiyatın on sekiz katı ve neredeyse tamamı, yol
+kanalının her epokta yeniden gönderdiği Classic McEliece açık anahtarı. Tek bir yolda
+sntrup761 ile HQC-3 melezi aynı $15689$ bayta mal olur ve yine $1$ derinliğinde bir
+anahtar simgesi verir: melez bayt değil yol kazandırır. $2$ derinliği bu beş aileyle
+satın alınamaz. Üçüncü bir grup gerekir ve bugün üçüncü bir grubun gerçek bileşeni
+yoktur: prototipin izojeni yuvası idealdir.
+\end{remark}
 
 \section{Zaman}\label{sec:time}
 
@@ -849,30 +1027,37 @@ kullanılmamalıdır.
         Önerme~\ref{prop:graded}(a) öneki gizlidir, daha uzun hiçbir önek gizli
         değildir ve teslim edilen her küme anahtarı geri verir
         (Teorem~\ref{thm:cap}(ii)). Kullanılan simgeler: 924 sızıntı kümesi için
-        Önerme~\ref{prop:graded}(b) ifadeleri, bağıntı sayısı dahil.
-        Teorem~\ref{thm:cap}(i) yalnızca doğrusal şemalarda sınanır: eşikli olmayan üç
-        küçük sızıntı yapısında bunların hepsi üzerindeki arama sınırı aşan hiçbir
-        şema bulmaz. Zincir: iki epokluk bir örneğin 15625 rastgelelik seçiminin
-        hepsi ve 2304 parametre ile patlama örüntüsü birleşimi üzerinde rank
-        sınaması; korunan anahtarlar birlikte tekdüzedir, ötekiler görüşle belirlenir
+        Önerme~\ref{prop:graded}(b) ifadeleri, bağıntı sayısı dahil. Ters yönler,
+        yalnızca doğrusal şemalarda: eşikli olmayan üç küçük sızıntı yapısında
+        hiçbiri Teorem~\ref{thm:cap}(i) sınırını aşmaz; iki ve üç yolla, iki epokta
+        hiçbiri Teorem~\ref{thm:burst}(i) hızını aşmaz; $\F_2$ ve $\F_3$ üzerinde üç
+        ve dört yolla, yol başına tek simgeyle hiçbiri Teorem~\ref{thm:tiers}
+        doğrusunun ötesinde değildir; doğrunun üstünde ve altında noktalar ise
+        vardır. Zincir: iki epokluk bir örneğin 15625 rastgelelik seçiminin hepsi ve
+        2304 parametre ile patlama örüntüsü birleşimi üzerinde rank sınaması; korunan
+        anahtarlar birlikte tekdüzedir, ötekiler görüşle belirlenir
         (Teorem~\ref{thm:burst}(ii)). Akış: üreteç matrisin 211 öneki en büyük
         uzaklıkla ayrılabilir ve nedenseldir; bir örnek tümüyle sayılmıştır
-        (Teorem~\ref{thm:stream}(ii)). Katmanlar: $\F_2$ ve $\F_3$ üzerinde üç ve dört
-        yolla, yol başına tek simgeli hiçbir doğrusal şema ayrı paylaştırmaların
-        ulaştığı doğrunun ötesinde değildir (Önerme~\ref{prop:tiers}).
+        (Teorem~\ref{thm:stream}(ii)).
   \item \texttt{check/allocation\_game.py}. En çok dört aileli ve üç keşifli 2837
         öldürücü küme yapılandırmasının hepsi ve 300 rastgele daha büyük
         yapılandırma. Hepsinde her doğrusal programın en iyi değeri ikilinin olurlu
-        bir çözümüyle doğrulanır; Teorem~\ref{thm:alloc}(b)-(d), Not~\ref{rem:tauk}
+        bir çözümüyle doğrulanır; Teorem~\ref{thm:alloc}(b)-(e), Not~\ref{rem:tauk}
         ve Önerme~\ref{prop:rhei} (Rhei koduna karşı) sağlanır.
         Teorem~\ref{thm:alloc}(a) bunların 2937'sinde en çok dört yolla,
         Önsav~\ref{lem:leak} 536'sında kaba kuvvetle sınanır.
-        Sonuç~\ref{cor:hndl}(c) özdeşliği 1295 parametre seçiminde sınanır.
-  \item \texttt{test\_hndl.py}. Yedi senaryo; biri aşağıdaki zaman çizgisidir.
+        Sonuç~\ref{cor:hndl}(c) özdeşliği 1295 parametre seçiminde sınanır. Koşullar:
+        Önerme~\ref{prop:hybrid} için 150 rastgele öldürücü yapı. Fiyat:
+        Önerme~\ref{prop:cost} içindeki iki doğrusal program 2987 yapıda aynı değeri
+        verir. Önerme~\ref{prop:universal} örneği, 20 yolun 1771 dağıtımının hepsi
+        dahil, doğrulanır.
+  \item \texttt{check/sizes\_oqs.py}. Çizelge~\ref{tab:cost} boyutları liboqs
+        0.16.0'ın bildirdikleriyle aynıdır.
+  \item \texttt{lean/Hndl.lean}. Bkz.~§\ref{sec:lean}.
+  \item \texttt{test\_hndl.py}. Dokuz senaryo; biri aşağıdaki zaman çizgisidir.
 \end{itemize}
-Sınanmayan, yalnızca kanıtlı olanlar: Teorem~\ref{thm:burst} ve~\ref{thm:stream} ters
-yönleri, Önerme~\ref{prop:tiers} ters yönünün bu küçük durumların ötesi,
-Önerme~\ref{prop:real} ve Teorem~\ref{thm:alloc}(e).
+Sınanmayan, yalnızca kanıtlı olanlar: yukarıdaki küçük doğrusal durumların ötesindeki
+ters yönler, Teorem~\ref{thm:stream} ters yönü ve Önerme~\ref{prop:real}.
 
 \paragraph{Zaman çizgisi.} On iki yol, $s=2$, $r=9$, Rhei portföyü, 600 epok. ``Modül
 ya da devirli yapı'' 150.~epokta, ``yarı devirli kod'' 420.~epokta duyurulur; saldırgan
@@ -920,10 +1105,31 @@ $0{,}632$, $0{,}264$ ve $0{,}080$'dir (ilki örnekleme hatası içinde).
 
 \paragraph{Yeniden üretmek.}
 \begin{verbatim}
-python3 hndl/check/secrecy_exhaustive.py    SECRECY CHECKS PASSED
-python3 hndl/check/allocation_game.py       ALLOCATION CHECKS PASSED
-python3 hndl/test_hndl.py                   ALL TESTS PASSED
+python3 hndl/check/secrecy_exhaustive.py     SECRECY CHECKS PASSED
+python3 hndl/check/allocation_game.py        ALLOCATION CHECKS PASSED
+python3 hndl/test_hndl.py                    ALL TESTS PASSED
+.venv/bin/python hndl/check/sizes_oqs.py     SIZES MATCH liboqs 0.16.0
+lean hndl/lean/Hndl.lean                     11 axiom lines, no sorryAx
 \end{verbatim}
+
+\section{Biçimsel doğrulama (Lean 4)}\label{sec:lean}
+
+\texttt{hndl/lean/Hndl.lean} dosyası bu notun aritmetik iskeletini Lean 4.36.0 ile,
+Mathlib olmadan denetler: on bir teorem, \texttt{sorryAx} yok, \texttt{propext} ve
+\texttt{Quot.sound} dışında aksiyom yok.
+\begin{itemize}
+  \item \texttt{everlasting\_floor}, \texttt{dividend},
+        \texttt{no\_dividend\_when\_all\_break}: Sonuç~\ref{cor:hndl}'in üç kısmı.
+  \item \texttt{used\_symbols\_safe}, \texttt{relations\_known}:
+        Önerme~\ref{prop:graded}(b) sayımları.
+  \item \texttt{tight\_bound}: \cite{Fluid04} sınırı Teorem~\ref{thm:burst}(i)'den
+        çıkar.
+  \item \texttt{later\_terms\_average\_less}, \texttt{tier\_line}:
+        Teorem~\ref{thm:tiers}'in son adımı; kanıtındaki iki entropi eşitsizliği
+        varsayım olarak alınır.
+\end{itemize}
+Rampa şemasının gizliliği, §\ref{sec:alloc} ikilik argümanları ve ters yönlerin
+entropi adımları biçimselleştirilmemiştir.
 
 \section{Sınırlar ve açık problemler}\label{sec:limits}
 
@@ -931,32 +1137,34 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
   \item \textbf{Kaydın birimi.} \status{Açık} $r$ ve $M$ bütçeleri bütün simgeleri
         sayar. Trafiğin keyfi işlevlerini saklayan saldırgan, sınırlı depolama
         modelinin saldırganıdır \cite{Maurer92,ADR02}; ona karşı açık bir doğrusal
-        çıkarım işe yaramaz, çünkü anahtarların kendisi saklanabilir. Burada kırılmamış bir ailenin
-        trafiği kaydedilirken şifrelidir; saldırgan o anda düz metnin işlevlerini
-        hesaplayamaz; ama bir şifreli metnin bir kısmını saklayıp gerisini sonradan
-        arayabilir. Kısmi kaydı modellemiyoruz.
+        çıkarım işe yaramaz, çünkü anahtarların kendisi saklanabilir. Burada
+        kırılmamış bir ailenin trafiği kaydedilirken şifrelidir; saldırgan o anda düz
+        metnin işlevlerini hesaplayamaz; ama bir şifreli metnin bir kısmını saklayıp
+        gerisini sonradan arayabilir. Kısmi kaydı modellemiyoruz.
   \item \textbf{Öldürücü kümeler.} \status{Varsayım} Model yalnızca aileler arasında
         bilinen ilişkileri görür. Bugün hiçbir öldürücü kümede olmayan bir keşif
         çözümlemeyi bozar; kalıcı kısım ise öldürücü kümelere hiç bağlı değildir.
-  \item \textbf{Melez bileşenler.} \status{Açık} İki düzeneğin melezi ancak ikisi de
-        düşünce düşer. Bu, öldürücü küme yerine monoton bir yapı ister. Kapsam
-        ve Sonuç~\ref{cor:hndl} anlamını korur; Teorem~\ref{thm:alloc}(c) korumaz.
+  \item \textbf{Melezler için kapalı biçim.} \status{Açık} Koşullarla
+        (§\ref{sec:hybrid}) $v_d$ yine bir doğrusal programdır; ama $1/\tauf$ gibi
+        bir kapalı biçim bilinmiyor.
   \item \textbf{Geliş süreci.} \status{Varsayım} $\rho$ hızı için veri yoktur ve
         gelişlerin belleksiz olması gerekmez. Her gelişte en kötü keşfi almak
         kötümserdir (§\ref{sec:proto}).
-  \item \textbf{Maliyet.} \status{Açık} Aileler şifreli metin boyu, anahtar boyu ve
-        hız bakımından farklıdır. §\ref{sec:alloc} oyununda maliyet terimi yoktur.
+  \item \textbf{Kayıt bütçesi altında fiyat.} \status{Açık} Önerme~\ref{prop:cost},
+        her yol kaydedilirken ve hiçbiri susturulmazken, gerçel yüklerle bir anahtar
+        simgesine fiyat biçer. Tam sayılı problem ve $r<n$ durumu açıktır.
+  \item \textbf{Üçüncü bir grup.} \status{Açık} $2$ derinliği üç aile grubu ister.
+        Kafesler ve kodlar iki gruptur; prototiplerin bugün kullanabileceği üçüncü
+        bir grubun gerçek bileşeni yoktur.
   \item \textbf{Ağırlıklı Rhei.} \status{Açık} Not~\ref{rem:rhei}, payların ailelere
         ağırlıkla verilmesini akla getirir. Altı pay ve derinlik 2 ile eşik $6$'dan
         $5$'e iner; ama o zaman erişilemeyen bir bileşen ağırlığı kadar pay götürür;
         erişilebilirlik de ağırlıkla sayılmalıdır.
-  \item \textbf{Evrensel dağıtımlar.} \status{Açık} Rhei portföyünde tek bir dağıtım
-        her derinlikte en iyidir. Böyle bir dağıtımın her zaman var olup olmadığını
-        bilmiyoruz.
-  \item \textbf{Katmanlar.} \status{Açık} Önerme~\ref{prop:tiers}, ayrı
-        paylaştırmaların ulaştığı $E/\Cinf+V/C_{r,d}(a)\le w$ ile
-        $E+V\le w\,C_{r,d}(a)$ sınırı arasında bir boşluk bırakır.
-        §\ref{sec:proto} küçük durumlarında hiçbir şey ilkinin ötesinde değildir.
+  \item \textbf{Evrenselden ne kadar uzak.} \status{Açık}
+        Önerme~\ref{prop:universal}, $\upsilon$'nun $1$'in altına inebildiğini
+        gösterir. $\upsilon$ için öldürücü yapı cinsinden bir alt sınırımız yok.
+  \item \textbf{Biçimselleştirme.} \status{Açık} Yalnızca aritmetik çekirdek Lean ile
+        denetlenmiştir (§\ref{sec:lean}).
   \item \textbf{Hesaplamalı model.} Önerme~\ref{prop:real}, \cite{Fluid04} oyun
         temelli modelini devralır; evrensel birleştirilebilirlik ya da \cite{MQU10}
         anlamında uzun dönem güvenlik iddiası yoktur.

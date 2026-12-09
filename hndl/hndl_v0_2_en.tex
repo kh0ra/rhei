@@ -47,7 +47,7 @@
 \title{Harvest now, decrypt later\\[4pt]\large Everlasting key capacity under a
 recording budget\\ and families that break over time}
 \author{Baturalp Güvenç}
-\date{Version 0.1.1, 9 December 2026\\[2pt]
+\date{Version 0.2, 9 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use.}
 
 \begin{document}
@@ -67,7 +67,7 @@ $n-s-\min(r,\cov_d(a))$ symbols, or zero if this is negative; the part $n-s-r$ i
 everlasting, the rest lasts until the discoveries exceed $d$. (2)~What protects a key
 symbol is the number of coefficients of the sharing that are left unused, not its
 position: all symbols used from one sharing fall together, so keys with different
-lifetimes need separate sharings. (3)~Binding paths to families is a zero-sum game; for one discovery its
+lifetimes need separate sharings, and we prove that separate sharings are optimal. (3)~Binding paths to families is a zero-sum game; for one discovery its
 value is $1/\tauf$, where $\tauf$ is the fractional hitting number of the kill sets.
 One share per family is not optimal: in the portfolio of Rhei it leaks half of the
 paths to one discovery instead of a third. (4)~Tolerating $c$ consecutive lost epochs
@@ -76,17 +76,38 @@ this bound. (5)~Under a total recording budget of $M$ symbols exactly $t-M$
 everlasting key symbols exist after $t$ transmitted symbols, for every $t$ at once,
 by a causal Reed-Solomon construction. (6)~If discoveries arrive as a Poisson process
 of rate $\rho$, a key protected at depth $d$ outlives a lifetime $L$ except with
-probability $\Pr[\Pois(\rho L)>d]$. The tools are known (wiretap channel~II, ramp
-schemes, linear programming duality); what this note adds is the model and its
-consequences for Fluid and Rhei. Every construction and formula is checked exhaustively
-or numerically on small parameters; the converse bounds are proved, and
-§\ref{sec:proto} says exactly what is tested.
+probability $\Pr[\Pois(\rho L)>d]$. Three extensions follow: components that fall only when
+several discoveries meet (hybrids), the price of a key symbol in bytes for the real
+sizes of five families, and an example in which no allocation is optimal at every
+depth. The tools are known (wiretap channel~II, ramp schemes, linear programming
+duality); what this note adds is the model and its consequences for Fluid and Rhei.
+Every construction and formula is checked exhaustively or numerically on small
+parameters; the converse bounds are proved, §\ref{sec:proto} says exactly what is
+tested, and the arithmetic core is checked in Lean~4.
 \end{abstract}
 
 \tableofcontents
 
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.1.1 $\to$ v0.2}
+This version settles three questions that version 0.1.1 listed as open and adds two
+parts to the model.
+\begin{itemize}
+  \item \textbf{Keys with different lifetimes.} Version 0.1.1 had a bound and a
+        construction with a gap between them. Theorem~\ref{thm:tiers} closes the gap:
+        separate sharings are optimal.
+  \item \textbf{Universal allocations.} Version 0.1.1 did not know whether one
+        allocation is always optimal at every depth. Proposition~\ref{prop:universal}
+        gives an example in which none is, and a measure of how close one allocation
+        can come.
+  \item \textbf{Hybrid components} (§\ref{sec:hybrid}) and \textbf{cost}
+        (§\ref{sec:cost}) are now part of the model.
+  \item \textbf{Checks.} The converse of Theorem~\ref{thm:burst} is tested on small
+        linear schemes, the sizes used in §\ref{sec:cost} are checked against liboqs,
+        and the arithmetic core is proved in Lean~4 (§\ref{sec:lean}).
+\end{itemize}
 
 \subsection*{v0.1 $\to$ v0.1.1}
 An independent review of version 0.1 found two false statements and two gaps. They are
@@ -109,7 +130,7 @@ unknown: an adversary that is unbounded after the fact recovers it from what it
 protected, and it then acts like one more leaked share against the other symbols of
 the same sharing. Proposition~\ref{prop:graded} now has a second part that states
 this; the remark after it, the abstract, Table~\ref{tab:sim} and the simulation are
-corrected, and Proposition~\ref{prop:tiers} shows how keys with different lifetimes
+corrected, and Theorem~\ref{thm:tiers} shows how keys with different lifetimes
 can coexist.
 
 \paragraph{Correction 3 (no repair of the past).} The equivalence in
@@ -160,7 +181,7 @@ counted in \emph{discoveries} through the kill sets of \cite{Fluid04,Rhei02}.
 model of \cite{Fluid04}: a path that does not leak shows the adversary only the length
 of what it carries. In that model secrecy is perfect. Proposition~\ref{prop:real}
 carries the statements to real components by the reductions of \cite{Fluid04}. Every lemma, proposition, theorem and corollary has a status tag (\status{Proved},
-\status{Known}, \status{Tested}, \status{Assumption}, \status{Open}); remarks
+\status{Known}, \status{Tested}, \status{Lean}, \status{Assumption}, \status{Open}); remarks
 illustrate or restate them.
 
 \paragraph{What is not claimed.}
@@ -365,7 +386,7 @@ that read some symbols and alter others are treated in \cite{WS16}. The argument
 symbols; we include it because the schemes here may interact.
 \end{remark}
 
-\begin{corollary}[Capacity under harvesting]\label{cor:hndl}\status{Proved; Tested}
+\begin{corollary}[Capacity under harvesting]\label{cor:hndl}\status{Proved; Lean; Tested}
 For an allocation $a$ and budgets $(r,d,s)$,
 \[
   C_{r,d}(a)\;=\;\max\bigl(0,\ n-s-\min(r,\cov_d(a))\bigr).
@@ -449,42 +470,71 @@ announced. The prefix property is a weak form of the strong security of ramp sch
 \cite{Yam86,IY06}, in which no part of the secret leaks to an unqualified set.
 \end{remark}
 
-\begin{proposition}[Keys with different lifetimes]\label{prop:tiers}
-\status{Proved; small cases Tested}
+\begin{theorem}[Keys with different lifetimes]\label{thm:tiers}
+\status{Proved; last step in Lean; small cases Tested}
 Let an epoch with $w$ symbols per path output an everlasting key of $E$ symbols and a
 dividend key of $V$ symbols such that (1)~both keys together are uniform given any
 leak set of the adversary of depth $d$, and (2)~the everlasting key is uniform given
-any $r$ leaking paths \emph{together with the dividend key}. Then
+any $r$ leaking paths \emph{together with the dividend key}. Write
+$C_d=C_{r,d}(a)$. If $\Cinf>0$ then
 \[
-  E\le w\,\Cinf \qquad\text{and}\qquad E+V\le w\,C_{r,d}(a).
+  \frac{E}{\Cinf}+\frac{V}{C_d}\;\le\;w ,
 \]
-Conversely, running the scheme of Theorem~\ref{thm:cap} with $L=\Cinf$ on $\theta w$
-of the symbols and, with fresh randomness, with $L=C_{r,d}(a)$ on the other
-$(1-\theta)w$ symbols gives $E=\theta w\,\Cinf$ and $V=(1-\theta)w\,C_{r,d}(a)$. Within
-one sharing, an adversary that reads $r$ paths holds $E+V-\Cinf$ relations among the
-used symbols (Proposition~\ref{prop:graded}(b)); once the dividend key is known they
-are relations on the everlasting key.
-\end{proposition}
+and if $\Cinf=0$ then $E=0$ and $V\le w\,C_d$. The bound is met by running the scheme
+of Theorem~\ref{thm:cap} with $L=\Cinf$ on $\theta w$ of the symbols and, with fresh
+randomness, with $L=C_d$ on the other $(1-\theta)w$ symbols. Within one sharing, an
+adversary that reads $r$ paths holds $E+V-\Cinf$ relations among the used symbols
+(Proposition~\ref{prop:graded}(b)); once the dividend key is known they are relations
+on the everlasting key.
+\end{theorem}
 \begin{proof}
-Let $r\le n-s$ (otherwise $E=0$ by Theorem~\ref{thm:cap}), let $\Lambda$ be a set of
-$r$ leaking paths outside the silenced ones, and let $\Lambda_d\subseteq\Lambda$ be a
-leak set of depth $d$ with $\lambda_d=\min(r,\cov_d(a))$ elements. As in
-Theorem~\ref{thm:cap}(i), both keys are functions of the delivered transcript $\cT$.
-In units of $\log q$, requirement (2) gives
+If $r\ge n-s$ then $\Cinf=0$, and $E=0$ and $V\le w\,C_d$ by Theorem~\ref{thm:cap}(i).
+Let $r<n-s=:N$. Fix a leak set $\Lambda_d$ of depth $d$ with
+$\lambda_d=\min(r,\cov_d(a))$ elements, silence $s$ paths outside it, and let
+$A\supseteq\Lambda_d$ be the set of the $N$ delivered paths. As in
+Theorem~\ref{thm:cap}(i), both keys are functions of the delivered transcript
+$\cT=(\cT_i)_{i\in A}$. Entropies are in units of $\log q$.
+
+Order the paths of $A\setminus\Lambda_d$ uniformly at random, as
+$i_1,\dots,i_{N-\lambda_d}$, and let
 \[
-  E=H(K_E\mid\cT_\Lambda,K_V)\le H(\cT\mid\cT_\Lambda)-H(K_V\mid\cT_\Lambda)
-  \le w(n-s-r)-H(K_V\mid\cT_\Lambda),
+  \beta_j=\mathbb{E}\,H\bigl(\cT_{i_j}\bigm|\cT_{\Lambda_d},\cT_{i_1},\dots,
+  \cT_{i_{j-1}},K_V\bigr),
 \]
-and requirement (1) gives
-$H(K_V\mid\cT_\Lambda)\ge H(K_V\mid\cT_{\Lambda_d})-w(r-\lambda_d)=V-w(r-\lambda_d)$.
-Hence $E\le w(n-s-r)$ and $E+V\le w(n-s-\lambda_d)$. For the construction, the two
-sharings are independent; each is private against the leak sets of depth $d$, and the
-first is private against any $r$ paths.
+the expectation being over the order. Then $\beta_1\ge\beta_2\ge\cdots$: removing
+$\cT_{i_j}$ from the condition of the term $j+1$ can only increase it, and after the
+removal it is distributed like the term $j$, because $(i_{j+1};i_1,\dots,i_{j-1})$
+and $(i_j;i_1,\dots,i_{j-1})$ are equally distributed.
+
+\emph{Dividend key.} By (1), $V=H(K_V\mid\cT_{\Lambda_d})$, and $K_V$ is a function
+of $\cT$, so
+\[
+  V=H(\cT_{A\setminus\Lambda_d}\mid\cT_{\Lambda_d})
+  -H(\cT_{A\setminus\Lambda_d}\mid\cT_{\Lambda_d},K_V)
+  \;\le\;w(N-\lambda_d)-\sum_j\beta_j ,
+\]
+where the sum is the chain rule along the order.
+
+\emph{Everlasting key.} For every order,
+$\Lambda=\Lambda_d\cup\{i_1,\dots,i_{r-\lambda_d}\}$ is a set of $r$ paths, so by (2)
+$E=H(K_E\mid\cT_\Lambda,K_V)\le H(\cT_{A\setminus\Lambda}\mid\cT_\Lambda,K_V)$. By
+the chain rule and the expectation over the order, $E\le\sum_{j>r-\lambda_d}\beta_j$.
+
+Since $\beta$ is nonincreasing, its last $N-r$ terms average at most as much as all
+its $N-\lambda_d$ terms. Hence
+\[
+  \frac{E}{N-r}\;\le\;\frac1{N-\lambda_d}\sum_j\beta_j\;\le\;w-\frac{V}{N-\lambda_d},
+\]
+which is the claim, because $N-r=\Cinf$ and $N-\lambda_d=C_d$. For the construction,
+the two sharings are independent; each is private against the leak sets of depth $d$,
+and the first is private against any $r$ paths. The last step is
+\texttt{later\_terms\_average\_less} and \texttt{tier\_line} in Lean.
 \end{proof}
 \sezgi A dividend symbol is a loan against the families. When the families fall the
 loan is called in, and within one sharing it is repaid from the everlasting symbols.
-Two separate sharings keep the two accounts apart. Whether one can do better than
-splitting the symbols is open (§\ref{sec:limits}).
+Two separate sharings keep the two accounts apart, and the theorem says that nothing
+does better: every scheme lies on or below the straight line between ``all
+everlasting'' and ``all dividend''.
 
 \begin{proposition}[Computational realisation]\label{prop:real}
 \status{Proved, by the reductions of \cite{Fluid04}}
@@ -629,6 +679,135 @@ $\tau_k(\Phi\mid B)\ge\tau^{*}$ means that no $D$ with $|D|\le\tau^{*}-1$ has
 $|B\cup\hit(D)|\ge k$, that is,
 $k>|B|+\max_{|D|\le\tau^{*}-1}|\hit(D)\setminus B|$.
 \end{proof}
+
+\begin{proposition}[No allocation fits every depth]\label{prop:universal}
+\status{Proved; Tested}
+Let
+\[
+  \upsilon(\Phi)\;=\;\max_{p}\ \min_{1\le d<\tau}\
+  \frac{v_d}{\max_{|D|\le d}p(\hit(D))} .
+\]
+Then $0<\upsilon\le1$, $\upsilon$ is the optimum of a linear program, and
+$\upsilon=1$ exactly when one vector $p$ is optimal at every depth. This need not
+happen. For four families with the kill sets $\{0\}$, $\{1,2\}$, $\{1,3\}$, $\{2,3\}$,
+$v_1=2/5$ is attained only by $p=(2,1,1,1)/5$ and $v_2=3/4$ only by the uniform
+vector; $\upsilon=19/20$, attained by $p=(7,4,4,4)/19$. With $20$ paths the only
+allocation that is optimal against one discovery is $(8,4,4,4)$ and the only one that
+is optimal against two is $(5,5,5,5)$. In the portfolio of Rhei, $\upsilon=1$.
+\end{proposition}
+\begin{proof}
+The constraints $p(\hit(D))\le v_{|D|}/u$ are linear in $p/u$, which gives the linear
+program; $\upsilon\le1$ because no $p$ beats $v_d$. In the example, the first family
+is broken by discovery $0$ and the other three pairwise share the discoveries $1$,
+$2$, $3$. For $d=1$ the fractional matching number is $1+3/2$, attained only when the
+first family has weight $1$ and the others $1/2$. For $d=2$, a discovery pair
+$\{0,e\}$ breaks the first family and two of the others, and a pair without $0$
+breaks the other three. If the first family has weight $p_0$, adding the three
+constraints of the first kind gives $2+p_0\le3v$, and the second kind gives
+$1-p_0\le v$; so $v\ge3/4$, with equality only for $p_0=1/4$ and then only for the
+uniform vector. The value of $\upsilon$ and the statement about $20$ paths are
+computed (§\ref{sec:proto}).
+\end{proof}
+\sezgi The right allocation depends on the depth one designs for, and the depth
+depends on the lifetime (§\ref{sec:life}). When the lifetime is not known, the vector
+of the linear program is the best compromise; here it is within a factor $20/19$ of
+the optimum at both depths.
+
+\subsection{Hybrid components}\label{sec:hybrid}
+
+\begin{definition}[Clauses]\label{def:clauses}
+A \emph{kill structure} gives every family $f$ a set $\cK(f)$ of \emph{clauses}, each
+a nonempty set of discoveries, and $f$ is broken by $D$ when $D$ contains every
+discovery of one clause: $\hit(D)=\{f:\ c\subseteq D\text{ for some }c\in\cK(f)\}$. A
+kill set is the case in which every clause has one element. A \emph{hybrid} of $f$
+and $g$, which stays secure while either component does, has the clauses $c\cup c'$
+with $c\in\cK(f)$ and $c'\in\cK(g)$.
+\end{definition}
+
+\begin{proposition}[What survives the generalisation]\label{prop:hybrid}
+\status{Proved; Tested}
+With clauses and $\tau(\Phi)=\min\{|D|:\hit(D)=\Phi\}$, Lemma~\ref{lem:leak},
+Theorem~\ref{thm:cap}, Corollary~\ref{cor:hndl}, Proposition~\ref{prop:graded},
+Theorem~\ref{thm:tiers} and Theorem~\ref{thm:alloc}(a), (b), (e) hold as stated, and
+$v_d$ is still the optimum of a linear program over the maximal sets $\hit(D)$,
+$|D|\le d$. Theorem~\ref{thm:alloc}(c) and (d) do not survive: $v_1=0$ as soon as no
+family has a clause with one element. For three hybrids of pairs taken from three
+groups with one kill event each, $(v_0,v_1,v_2,v_3)=(0,0,1/3,1)$, against
+$(0,1/3,2/3,1)$ for the three plain families. A hybrid of two families that share a
+kill event gains nothing against that event: the union of the two clauses is the
+event itself.
+\end{proposition}
+\begin{proof}
+The proofs of the listed statements use only that $\hit$ is monotone in $D$. In the
+example one discovery completes no clause and two discoveries complete exactly one;
+some family has weight at least $1/3$, and the uniform vector attains it.
+\end{proof}
+\sezgi A hybrid moves the whole curve one step to the right: the adversary needs one
+more discovery to read anything. It pays for this with two mechanisms on every path;
+§\ref{sec:cost} puts a price on that.
+
+\subsection{The cost of an allocation}\label{sec:cost}
+
+\begin{definition}[Price of a key symbol]\label{def:cost}
+A path bound to family $f$ costs $\kappa_f>0$ per epoch; in the path channel of
+\cite{Fluid04} this is the size of one ephemeral public key and one ciphertext. For
+real loads $x\ge0$ the cost is $\sum_f\kappa_fx_f$. Against an adversary that records
+every path and silences none, the \emph{price} of a key symbol at depth $d$ is
+\[
+  \varpi_d\;=\;\min\Bigl\{\sum_f\kappa_fx_f:\ x\ge0,\
+  \sum_{f\notin\hit(D)}x_f\ge1\ \text{for every } |D|\le d\Bigr\},
+\]
+the cost of the cheapest loads that leave one unit outside every set that $d$
+discoveries can break (Corollary~\ref{cor:hndl}(b)).
+\end{definition}
+
+\begin{proposition}[Price]\label{prop:cost}\status{Proved; Tested}
+\begin{enumerate}[label=(\alph*)]
+  \item $\varpi_d=\infty$ exactly when $d\ge\tau$.
+  \item For $d<\tau$, $\varpi_d$ is the optimum of the linear program of
+        Definition~\ref{def:cost} and of its dual,
+        $\max\{\sum_Hy_H:\ y\ge0,\ \sum_{H\not\ni f}y_H\le\kappa_f\text{ for every }f\}$,
+        where $H$ ranges over the maximal sets $\hit(D)$ with $|D|\le d$.
+  \item If every $\kappa_f=1$, then $\varpi_d=1/(1-v_d)$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) If $d\ge\tau$, some $D$ breaks every family and its constraint reads $0\ge1$;
+otherwise a large load on every family is feasible. (b) is linear programming
+duality. (c) Write $x=Xp$ with $p$ a probability vector; the constraints read
+$X(1-p(\hit(D)))\ge1$, so the least $X$ for a given $p$ is
+$1/(1-\max_Dp(\hit(D)))$, and an optimal $p$ of the game minimises it.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+family & public key & ciphertext & $\kappa_f$\\
+\midrule
+ML-KEM-768 & 1184 & 1088 & 2272\\
+FrodoKEM-976 & 15632 & 15792 & 31424\\
+sntrup761 & 1158 & 1039 & 2197\\
+HQC-3 & 4514 & 8978 & 13492\\
+Classic McEliece 460896 & 524160 & 156 & 524316\\
+\bottomrule
+\end{tabular}
+\caption{Sizes in bytes of the five real components of the prototype of
+\cite{Rhei02}, as reported by liboqs 0.16.0.}
+\label{tab:cost}
+\end{table}
+
+\begin{remark}[Numbers]\label{rem:cost}
+The five families of Table~\ref{tab:cost} form two groups, so $\tau=2$. At depth $1$
+the price is $\varpi_1=15689$ bytes per key symbol and epoch, with one path on
+sntrup761 and one on HQC-3. One path on each of the five families yields two key
+symbols for $573701$ bytes, $286850$ each: eighteen times the price, almost all of it
+the public key of Classic McEliece, which the path channel sends afresh in every
+epoch. A hybrid of sntrup761 and HQC-3 on a single path costs the same $15689$ bytes
+and also yields one key symbol at depth $1$: the hybrid saves a path, not bytes.
+Depth $2$ is not for sale with these five families. It needs a third group, and no
+component of a third group is real today: the isogeny slot of the prototype is ideal.
+\end{remark}
 
 \section{Time}\label{sec:time}
 
@@ -852,30 +1031,37 @@ code: it is not constant time and must not be used in production.
         Proposition~\ref{prop:graded}(a) is secret and no longer prefix is, and every
         delivered set recovers the key (Theorem~\ref{thm:cap}(ii)). Used symbols: for
         924 leak sets, the statements of Proposition~\ref{prop:graded}(b), including
-        the number of relations. Theorem~\ref{thm:cap}(i) is tested only on linear
-        schemes: on three small leak structures that are not thresholds, a search
-        over all of them finds none above the bound. Chain: all 15625 coin choices of
-        a two-epoch instance, and a rank test of 2304 combinations of parameters and
-        burst patterns in which the protected keys are jointly uniform and the others
-        are determined by the view (Theorem~\ref{thm:burst}(ii)). Streaming: 211
-        prefixes of the generator matrix are maximum distance separable and causal,
-        and one instance is enumerated in full (Theorem~\ref{thm:stream}(ii)). Tiers: with
-        three and four paths over $\F_2$ and $\F_3$, no linear scheme with one symbol
-        per path lies beyond the line that separate sharings achieve
-        (Proposition~\ref{prop:tiers}).
+        the number of relations. Converses, on linear schemes only: on three small
+        leak structures that are not thresholds none exceeds the bound of
+        Theorem~\ref{thm:cap}(i); with two and three paths and two epochs none
+        exceeds the rate of Theorem~\ref{thm:burst}(i); with three and four paths
+        over $\F_2$ and $\F_3$ and one symbol per path none lies beyond the line of
+        Theorem~\ref{thm:tiers}, while points on and below the line exist. Chain: all
+        15625 coin choices of a two-epoch instance, and a rank test of 2304
+        combinations of parameters and burst patterns in which the protected keys are
+        jointly uniform and the others are determined by the view
+        (Theorem~\ref{thm:burst}(ii)). Streaming: 211 prefixes of the generator matrix
+        are maximum distance separable and causal, and one instance is enumerated in
+        full (Theorem~\ref{thm:stream}(ii)).
   \item \texttt{check/allocation\_game.py}. All 2837 kill-set configurations with at
         most four families and three discoveries, and 300 random larger ones. On all
         of them the optimum of every linear program is confirmed by a feasible
-        solution of its dual, and Theorem~\ref{thm:alloc}(b) to (d),
+        solution of its dual, and Theorem~\ref{thm:alloc}(b) to (e),
         Remark~\ref{rem:tauk} and Proposition~\ref{prop:rhei} (against the code of
         Rhei) hold. Theorem~\ref{thm:alloc}(a) is checked on 2937 of them with up to
         four paths, and Lemma~\ref{lem:leak} by brute force on 536. The identity of
-        Corollary~\ref{cor:hndl}(c) is checked on 1295 parameter choices.
-  \item \texttt{test\_hndl.py}. Seven scenarios, among them the timeline below.
+        Corollary~\ref{cor:hndl}(c) is checked on 1295 parameter choices. Clauses:
+        150 random kill structures for Proposition~\ref{prop:hybrid}. Price: the two
+        linear programs of Proposition~\ref{prop:cost} agree on 2987 structures. The
+        example of Proposition~\ref{prop:universal} is verified, including all 1771
+        allocations of 20 paths.
+  \item \texttt{check/sizes\_oqs.py}. The sizes of Table~\ref{tab:cost} equal those
+        reported by liboqs 0.16.0.
+  \item \texttt{lean/Hndl.lean}. See §\ref{sec:lean}.
+  \item \texttt{test\_hndl.py}. Nine scenarios, among them the timeline below.
 \end{itemize}
-Not tested, only proved: the converses of Theorems~\ref{thm:burst}
-and~\ref{thm:stream}, the converse of Proposition~\ref{prop:tiers} beyond those small
-cases, Proposition~\ref{prop:real} and Theorem~\ref{thm:alloc}(e).
+Not tested, only proved: the converses beyond the small linear cases above, the
+converse of Theorem~\ref{thm:stream} and Proposition~\ref{prop:real}.
 
 \paragraph{Timeline.} Twelve paths, $s=2$, $r=9$, the portfolio of Rhei, 600 epochs.
 ``Module or cyclic structure'' is announced at epoch 150 and ``quasi-cyclic code'' at
@@ -924,10 +1110,32 @@ Theorem~\ref{thm:life} (the first within sampling error).
 
 \paragraph{Reproducing.}
 \begin{verbatim}
-python3 hndl/check/secrecy_exhaustive.py    SECRECY CHECKS PASSED
-python3 hndl/check/allocation_game.py       ALLOCATION CHECKS PASSED
-python3 hndl/test_hndl.py                   ALL TESTS PASSED
+python3 hndl/check/secrecy_exhaustive.py     SECRECY CHECKS PASSED
+python3 hndl/check/allocation_game.py        ALLOCATION CHECKS PASSED
+python3 hndl/test_hndl.py                    ALL TESTS PASSED
+.venv/bin/python hndl/check/sizes_oqs.py     SIZES MATCH liboqs 0.16.0
+lean hndl/lean/Hndl.lean                     11 axiom lines, no sorryAx
 \end{verbatim}
+
+\section{Formal verification (Lean 4)}\label{sec:lean}
+
+The file \texttt{hndl/lean/Hndl.lean} checks the arithmetic skeleton of this note
+with Lean 4.36.0, without Mathlib: eleven theorems, no \texttt{sorryAx}, and no axioms
+beyond \texttt{propext} and \texttt{Quot.sound}.
+\begin{itemize}
+  \item \texttt{everlasting\_floor}, \texttt{dividend},
+        \texttt{no\_dividend\_when\_all\_break}: the three parts of
+        Corollary~\ref{cor:hndl}.
+  \item \texttt{used\_symbols\_safe}, \texttt{relations\_known}: the counts of
+        Proposition~\ref{prop:graded}(b).
+  \item \texttt{tight\_bound}: the bound of \cite{Fluid04} follows from
+        Theorem~\ref{thm:burst}(i).
+  \item \texttt{later\_terms\_average\_less}, \texttt{tier\_line}: the last step of
+        Theorem~\ref{thm:tiers}, with the two entropy inequalities of its proof as
+        hypotheses.
+\end{itemize}
+The secrecy of the ramp scheme, the duality arguments of §\ref{sec:alloc} and the
+entropy steps of the converses are not formalised.
 
 \section{Limits and open problems}\label{sec:limits}
 
@@ -943,26 +1151,28 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
   \item \textbf{Kill sets.} \status{Assumption} The model sees only known relations
         between families. A discovery that is in no kill set today breaks the
         analysis; the everlasting part does not depend on kill sets at all.
-  \item \textbf{Hybrid components.} \status{Open} A hybrid of two mechanisms falls
-        only when both fall. This needs a monotone structure in place of a kill set.
-        Coverage and Corollary~\ref{cor:hndl} keep their meaning;
-        Theorem~\ref{thm:alloc}(c) does not.
+  \item \textbf{Closed forms for hybrids.} \status{Open} With clauses
+        (§\ref{sec:hybrid}) the value $v_d$ is still a linear program, but nothing
+        like $1/\tauf$ is known.
   \item \textbf{The arrival process.} \status{Assumption} There is no data for the
         rate $\rho$, and arrivals need not be memoryless. Taking the worst discovery
         at every arrival is pessimistic (§\ref{sec:proto}).
-  \item \textbf{Cost.} \status{Open} Families differ in ciphertext size, key size and
-        speed. The game of §\ref{sec:alloc} has no cost term.
+  \item \textbf{Price under a recording budget.} \status{Open}
+        Proposition~\ref{prop:cost} prices a key symbol when every path is recorded
+        and none is silenced, with real loads. The integer problem and the case
+        $r<n$ are open.
+  \item \textbf{A third group.} \status{Open} Depth $2$ needs three groups of
+        families. Lattices and codes are two; no real component of a third group is
+        available to the prototypes today.
   \item \textbf{Weighted Rhei.} \status{Open} Remark~\ref{rem:rhei} suggests giving
         shares to families by weight. With six shares and depth 2 the threshold falls
         from $6$ to $5$; but an unavailable component then removes as many shares as
         its weight, so availability has to be counted by weight as well.
-  \item \textbf{Universal allocations.} \status{Open} In the portfolio of Rhei one
-        allocation is optimal at every depth. We do not know whether such an
-        allocation always exists.
-  \item \textbf{Tiers.} \status{Open} Proposition~\ref{prop:tiers} leaves a gap
-        between what separate sharings achieve, $E/\Cinf+V/C_{r,d}(a)\le w$, and the
-        bound $E+V\le w\,C_{r,d}(a)$. In the small cases of §\ref{sec:proto} nothing
-        lies beyond the first.
+  \item \textbf{How far from universal.} \status{Open}
+        Proposition~\ref{prop:universal} shows that $\upsilon$ can be below $1$. We
+        have no lower bound on $\upsilon$ in terms of the kill structure.
+  \item \textbf{Formalisation.} \status{Open} Only the arithmetic core is checked in
+        Lean (§\ref{sec:lean}).
   \item \textbf{Computational model.} Proposition~\ref{prop:real} inherits the
         game-based model of \cite{Fluid04}; no claim is made about universal
         composability or long-term security in the sense of \cite{MQU10}.

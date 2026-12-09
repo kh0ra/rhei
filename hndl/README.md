@@ -1,4 +1,4 @@
-# Harvest now, decrypt later v0.1.1: everlasting key capacity
+# Harvest now, decrypt later v0.2: everlasting key capacity
 
 RESEARCH CODE; not for production use (not constant time, no side-channel protection).
 
@@ -10,12 +10,14 @@ family whose kill set contains it. The note connects the multi-path layer of Flu
 
 | File | Contents |
 |---|---|
-| `hndl_v0_1_en.pdf` / `.tex` | Definitions, theorems and proofs |
-| `hndl_v0_1.pdf` / `.tex` | The same paper in Turkish |
-| `hndl.py` | The model: coverage, capacity, allocation game, graded keys, ramp scheme, chain, streaming generator, lifetime |
-| `test_hndl.py` | Seven scenarios, including a 600-epoch timeline on the portfolio of Rhei |
+| `hndl_v0_2_en.pdf` / `.tex` | Definitions, theorems and proofs |
+| `hndl_v0_2.pdf` / `.tex` | The same paper in Turkish |
+| `hndl.py` | The model: coverage (also for hybrid components), capacity, allocation game, price of a key symbol, ramp scheme, chain, streaming generator, lifetime |
+| `test_hndl.py` | Nine scenarios, including a 600-epoch timeline on the portfolio of Rhei |
 | `check/secrecy_exhaustive.py` | Exhaustive and rank-based checks of the secrecy theorems on small fields |
 | `check/allocation_game.py` | Exhaustive check of the allocation theorems on small kill-set configurations |
+| `check/sizes_oqs.py` | Compares the component sizes used for prices with liboqs |
+| `lean/Hndl.lean` | Lean 4 proofs of the arithmetic core (see `lean/README.md`) |
 
 ## Running
 
@@ -28,6 +30,8 @@ not needed).
 | `python3 hndl/check/secrecy_exhaustive.py` | SECRECY CHECKS PASSED |
 | `python3 hndl/check/allocation_game.py` | ALLOCATION CHECKS PASSED |
 | `python3 hndl/test_hndl.py` | ALL TESTS PASSED |
+| `.venv/bin/python hndl/check/sizes_oqs.py` | SIZES MATCH liboqs 0.16.0: 5 families (needs liboqs, see `../rhei/README.md`) |
+| `lean hndl/lean/Hndl.lean` | eleven axiom lines, no sorryAx |
 
 ## Main results
 
@@ -37,7 +41,8 @@ not needed).
    The part `n - s - r` is everlasting; the rest lasts until the discoveries exceed `d`.
 2. What protects a key symbol is the number of coefficients of the sharing that are
    left unused, not its position: all symbols used from one sharing fall together, so
-   keys with different lifetimes need separate sharings.
+   keys with different lifetimes need separate sharings, and separate sharings are
+   optimal: `E / C_inf + V / C_d <= w`.
 3. Binding paths to families is a zero-sum game. For one discovery its value is one
    over the fractional hitting number of the kill sets. One share per family is not
    optimal: in the portfolio of Rhei one discovery reads half of the paths instead of a
@@ -48,11 +53,15 @@ not needed).
    symbols exist after `t` transmitted symbols, by a causal Reed-Solomon construction.
 6. If discoveries arrive as a Poisson process, a key protected at depth `d` outlives a
    lifetime `L` except with probability `P[Poisson(rate * L) > d]`.
+7. Extensions: hybrid components (a family falls only when several discoveries meet),
+   the price of a key symbol in bytes (15689 bytes per epoch at depth 1 with sntrup761
+   and HQC-3, against 286850 with one path per family), and an example in which no
+   allocation is optimal at every depth.
 
 ## Limits
 
 The recording budget counts whole symbols, not arbitrary functions of the traffic; the
 kill sets and the arrival rate of discoveries are assumptions; `best_allocation` is a
 brute-force search meant for small portfolios. See the last section of the paper.
-Version 0.1.1 corrects four findings of an independent review of version 0.1; they are
-listed in the release notes of the paper.
+Version 0.1.1 corrected four findings of an independent review of version 0.1; they
+are listed in the release notes of the paper.
