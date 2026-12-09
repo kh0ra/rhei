@@ -30,7 +30,7 @@ repository root (setup in `../../rhei/README.md`).
 
 | Command (inside `fluid/proto/`) | Expected |
 |---|---|
-| `../../.venv/bin/python test_scenarios.py` | 25 `[PASS]`, liboqs paths real (about 2.5 to 3 minutes) |
+| `../../.venv/bin/python test_scenarios.py` | 25 `[PASS]`, liboqs paths real (146 s to 188 s in three runs) |
 | `FLUID_IDEAL=1 python3 test_scenarios.py` | 25 `[PASS]` without liboqs, liboqs families ideal |
 | `python3 ../check/ramp_rank.py` | `RAMP CHECKS PASSED` (rank, detection and two-sharing checks of the ramp variant) |
 | `python3 ../check/view_scope.py` | `VIEW SCOPE CHECKS PASSED` (scope of the view, Correction 12 of the paper) |
