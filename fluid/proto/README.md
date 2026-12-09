@@ -85,7 +85,10 @@ one it sends on (Construction 12.6 of the paper). `Hub.pledge()` commits to the 
 every pair of pad slices, and `relay_verdict` returns `guilty`, `innocent` or
 `no evidence` from the two signed ciphertexts and the commitment. Pad slices are numbered
 in the order of use and not by epoch, because an aborted exchange consumes a slice. A hub
-whose signer is exhausted aborts the exchange with the state unchanged.
+whose signer is exhausted aborts the exchange with the state unchanged. The verdict is
+relative to the commitment: a hub that pledged a false difference is found innocent for
+the relay that matches the pledge (the tag then fails at the receiver) and guilty for a
+faithful relay; the scenario shows both (Proposition 12.7(e) of the paper).
 
 `share_mac_key` and `recover_mac_key` share the MAC key of a hub over the paths with a
 threshold (Construction 5.6 of the paper) and are exercised by a scenario of their own.

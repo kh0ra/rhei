@@ -164,7 +164,7 @@ def t_attributable_relay():
     for ch in paths:
         ch.family_of = lambda i, x: "isogeny"
     hub = hubs[0]
-    A.signer, B.signer, hub.signer = hashsig.Signer(5), hashsig.Signer(4), hashsig.Signer(2)
+    A.signer, B.signer, hub.signer = hashsig.Signer(5), hashsig.Signer(5), hashsig.Signer(3)
 
     def verdict(entry, **changed):
         k, epoch, sid, ct_in, vouch, out, receipt = entry
@@ -187,6 +187,16 @@ def t_attributable_relay():
     assert "could not be verified" in caught and A.epoch == B.epoch == 1
     assert audit_hub(hub, 2, cheat[5], 1.0, b"seed") == "clean" and verdict(cheat) == "guilty"
     adv.tamper.clear()
+    shift = bytes([1]) + bytes(len(hub.pad_A[0]) - 1)
+    false_pledge = lambda: h("pad-difference", hub.idx, hub.used, xor(xor(hub.pad_A[0], hub.pad_B[0]), shift))
+    hub.pledges[hub.used] = false_pledge()
+    adv.tamper[(hub.idx, 2)] = shift[:(A.c + 1) * ELL]
+    planned = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "could not be verified" in planned and verdict(hub.relayed[-1]) == "innocent"
+    adv.tamper.clear()
+    hub.pledges[hub.used] = false_pledge()
+    KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+    assert KA == KB and verdict(hub.relayed[-1]) == "guilty"
     RA, RB, spent = list(A.R), list(B.R), ""
     try:
         while True:
@@ -196,12 +206,15 @@ def t_attributable_relay():
             RA, RB = list(A.R), list(B.R)
     except Abort as e:
         spent = str(e)
-    assert "exhausted" in spent and A.R == RA and B.R == RB and A.epoch == B.epoch == at
+    assert "exhausted" in spent and f"hub {hub.idx}" in spent
+    assert A.R == RA and B.R == RB and A.epoch == B.epoch == at
     return (f"signed relay with a commitment to the pad difference: honest hub innocent; an out modified in "
             f"transit, a missing signature of the hub or of the sender, and a second in signed by the "
             f"sender give no evidence; a hub that modifies the share: {caught}, its audit digest is clean "
-            f"and the evidence says guilty; after {len(hub.relayed)} relays the hub signer is spent: {spent}, "
-            f"state and counters unchanged")
+            f"and the evidence says guilty; a hub that committed to a false difference: the relay that "
+            f"matches the commitment fails the tag and is found innocent, the faithful relay is found "
+            f"guilty; after {len(hub.relayed)} relays the hub signer is spent: {spent}, state and counters "
+            f"unchanged")
 
 def t_window_recovery():
     """c=2: after a compromise, secrecy returns from the first epoch that does not leak."""

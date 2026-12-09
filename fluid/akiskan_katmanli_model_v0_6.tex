@@ -87,7 +87,7 @@ yazıldıktan sonra başarısız olan değişim güvenceye değil epoka mal olur
 ve zincir ilerler. Düğüm paylarını doğrulayan MAC anahtarları yollar üzerinde eşikli
 olarak paylaşılabilir; böylece etiketler yolların kaybına dayanır
 (Önerme~\ref{prop:kappa}). Düğüm iletileri imzalanır ve her düğüm iki şeridinin farkına
-taahhüt verir; böylece değiştirilmiş bir pay aktaran düğümü herkes suçlu çıkarabilir
+taahhüt verir; böylece aktarımı taahhüdünden sapan bir düğümü herkes suçlu çıkarabilir
 (Önerme~\ref{prop:relay}). Sürüm 0.2'de v0.1'de taslak olarak bırakılan bütün
 önermeler kanıtlanmıştır: hesaplamalı gerçekleme ve kalıcılık (§\ref{sec:realize}),
 pay bütünlüğü ve uzlaşma (§\ref{sec:integrity}), dayanıklılık ile gizlilik arasındaki
@@ -143,8 +143,9 @@ kaybettirebilir, art arda $c$ kayıp epok durumu boşaltır ve blok ikinci bir m
 büyür. 16 baytlık maskelerle referans uygulamanın bloğu 80 yerine 96 bayttır;
 Not~\ref{rem:rate} kesirleri $2/3$ ve $1/3$ olur ($0{,}8$ ve $0{,}4$ idi) ve
 Teorem~\ref{thm:integrity} etiketi 19 yerine 22 dilimi kapsar. Elde edilmeyen: her taraf
-bir epokun sonucuna kendi karşılaştırmasından karar verir ve iki karşılaştırma
-ayrışabilir (Önerme~\ref{prop:confirm}(c)); bu, §\ref{sec:limits} içinde listelenir.
+bir epokun sonucuna kendi karşılaştırmasından ve kendi saatinden karar verir ve iki
+karar ayrışabilir (Önerme~\ref{prop:confirm}(c)); bu, §\ref{sec:limits} içinde
+listelenir.
 Referans uygulamanın 29 senaryosu vardır; hepsi gerçek bileşenlerle de ideal bileşenlerle
 de geçer.
 
@@ -172,11 +173,16 @@ düğüm günlükte iki şeridinin farkına taahhüt verir, $A$ düğüme gönde
 düğüm aldığını, ilettiğiyle birlikte imzalar. İmzalı iki şifreli metin ve taahhüt,
 herkesin denetleyebileceği bir delildir: düğüm, tam olarak iki şifreli metnin XOR'u
 taahhüt edilen fark değilse suçludur. Önerme~\ref{prop:relay} şunları kanıtlar: dürüst
-bir düğüm hiçbir zaman suçlu bulunmaz; değiştirilmiş bir payı imzası altında aktaran
-düğüm suçlu bulunur; iletmeme kanıtlanamaz; taahhüt ve imzalar görüşe hiçbir şey eklemez.
-Teorem~\ref{thm:main} kanıtı, eşlemesinin bunları neden koruduğunu söyler. Düğüm yalnızca
-giden şifreli metni değil, şifreli metin çiftini imzalar: yoksa bir gönderici, imzaladığı
-ikinci bir iletiyle dürüst bir düğümü suçlu çıkarabilirdi. Değişen: M3 iletisi,
+bir düğüm hiçbir zaman suçlu bulunmaz; taahhüdü doğru olan bir düğüm, imzası altında
+aktardığı her değiştirilmiş pay için suçlu bulunur; iletmeme kanıtlanamaz; taahhüt ve
+imzalar görüşe hiçbir şey eklemez (Teorem~\ref{thm:main} kanıtı, eşlemesinin bunları
+neden koruduğunu söyler); ve yanlış bir taahhüdün ne verdiği. Hiçbir taraf bir taahhüdü
+tek başına denetleyemez ve yanlış bir farka taahhüt veren bir düğüm, o taahhütle uyuşan
+aktarım için suçsuz bulunur. O aktarım payı epoktan önce sabitlenmiş bir farkla kaydırır,
+etiket onu reddeder ve kusur atfedilemez. Dolayısıyla Düzeltme~18, taahhütleri doğru olan
+düğümler için yanıtlanmıştır ve madde, gerisi için §\ref{sec:limits} içinde kalır. Düğüm
+yalnızca giden şifreli metni değil, şifreli metin çiftini imzalar: yoksa bir gönderici,
+imzaladığı ikinci bir iletiyle dürüst bir düğümü suçlu çıkarabilirdi. Değişen: M3 iletisi,
 Tanım~\ref{def:longterm}, Yapı~\ref{con:audit}, Önerme~\ref{prop:bond} ve
 §\ref{sec:limits} içindeki teslim denetimi maddesi. Bir senaryo imzalı aktarımı ve hükmü
 referans uygulamanın hash tabanlı imzalarıyla yürütür.
@@ -1260,8 +1266,11 @@ durumdan başlayan taraflar aynı anahtarı türetir.
         malzemeyi tuttuğu için eşleşmeyen ise en çok $2^{-|G|}+2^{-|\Khat|}$ olasılıkla
         başarılı olur.
   \item \textbf{Aynı adım.} Her taraf kendi karşılaştırmasından karar verir; bu yüzden
-        bir epok iki taraf için aynı biçimde bitmeyebilir. İki karşılaştırma da eşleşen
-        ise iki taraf da kesinleştirir. Tam biri eşleşen ise o taraf kesinleştirir; iki
+        bir epok iki taraf için aynı biçimde bitmeyebilir. İki taraf da karşılaştırmasını yapar
+        ve iki karşılaştırma da eşleşen ise ikisi de kesinleştirir. Karşı tarafın kaydı
+        görünmeden beklemeyi bırakan bir taraf epoku kaybeder; karşı taraf ise kendi
+        karşılaştırması eşleşen ise kesinleştirir. İki karşılaştırmadan tam biri eşleşen
+        ise o taraf kesinleştirir; iki
         tarafın malzemesi yalnızca o tarafın anahtar bloğundaki maske koordinatlarında
         ayrıldığında durum budur ve o zaman öteki taraf, iki anahtar bloğu bu
         koordinatlarda ayrıldığı her durumda epoku kaybeder. Hiçbiri eşleşen değilse,
@@ -1917,10 +1926,10 @@ değiştiren bir düğüm denetimden geçer; onu alıcıdaki etiket yakalar
 (Teorem~\ref{thm:integrity}) ve bu yalnızca alıcıyı ikna eder. Makbuzun kimliği tek başına
 doğrulanmaz: alıcı ya da düğüm ile alıcı arasındaki ağ bir uyuşmazlık üretebilir; yani
 uyuşmazlık düğüme karşı bir kanıt değildir. Yapı~\ref{con:relay}, Düzeltme~18'in iki
-boşluğunu da kapatır: oradaki aktarımı düğüm imzalar, dolayısıyla makbuz düğümün kendi
-beyanıdır ve bir payı imzası altında değiştiren düğüm, herkesin denetleyebileceği bir
-delille suçlu bulunur. Denetim özetini korur. Kanıtlanamaz kalan, iletmemedir
-(Önerme~\ref{prop:relay}(c)).
+noktasını da ele alır: oradaki aktarımı düğüm imzalar, dolayısıyla makbuz düğümün kendi
+beyanıdır ve aktarımı şerit farkı taahhüdünden sapan bir düğüm, herkesin
+denetleyebileceği bir delille suçlu bulunur. Denetim özetini korur. Kanıtlanamaz kalan,
+yanlış bir taahhüt ve iletmemedir (Önerme~\ref{prop:relay}(c) ve (e)).
 \end{construction}
 
 \begin{proposition}[Başa baş teminat]\label{prop:bond}\status{Kanıtlı; Sınandı}
@@ -1928,11 +1937,13 @@ Tur başına ödül $r$, bağımsız denetim olasılığı $p$ ve yakalanınca t
 kesiliyorsa, her turda bir şifreli metne taahhüt verip başkasını teslim eden ya da hiçbir
 şey teslim etmeyen bir düğümün beklenen kârı ancak ve ancak $\mathsf{B}\ge r(1-p)/p$
 ise pozitif değildir. Hilenin dışsal değeri $V$ ise $r$ yerine $r+V$ alınır. Aynı sınır,
-$p$ yerine $p_e$ ile, her turda değiştirilmiş bir payı imzası altında aktaran bir düğüm
+$p$ yerine $p_e$ ile, taahhütleri doğru olan ve her turda değiştirilmiş bir payı imzası
+altında aktaran bir düğüm
 için de geçerlidir; burada alıcı Yapı~\ref{con:relay} delilini her turda $p_e$
 olasılıkla sunar ve suçlu hükmü teminatı keser; $p_e=1$ için sınır sıfırdır. Önerme, ne
 denetimin ne de delilin yakaladığı kusurları kapsamaz; iletmemeyi yalnızca denetim,
-alıcının sözüne dayanarak yakalar (Önerme~\ref{prop:relay}(c)).
+alıcının sözüne dayanarak yakalar (Önerme~\ref{prop:relay}(c)); yanlış bir taahhüt ise
+atfedilemez (Önerme~\ref{prop:relay}(e)).
 \end{proposition}
 \begin{proof}
 Yakalanmadan geçen tur sayısı geometrik dağılımlıdır ve beklentisi $(1-p)/p$'dir.
@@ -1962,7 +1973,8 @@ Düğümlerin, tarafların anahtarları gibi hash tabanlı imza anahtarları var
           c_{j,x}=\mathrm{H}\bigl(\text{``şerit-farkı''}\,\|\,j\,\|\,x\,\|\,
           \mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x\bigr)
         \]
-        değerini yazar.
+        değerini yazar. Hiçbir taraf bu değeri tek başına denetleyemez, çünkü her biri
+        iki şeritten yalnızca birini bilir.
   \item \emph{İmzalı aktarım.} $A$,
         $\mathit{in}_j=(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$ değerini imzasıyla
         gönderir. Düğüm imzayı denetler,
@@ -1992,18 +2004,24 @@ Yapı~\ref{con:relay} içinde:
 \begin{enumerate}[label=(\alph*)]
   \item Dürüst bir düğüm, taraflar ve ağ ne yaparsa yapsın, imzası sahtelenmedikçe
         hiçbir zaman suçlu bulunmaz.
-  \item Bir düğüm imzası altında, $\mathit{out}_j\ne\mathit{in}_j\oplus\Delta_{j,x}$
-        olan bir çift gönderirse (burada
-        $\Delta_{j,x}=\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x$ taahhüt ettiği
-        farktır), $\mathrm{H}$ çakışmadıkça delil onu suçlu çıkarır. Özellikle payı ya
-        da etiketi değiştiren bir düğüm, alıcı aldığını sunduğunda suçlu bulunur.
-        Tersine, suçsuz hükmü, bir çakışma dışında, düğümün $A$'nın imzaladığı iletiyi
-        aktardığını gösterir.
+  \item $\Delta^{c}_{j,x}$, düğümün taahhüt verdiği dizi olsun. Düğüm imzası altında
+        $\mathit{out}_j\ne\mathit{in}_j\oplus\Delta^{c}_{j,x}$ olan bir çift gönderirse,
+        $\mathrm{H}$ çakışmadıkça delil onu suçlu çıkarır. Dolayısıyla taahhüdü doğru
+        olan, yani $\Delta^{c}_{j,x}=\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x$ olan
+        bir düğüm, alıcı aldığını sunduğunda, payda ya da etikette yaptığı her değişiklik
+        için suçlu bulunur; böyle bir düğüm için suçsuz hükmü, bir çakışma dışında,
+        düğümün $A$'nın imzaladığı iletiyi aktardığını gösterir.
   \item Hiçbir şey almayan ya da düğümün imzasını taşımayan bir şey alan bir alıcının
         delili yoktur: iletmeme kanıtlanamaz.
   \item Aktarım yapıldıktan sonra taahhütler ve imzalar saldırganın görüşüne hiçbir şey
         eklemez; Teorem~\ref{thm:main}, \ref{thm:comp} ve~\ref{thm:everlasting}
         etkilenmez.
+  \item Taahhüdü yanlış olan, yani $D\ne0$ ile
+        $\Delta^{c}_{j,x}=\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x\oplus D$ olan bir
+        düğüm, dürüstçe aktardığında suçlu, $(u\|\tau)$ değerini $D$ kadar kaydırdığında
+        suçsuz bulunur. Kaydırma, taahhüt yazılırken, yani epokun payı ve MAC anahtarı
+        seçilmeden önce sabitlenir; alıcı kaydırılmış payı $\varepsilon_{\mathrm{mac}}$
+        dışında reddeder, değişim iptal edilir ve kusur düğüme atfedilemez.
 \end{enumerate}
 \end{proposition}
 \begin{proof}
@@ -2016,10 +2034,11 @@ imzalayan bir gönderici ve $\mathit{in}_j$'yi düğüme giderken değiştiren b
 değiştirir, iki parçası arasındaki bağıntıyı değil. Başka herhangi bir çiftle delil,
 düğümün sahte bir imzasını gerektirir.
 
-(b) Hüküm, aynı $j$ ve $x$ ile $\mathit{in}_j\oplus\mathit{out}_j\ne\Delta_{j,x}$
-değerini özetler; sonuç $c_{j,x}$'e ancak $\mathrm{H}$ çakışırsa eşittir. $(u\|\tau)$
-değerini $B$ için şifrelemeden önce değiştiren bir düğüm böyle bir çift gönderir. Hüküm
-suçsuz ise, bir çakışma dışında, $\mathit{out}_j=\mathit{in}_j\oplus\Delta_{j,x}$ olur;
+(b) Hüküm, aynı $j$ ve $x$ ile $\mathit{in}_j\oplus\mathit{out}_j\ne\Delta^{c}_{j,x}$
+değerini özetler; sonuç $c_{j,x}$'e ancak $\mathrm{H}$ çakışırsa eşittir. Taahhüt
+doğruyken, $(u\|\tau)$ değerini $B$ için şifrelemeden önce değiştiren bir düğüm böyle
+bir çift gönderir; hüküm suçsuz ise, bir çakışma dışında,
+$\mathit{out}_j=\mathit{in}_j\oplus\mathrm{pad}^{A,j}_x\oplus\mathrm{pad}^{B,j}_x$ olur;
 bu, dürüst bir düğümün $A$'nın imzasını taşıyan $\mathit{in}_j$'den hesapladığıdır.
 
 (c) Hüküm yalnızca delil için tanımlıdır ve delil düğümün bir imzasını içerir. İmzayı
@@ -2037,12 +2056,27 @@ iki şeridin XOR'unun özetidir: öteki şerit gizli kaldıkça her şerit tek b
 verildiğinde de tekdüze kalır ve aktarım o XOR'u nasılsa yayımlar. Hiç kullanılmayan
 şeritlere verilen bir taahhüt, hiçbir paya ve hiçbir anahtara girmeyen dizilerle
 ilgilidir; ele geçirilmiş bir düğüm ise paylarını taahhüt olsa da olmasa da sızdırır.
+
+(e) (b) gereği suçlu bulunmayan çiftler
+$\mathit{in}_j\oplus\mathit{out}_j=\Delta^{c}_{j,x}$ olanlardır; dürüst aktarım bunların
+arasında değildir, $(u\|\tau)$ değerini $D$ kadar kaydıran aktarım ise aralarındadır.
+Taahhüt, şeritler kurulduğunda günlüktedir; dolayısıyla $D$, epokun payına ve MAC
+anahtarına bağlı değildir. Alıcı o zaman $(u\|\tau)\oplus D$ değerini tutar. $D$ yalnızca
+etiketi değiştiriyorsa etiket yanlıştır. Değilse yeni pay ve etiket $(u,\tau)$ ile
+$D$'nin fonksiyonudur; bunların hiçbiri MAC anahtarının $a$ katsayısına bağlı değildir ve
+Teorem~\ref{thm:integrity} kanıtı, sonradan ne sızarsa sızsın, kabul olasılığını
+$\varepsilon_{\mathrm{mac}}$ ile sınırlar. Dışarıdan bakan biri suçsuz bir hüküm ve
+reddeden bir alıcı görür; kötü bir ileti göndermiş bir gönderici de aynısını üretir.
+Taahhüdün yanlış olduğunu göstermek bir şerit gerektirir ve bir tarafın gösterdiği şerit
+düğümü suçlu çıkarmaz (Önerme~\ref{prop:attrib}).
 \end{proof}
 \status{Sınandı}: §\ref{sec:protocol} içindeki bir senaryo imzalı aktarımı referans
 uygulamanın hash tabanlı imzalarıyla yürütür. Dürüst düğüm her aktarımda suçsuzdur; payı
 değiştiren bir düğüm etiketle reddedilir, teslim denetiminden geçer ve suçlu bulunur;
 yolda değiştirilmiş bir $\mathit{out}_j$, eksik bir imza ve göndericinin imzaladığı
-ikinci bir $\mathit{in}_j$ delil oluşturmaz.
+ikinci bir $\mathit{in}_j$ delil oluşturmaz. Yanlış bir farka taahhüt vermiş bir düğümde,
+taahhütle uyuşan aktarım etikette başarısız olur ve suçsuz bulunur; dürüst aktarım ise
+suçlu bulunur.
 
 % =====================================================================
 \section{İhanet ödülü}\label{sec:betrayal}
@@ -2270,7 +2304,7 @@ Edilgen durum hırsızlığı & Tek kaydedilmemiş yol tahmini boşa çıkarıyo
 Etkin taklit & Günlük alarmı; $A$ günlüğü okuyana kadar sayaç uyuşmazlığı; sonra $A$ epoku kaybediyor, 2 epok iki taraf için de kaybediliyor ve sonraki değişim uzlaşıyor \\
 Eşikli iptal (2 oy) & Tek oy yetmiyor; ikinci oyla esirgeme \\
 Teslim denetimi & Taahhüt, alıcının aldığı şifreli metnin özeti; uyuşmazlık teminatı kesiyor; payı taahhütten önce değiştiren düğüm denetimden geçiyor ve etiketle yakalanıyor \\
-İmzalı aktarım ve şerit farkına taahhüt (Yapı~\ref{con:relay}) & Dürüst düğüm: suçsuz. Payı değiştiren düğüm: etiket reddediyor, denetim özeti temiz, delil suçlu diyor. Yolda değiştirilmiş bir çıkış, eksik bir imza ya da göndericinin imzaladığı ikinci bir giriş: delil yok. Tükenmiş düğüm imzalayıcısı: iptal, durum aynı \\
+İmzalı aktarım ve şerit farkına taahhüt (Yapı~\ref{con:relay}) & Dürüst düğüm: suçsuz. Payı değiştiren düğüm: etiket reddediyor, denetim özeti temiz, delil suçlu diyor. Yolda değiştirilmiş bir çıkış, eksik bir imza ya da göndericinin imzaladığı ikinci bir giriş: delil yok. Yanlış taahhüt: uyuşan aktarım etikette başarısız oluyor ve suçsuz bulunuyor, dürüst aktarım suçlu bulunuyor. Tükenmiş düğüm imzalayıcısı: iptal, durum aynı \\
 $c=2$ ile iyileşme & Tam sızıntı epokunda açık; sonraki epokta kapalı \\
 İmzalı yolda bit değiştirme & İmza reddediyor, durum korunuyor \\
 Biçimi bozuk imza (boş, kısaltılmış, yanlış biçimli) & Doğrulama reddediyor (Düzeltme 8) \\
@@ -2377,17 +2411,22 @@ kapanamaz ya da bu çalışmanın dışındadır.
         anahtarıyla kayıt yazabilen herkes epokları kaybettirir ve art arda $c$ kayıp epok
         durumu boşaltır (Not~\ref{rem:lost}). Her taraf bir epokun sonucuna kendi
         karşılaştırmasından karar verir; iki tarafın malzemesi yalnızca birinin maske
-        koordinatlarında ayrıldığında o taraf, ötekinin tutmadığı bir anahtarı
-        kesinleştirir (Önerme~\ref{prop:confirm}(c)). Sonucu günlüğün bir fonksiyonu
+        koordinatlarında ayrıldığında ya da bir taraf ötekinin kaydı görünmeden beklemeyi
+        bıraktığında bir taraf, ötekinin tutmadığı bir anahtarı kesinleştirir
+        (Önerme~\ref{prop:confirm}(c)). Sonucu günlüğün bir fonksiyonu
         yapan bir kural, örneğin karşılaştırmanın sonucunu taşıyan ikinci bir kayıt,
         tanımlanmamıştır. \status{Açık}
-  \item \textbf{Aktarım kusurlarının atfı.} Değiştirilmiş bir payı imzası altında
-        aktaran bir düğüm, herkesin denetleyebileceği bir delille suçlu bulunur
-        (Yapı~\ref{con:relay}, Önerme~\ref{prop:relay}); bu, Düzeltme~18'in iki noktasını
-        çözer. İletmeme atfedilemez: hiçbir şey göndermeyen ya da imzasını taşıyan hiçbir
-        şey göndermeyen bir düğüm delil bırakmaz ve Yapı~\ref{con:audit} denetimi bunu
-        yalnızca alıcının sözüne dayanarak yakalar. İletmemenin kanıtı, iki tarafın
-        dışında bir teslim tanığı gerektirirdi; bu tanımlanmamıştır. \status{Açık}
+  \item \textbf{Aktarım kusurlarının atfı.} Aktarımı şerit farkı taahhüdünden sapan bir
+        düğüm, herkesin denetleyebileceği bir delille suçlu bulunur
+        (Yapı~\ref{con:relay}, Önerme~\ref{prop:relay}). Bu, Düzeltme~18'in iki noktasını,
+        taahhütleri doğru olan bir düğüm için yanıtlar. İki kusur atfedilemez. Yanlış bir
+        taahhüt: hiçbir taraf bir taahhüdü tek başına denetleyemez ve yanlış bir
+        taahhütle uyuşan aktarım, düğümü suçlu çıkarmadan alıcıdaki etikette başarısız
+        olur (Önerme~\ref{prop:relay}(e)); taahhütlerin iki tarafça birlikte, şeritleri
+        birbirinden gizleyerek denetlenmesi tanımlanmamıştır. İletmeme: hiçbir şey
+        göndermeyen ya da imzasını taşıyan hiçbir şey göndermeyen bir düğüm delil
+        bırakmaz ve Yapı~\ref{con:audit} denetimi bunu yalnızca alıcının sözüne dayanarak
+        yakalar. \status{Açık}
   \item \textbf{Gerçek KEM.} Referans uygulamadaki beş yol ailesi gerçek KEM'dir:
         resmî vektörlerle doğrulanmış ML-KEM ile liboqs üzerinden FrodoKEM,
         sntrup761, HQC ve Classic McEliece. Hiçbiri sabit zamanlı değildir ya da yan
