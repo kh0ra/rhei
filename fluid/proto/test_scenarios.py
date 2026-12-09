@@ -435,11 +435,23 @@ def t_allocation():
             f"ramp chain with recover_from {recover_from} and {used} key blocks agrees with "
             f"{lam} paths leaking and one silenced")
 
+def t_hash_encoding():
+    import hashsig
+    made, other = h("path", 1, 23, "AB", "s"), h("path", 12, 3, "AB", "s")
+    assert made != other
+    assert h(b"ab", b"c") != h(b"a", b"bc") and len({h(1), h("1"), h(b"1")}) == 3
+    signer = hashsig.Signer(1)
+    signature = signer.sign(b"M2" + made + b"wire")
+    assert hashsig.verify(signer.root, b"M2" + made + b"wire", signature)
+    assert not hashsig.verify(signer.root, b"M2" + other + b"wire", signature)
+    return ("the contexts of (epoch 1, path 23) and (epoch 12, path 3) differ; a path signature made for "
+            "the first is not accepted for the second; every part is typed and length-prefixed (Correction 16)")
+
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
               t_active_theft, t_revoke, t_hub_audit, t_window_recovery,
               t_signed_paths, t_malformed_signatures, t_commit_rule, t_threshold_drop,
               t_threshold_secrecy,
               t_future_block, t_real_mlkem, t_real_liboqs, t_ramp_drop, t_ramp_tamper,
-              t_ramp_chain, t_allocation]:
+              t_ramp_chain, t_allocation, t_hash_encoding]:
         print(f"[PASS] {t.__name__}: {t()}")

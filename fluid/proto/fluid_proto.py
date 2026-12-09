@@ -59,7 +59,8 @@ def xor_all(chunks, n):
 def h(*parts) -> bytes:
     m = hashlib.sha3_256()
     for p in parts:
-        m.update(p if isinstance(p, bytes) else repr(p).encode())
+        raw = p if isinstance(p, bytes) else repr(p).encode()
+        m.update((b"b" if isinstance(p, bytes) else b"r") + len(raw).to_bytes(8, "big") + raw)
     return m.digest()
 
 # ------------------------------------------------------------------ one-time MAC (Wegman-Carter)
