@@ -953,7 +953,17 @@ longer because it enters a later key (\cite[Remark~3.6]{HNDL01} and its Correcti
 and (c) over $\mathrm{GF}(2^8)$ in 24\,158 sets of shares (420 parameter sets with
 $N\le8$, among them 300 random sets of points), and (b) on the linear part of the
 view, without the confirmation values, in 3\,600 random adversary structures with up to
-five epochs, $c\le3$ and $N\le6$ (6\,677 cases in which the condition holds). The
+five epochs, $c\le3$ and $N\le6$ (6\,677 cases in which the condition holds). It checks the detection claim of (a)
+exhaustively over $\mathrm{GF}(4)$ and $\mathrm{GF}(8)$ (9 parameter sets): all
+354\,165 modifications of at least one and at most $k-r$ of $k$ delivered shares,
+several shares at once included, are detected, and for each of the 684 sets of $k-r+1$
+delivered shares exactly $q-1$ modifications are accepted, so the bound $k-r$ is
+tight. On the implementation over $\mathrm{GF}(2^8)$, 1\,572 of 1\,572 such
+modifications are rejected and 28 modifications of $k-r+1$ shares are accepted. It
+checks the step from one sharing to $F^x$ in (c) exhaustively over $\mathrm{GF}(4)$
+and $\mathrm{GF}(8)$: in 84 leak sets of $p+j$ channels (9 parameter sets), given the
+leaked shares of both parties, the pieces of $F^x$ are uniform on a coset of one
+subspace of dimension $u-j$, the same for every view. The
 scenarios of §\ref{sec:protocol} test agreement, loss tolerance and detection over
 abstract authenticated channels.
 
