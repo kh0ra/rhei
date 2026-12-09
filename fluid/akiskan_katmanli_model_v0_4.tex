@@ -116,6 +116,16 @@ parantezliydi ve değişmedi; bu belgedeki hiçbir teoremin ifadesi ya da kanıt
 etkilenmedi. Ders: Python aynası amaçlanan önermeyi sınar; Lean'in gerçekte
 ayrıştırdığı önermeyi yalnızca derleyici gösterir.
 
+\paragraph{Düzeltme 8 (imza doğrulaması).} Referans uygulamadaki hash tabanlı imza
+doğrulaması (\texttt{hashsig.py}) kısaltılmış imzaları kabul ediyordu: boş bir Lamport
+imzası her iletiyi doğruluyor, açık anahtar ve Merkle yolu yayımlanmış herhangi bir
+imzadan kopyalanabiliyordu. Bir tarafın tek bir imzasını gören saldırgan o taraf adına
+ileti imzalayabiliyordu. İmzalı yol senaryosu bunu görmüyordu, çünkü yalnızca bit
+değiştirmeyi sınıyordu. Doğrulama artık imzanın biçimini denetler ve on altıncı
+senaryo biçimi bozuk altı imzanın reddedildiğini sınar. Hata, Rhei belgesinin bağımsız
+incelemesinde bulundu. Teoremler etkilenmez: kimlik doğrulama modelde bir yüklemdir
+(Tanım~\ref{def:auth}); etkilenen, onun referans uygulamadaki gerçeklemesidir.
+
 \paragraph{Lean derlendi.} Düzeltmeden sonra dosya hata ve uyarı vermeden derleniyor;
 aksiyom dökümünde \texttt{sorryAx} yok (§\ref{sec:lean}).
 
@@ -1162,6 +1172,7 @@ Eşikli iptal (2 oy) & Tek oy yetmiyor; ikinci oyla esirgeme \\
 Teslim denetimi & Uyuşmazlık teminatı kesiyor \\
 $c=2$ ile iyileşme & Tam sızıntı epokunda açık; sonraki epokta kapalı \\
 İmzalı yolda bit değiştirme & İmza reddediyor, durum korunuyor \\
+Biçimi bozuk imza (boş, kısaltılmış, yanlış biçimli) & Doğrulama reddediyor (Düzeltme 8) \\
 Tek taraflı bozulma & $C$ uyuşmazlığı; iki taraf eski durumda (Düzeltme 5) \\
 Eşikli, 5 kanal, $t=3$ & 2 kayıp tolere, 3 kayıpta iptal \\
 Eşikli, $t-1$ / $t$ dinleme & Gizli / saldırgan tam çözer (sınır sıkı) \\

@@ -107,6 +107,18 @@ from the start and did not change; no theorem or proof in this document is
 affected. Lesson: the Python mirror tests the intended statement; only the compiler
 shows the statement Lean actually parsed.
 
+\paragraph{Correction 8 (signature verification).} The hash-based signature
+verification of the reference implementation (\texttt{hashsig.py}) accepted truncated
+signatures: an empty Lamport signature verified any message, and the public key and
+Merkle path could be copied from any published signature. An adversary who had seen a
+single signature of a party could sign messages in its name. The signed-path scenario
+did not see this, because it only tested a bit flip. Verification now checks the shape
+of the signature, and a sixteenth scenario tests that six malformed signatures are
+rejected. The error was found by the independent review of the Rhei paper. The
+theorems are not affected: authentication is a predicate of the model
+(Definition~\ref{def:auth}); what was affected is its realisation in the reference
+implementation.
+
 \paragraph{Lean compiled.} After the correction the file compiles with no errors and
 no warnings, and the axiom report contains no \texttt{sorryAx} (§\ref{sec:lean}).
 
@@ -1178,6 +1190,7 @@ Threshold revocation (2 votes) & One vote is not enough; the second triggers wit
 Delivery audit & Mismatch slashes the bond \\
 Recovery with $c=2$ & Open in the full-leak epoch; closed in the next \\
 Bit flip on a signed path & Signature rejects, state preserved \\
+Malformed signature (empty, truncated, wrong shape) & Verification rejects (Correction 8) \\
 One-sided corruption & $C$ mismatch; both parties keep the old state (Correction 5) \\
 Threshold, 5 channels, $t=3$ & 2 losses tolerated, abort at 3 \\
 Threshold, $t-1$ / $t$ listening & Secret / adversary fully recovers (bound is tight) \\
