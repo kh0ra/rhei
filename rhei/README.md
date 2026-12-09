@@ -9,7 +9,9 @@ are those of version 0.2, byte for byte.
 It also gives what can be said in the quantum random oracle model: a bound for the
 chosen-ciphertext variant with a fixed decoder, derived from a published theorem, which
 covers the decoder as specified only when no component can fail to decapsulate. The
-general case is open, and the bound is too weak to give a security level.
+general case is open, and the bound is too weak to give a security level: with a
+192-bit shared secret among the unbroken components it is already empty at about 2^20
+queries of each kind.
 
 | File | Contents |
 |---|---|
@@ -47,7 +49,7 @@ python3 -m venv .venv
 | `python3 check/weighted_rules.py [hndl directory]` | WEIGHTED RULE CHECKS PASSED (about 20 s; the coverage is cross-checked against `../hndl/hndl.py` unless another directory is given) |
 | `python3 check/cca_simulator.py` | CCA SIMULATOR CHECKS PASSED |
 | `python3 check/board_rules.py` | BOARD RULE CHECKS PASSED |
-| `python3 check/qrom_decoder.py` | QROM DECODER CHECKS PASSED (about 10 s) |
+| `python3 check/qrom_decoder.py` | QROM DECODER CHECKS PASSED (about 30 s; the pinned counts assume the `random` stream of CPython 3.9 or later) |
 | `RHEI_IDEAL=1 python3 test_rhei.py` | without liboqs: ALL TESTS PASSED (1 real, 5 ideal) |
 
 Real: ML-KEM-768 (`mlkem.py`), FrodoKEM-976-SHAKE, sntrup761, HQC-3 and

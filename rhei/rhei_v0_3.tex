@@ -126,8 +126,10 @@ ailelerin resmî vektörleriyle doğrulanan bir prototip ile 600 epokluk bir sim
         \cite[Teorem~6.1]{DFMS22} üzerinden türetilen bir sınır
         (Teorem~\ref{thm:qrom}). Sabit çözücü ile Algoritma~\ref{alg:ccadec} yalnızca
         bir bileşenin hata yaptığı iletilerin şifrelemelerinde ayrılır
-        (Önsav~\ref{lem:decoders}); bu yüzden hiçbir bileşen hata yapamıyorsa yapı,
-        tanımlandığı biçimiyle kapsanır (Sonuç~\ref{cor:qromperfect}). Hata olasılığı
+        (Önsav~\ref{lem:decoders}); bu yüzden hiçbir bileşen hata yapamıyorsa ve alıcı
+        yalnızca önceden sabitlenmiş sonlu bir bağlam kümesini kabul ediyorsa yapı,
+        tanımlandığı biçimiyle, $|\mathcal C|$ çarpanı kaybıyla ve birim ağırlıklar
+        için kapsanır (Sonuç~\ref{cor:qromperfect}). Hata olasılığı
         sıfırdan büyük bileşenler açık kalır ve sınır bir güvenlik düzeyi veremeyecek
         kadar zayıftır (Not~\ref{rem:qromgap} ve~\ref{rem:qromsize}).
   \item ``Kaydedilen metinler'' açık problemi kaydet-sonra-kır notuyla
@@ -170,6 +172,33 @@ tekliğin bir bildirimi taze kılmadığını söyler ve günlüğe dayanmadan t
 birlikte hangi kurulların sağladığını doğru yazar. Not~\ref{rem:tradeoff} ve ``Epok
 başına ağırlıklar'' açık problemi duyurulan bir kırılmanın etkisini kesin olarak verir.
 Belge, prototipin hash indislerini 0'dan başlayarak numaraladığını söyler.
+
+\paragraph{Düzeltme 11 (kuantum rastlantısal kehanet modelindeki sınırın büyüklüğü).}
+Not~\ref{rem:qromsize} ilk taslağı, bu sürümün gününde birkaç saat depoda durdu ve
+Teorem~\ref{thm:qrom} ilk terimini $Q=q$ alarak hesaplıyordu. Teoremde $Q$, kurulan
+saldırganın sorgularını sayar; bu saldırgan her çıkarımda kehanetin belleğindeki her
+girdi için şifrelemeyi hesaplar, dolayısıyla $Q$, $n\,(q_G+q_H)\,q_D$ mertebesindedir.
+Verilen sayılar fazlasıyla iyimserdi: 192 bitlik bir ortak sır için sınır 1'in
+üstündeyken taslak $2^{-0{,}5}$ veriyordu ve ilk terimin $2^{30{,}3}$ ya da
+$2^{40{,}3}$ sorguya kadar 1'in altında kaldığını söylüyordu; doğru değerler
+$2^{20{,}2}$ ve $2^{27{,}7}$. Sınama programı da yanlış sayıları doğruluyordu. Not ve
+program artık $Q$ değerini teoremin formülünden hesaplıyor; teorem de $N$ değerinin
+yalnızca mertebe olarak bilindiğini söylüyor. Teoremin ifadesi ve kanıtı bunun dışında
+değişmedi. Altbölümün bağımsız incelemesinde bulundu.
+
+\paragraph{§\ref{sec:qrom} incelemesinin öteki bulguları.}
+Sonuç~\ref{cor:qromperfect} özetleri artık koşullarını da söylüyor: önceden
+sabitlenmiş sonlu bir bağlam kümesi, $|\mathcal C|$ çarpanı, birim ağırlıklar.
+Not~\ref{rem:qromgap}, çözücülerin ayrıldığı olayı Teorem~\ref{thm:cca} kanıtındaki
+üçüncü olay olarak tanımlıyordu; hata yapan tek bir bileşen yeter ve not artık bunu
+söylüyor. Önsav~\ref{lem:keyoracle} artık hedef bağlamın oyundan önce sabitlendiğini,
+bozuk sorguların nasıl yanıtlandığını ve kullanılmayan rastgeleliğin nasıl atıldığını
+söylüyor; altbölüm, bir bileşenin kapsül açmasının belirlenimci olduğunu söylüyor;
+Algoritma~\ref{alg:ccadec}, $U\subseteq\{1,\dots,n\}$ olduğunu söylüyor. Çözücü
+sınamasının sayıları yeniden üretilemiyordu, çünkü oyuncak anahtarlar tohumlanmış
+üreteçten çekilmiyordu; artık çekiliyor, program bu sayıları doğruluyor ve ayrıca
+sabit kümenin dışında hata yapan bir bileşeni, hata veren bir bileşeni ve başka
+bağlamların dürüst şifreli metinlerini de kapsıyor.
 
 \subsection*{v0.1 $\to$ v0.2}
 
@@ -635,7 +664,7 @@ $\mathsf{E}(\ctx,m)$ diyelim; $\mathsf{E}$ belirlenimcidir.
 \end{construction}
 
 \begin{construction}[$\mathsf{Rhei^{cca}.Decaps}(\mathit{pk},\mathit{sk},\ct,U)$]\label{alg:ccadec}
-$U$, kapsül açması atlanan bileşenlerin kümesidir; $\ctx$ şifreli metindeki $(x,k)$ ile
+$U\subseteq\{1,\dots,n\}$, kapsül açması atlanan bileşenlerin kümesidir; $\ctx$ şifreli metindeki $(x,k)$ ile
 açık anahtarlardan yeniden hesaplanır. Kapsül açması hata veren bileşenin payı da
 atlanır.
 \begin{enumerate}
@@ -737,8 +766,9 @@ Epoklar aynı anahtarlarla sürdüğü için $T$ hedefli oyun gerekir; standart 
 argümanıyla üstünlük en çok $T$ katına çıkar: indirgeme tek hedefini rastgele bir
 konuma yerleştirir, öteki hedefleri kendi üretir. (v)~Kanıt klasik rastlantısal
 kehanet modelindedir. Kuantum rastlantısal kehanet modeli §\ref{sec:qrom} içinde ele
-alınır: sabit bir çözücü için bir sınır vardır, hiçbir bileşen hata yapamıyorsa bu
-sınır Algoritma~\ref{alg:ccadec} için de geçerlidir ve genel durum açıktır.
+alınır: sabit bir çözücü ve önceden sabitlenmiş sonlu bir bağlam kümesi için bir sınır
+vardır; hiçbir bileşen hata yapamıyorsa bu sınır Algoritma~\ref{alg:ccadec} için de
+geçerlidir; genel durum açıktır.
 \end{remark}
 
 \subsection{Kuantum rastlantısal kehanet modeli}\label{sec:qrom}
@@ -750,10 +780,8 @@ kanıtımız yok. Tek bir sabit bileşen kümesini kullanan bir çözücü için
 var (Teorem~\ref{thm:qrom}); bu sınır Don, Fehr, Majenz ve Schaffner'in bir
 teoreminden \cite{DFMS22} türetilir. Ayrıca Algoritma~\ref{alg:ccadec} ile o çözücünün
 ancak bir bileşenin hata yaptığı bir iletinin şifrelemesinde ayrılabileceğini
-gösteriyoruz (Önsav~\ref{lem:decoders}). Böylece hiçbir bileşen hata yapamıyorsa yapı,
-tanımlandığı biçimiyle kapsanır (Sonuç~\ref{cor:qromperfect});
-Not~\ref{rem:qromgap} neyin açık kaldığını söyler. Burada bir bileşenin rastgele bandı
-sabit uzunlukta bir dizidir. §\ref{sec:weighted} içindeki ağırlıklar ele alınmaz: bu
+gösteriyoruz (Önsav~\ref{lem:decoders}). Böylece hiçbir bileşen hata yapamıyorsa yapı, kabul edilen bağlamların sonlu bir kümesiyle, tanımlandığı biçimiyle kapsanır (Sonuç~\ref{cor:qromperfect});
+Not~\ref{rem:qromgap} neyin açık kaldığını söyler. Burada bir bileşenin rastgele bandı sabit uzunlukta bir dizidir ve her bileşenin kapsül açması belirlenimcidir. §\ref{sec:weighted} içindeki ağırlıklar ele alınmaz: bu
 altbölüm birim ağırlıklar içindir. \cite{DFMS22} için verilen numaralar arXiv
 sürümünün numaralarıdır.
 
@@ -814,7 +842,7 @@ kullanır.
         çalıştırır ve $(x,k,\mathsf{Interp}_{\{1,\dots,k\}}(0))$ verir; o algoritmanın
         reddettiği yerde $\bot$ verir.
 \end{itemize}
-$\mathsf{E}$ tanımı gereği $\mathsf{E}(\ctx,m)=\mathsf{Enc}(M;\Go(\ctx,m))$ olur.
+$\mathsf{E}$ tanımı gereği, kullanılan kısmı $\Go(\ctx,m)$ olan her $\rho$ için $\mathsf{E}(\ctx,m)=\mathsf{Enc}(M;\rho)$ olur.
 \end{definition}
 
 \begin{proposition}[$\mathsf P$ şemasının özellikleri]\label{prop:pscheme}\status{Kanıtlı}
@@ -896,8 +924,7 @@ $\mathsf{FO}[\mathsf P]$, \cite[Şekil~7]{DFMS22} dönüşümünün $\mathsf P$ 
 uygulanmışı olsun: tekdüze bir $M$ iletisi $\mathsf H(M)$ rastgeleliğiyle şifrelenir,
 anahtar $\mathsf G(M)$ olur; kapsül açma şifreyi çözer, sonucu $\mathsf H$ ile yeniden
 şifreler, karşılaştırır ve ikisi farklıysa reddeder; $\mathsf H$ ve $\mathsf G$
-rastlantısal kehanetlerdir. $\cA$, $\mathsf{Rhei^{cca}_{fix}}$ şemasına
-$(x^*,k^*)\in\mathcal C$ hedef bağlamıyla saldırsın; $B$ kümesinin gizli anahtarlarını
+rastlantısal kehanetlerdir. $\cA$, $\mathsf{Rhei^{cca}_{fix}}$ şemasına, oyundan önce sabitlenmiş bir $(x^*,k^*)\in\mathcal C$ hedef bağlamıyla saldırsın; $B$ kümesinin gizli anahtarlarını
 bilsin; $\Go$ için $q_G$, $\Ro$ için $q_H$ sorgu ve $q_D$ kapsül açma sorgusu yapsın.
 O zaman $\mathsf{FO}[\mathsf P]$ karşısında bir $\cA'$ saldırganı vardır: ``key''
 dışındaki etiketlerde $\Ro$ kehanetine ve bağımsız bir rastlantısal kehanet $F$
@@ -912,8 +939,7 @@ için $(2n+1)q_H$ sorgu ve $q_D$ kapsül açma sorgusu yapar ve şunu sağlar:
 $\cA'$, $\mathsf P$ şemasının açık anahtarını ve bir hedef alır. Hedef şifreli metnin
 bağlamı $(x^*,k^*)$ değilse tekdüze bir bit verir. Aksi halde $\cA$ saldırganını aynı
 girdiyle çalıştırır ve sorgularını aşağıdaki gibi yanıtlar; bir bağlam,
-$(x,k)\in\mathcal C$ ve gerçek $n$ ile $p$ için $(x,k,n,p)$ ise ona \emph{uygun}
-diyelim.
+$(x,k)\in\mathcal C$ ve gerçek $n$ ile $p$ için $(x,k,n,p)$ ise ona \emph{uygun} diyelim. Bağlamı uygun olmayan ya da $m$ değeri 256 bitlik bir dizi olmayan bir sorgu $F$ ile yanıtlanır; $F$ iki kehanet için ayrı etiketlerle kullanılır.
 \begin{itemize}
   \item $\Go(\ctx,m)$: bağlam uygunsa $\mathsf H(x,k,m)$ rastgeleliğinin $k$ eşiğinin
         kullandığı kısmıyla, değilse $F$ ile.
@@ -935,17 +961,14 @@ $\Pr[\cA'\text{ biti bilir}]-\tfrac12$, $\cA$ için aynı niceliğin $1/|\mathca
 katıdır; $\Adv^{\mathrm{cca}}(\cA)$ ise bu sonuncunun mutlak değerinin iki katıdır.
 Süperpozisyondaki ``key'' etiketli bir sorgu, $\ct'$ yardımcı bir yazmaca
 hesaplanarak ($\mathsf H$ için bir, $\Ro$ için $n$ sorgu), karşılaştırmaya göre
-$\mathsf G$ ya da $F$ sorgulanarak ve hesap geri alınarak yanıtlanır; $\Ro$ için
-yapılan bir sorgunun etiketi de süperpozisyonda olabilir, bu $\Ro$ için bir sorgu daha
-demektir.
+$\mathsf G$ ya da $F$ sorgulanarak ve hesap geri alınarak yanıtlanır; $\Ro$ için yapılan bir sorgunun etiketi de süperpozisyonda olabilir, bu $\Ro$ için bir sorgu daha demektir. $k$ eşiğinin kullanmadığı rastgelelik bir $\Go$ sorgusunun yanıtına girmez; $\cA'$, çıkış yazmacının o kısmını tekdüze süperpozisyonda hazırlayarak aynı sorgu içinde ondan kurtulur, çünkü kehanet o durumu değiştirmez.
 \end{proof}
 
 \begin{theorem}[Sabit çözücü, kuantum rastlantısal kehanet modeli]\label{thm:qrom}
 \status{Kanıtlı, \cite[Teorem~6.1]{DFMS22} üzerinden}
 $\Go$ ve $\Ro$, saldırganın süperpozisyonda sorguladığı bağımsız rastlantısal
 kehanetler olsun; $|B|\le k_{\min}-1$ olan $B$ anahtar üretiminden önce sabitlenmiş
-olsun. $\cA$, $\mathsf{Rhei^{cca}_{fix}}$ şemasına $\mathcal C$ içinde bir hedef
-bağlamla saldırsın; $B$ kümesinin gizli anahtarlarını bilsin; $\Go$ için $q_G$, $\Ro$
+olsun. $\cA$, $\mathsf{Rhei^{cca}_{fix}}$ şemasına, $\mathcal C$ içinde oyundan önce sabitlenmiş bir hedef bağlamla saldırsın; $B$ kümesinin gizli anahtarlarını bilsin; $\Go$ için $q_G$, $\Ro$
 için $q_H$ sorgu ve $q_D\ge1$ klasik kapsül açma sorgusu yapsın; $q=q_G+3q_H+2q_D$
 olsun. O zaman $|S|\ge n-k_{\min}+1$ olan her $S\subseteq\{1,\dots,n\}\setminus B$ için
 \[
@@ -953,8 +976,10 @@ olsun. O zaman $|S|\ge n-k_{\min}+1$ olan her $S\subseteq\{1,\dots,n\}\setminus 
   +48\,q^2\sqrt{\delta}+48\,q\sqrt{q\,q_D}\;2^{-64}\Bigr)
 \]
 olur; $\delta$ ve $\varepsilon$ Önerme~\ref{prop:pscheme} içindeki gibidir.
-$\varepsilon$ içinde $Q\le(2n+1)q_H+2nN$ alınır; $N=O((q_G+q_H)\,q_D)$,
-\cite{DFMS22} içinde kurulan saldırganın $\mathsf{Enc}$ hesaplama sayısıdır.
+$\varepsilon$ içinde $Q\le(2n+1)q_H+2nN$ alınır; $N$, \cite{DFMS22} içinde kurulan
+saldırganın $\mathsf{Enc}$ hesaplama sayısıdır. O makale $N$ için yalnızca mertebe
+verir, $N=O((q_G+2q_H)\,q_D)$; dolayısıyla $Q$, $q$ değerinin çok üstünde,
+$n\,(q_G+q_H)\,q_D$ mertebesindedir ve sınır ancak bu sabite kadar açıktır.
 \end{theorem}
 \begin{proof}
 Önsav~\ref{lem:keyoracle} gereği $\cA'$ için sınır vermek yeter.
@@ -976,9 +1001,16 @@ O teoremin kanıtı $\mathcal B$ saldırganını, verilen saldırgandan ve şema
 algoritmalarından kurar; algoritmaları kara kutu olarak kullanır (oradaki Oyun 0 ile
 Oyun 8 arası). Yani $\mathcal B$, sabitlenen işlevlerin her seçimi için aynı
 algoritmadır ve onlara kehanet olarak erişir. $\Ro$ kehanetini yalnızca $\cA'$
-üzerinden ve $\mathsf{Enc}$ hesaplamaları üzerinden sorgular; her hesaplama en çok
-$2n$ sorgudur ve teoremde verilen çalışma süresi $N=O((q_G+q_H)\,q_D)$ hesaplama
-verir.
+üzerinden ve $\mathsf{Enc}$ hesaplamaları üzerinden sorgular; her hesaplama, geri
+alınmasıyla birlikte en çok $2n$ sorgudur. \cite[Teorem~4.3]{DFMS22} içindeki
+benzeticinin çalışma süresi, $q_{RO}$ kehanet sorgusu ve $q_E$ çıkarım için
+$O(q_{RO}\,q_E\,\mathrm{Time}[f]+q_{RO}^2)$ olur; burada $f$, $\mathsf{Enc}$
+işlevidir, her kapsül açma sorgusu için bir çıkarım yapılır ve rastgelelik
+kehanetine en çok $q_G+2q_H$ sorgu gider. Bu, $N=O((q_G+2q_H)\,q_D)$ verir.
+$\mathcal B$ ayrıca $F$ kehanetini yalnızca $\cA'$ üzerinden kullanır; $F$,
+Önerme~\ref{prop:pscheme}(c) oyunundan bağımsızdır; bu yüzden orada $\mathcal B$
+saldırganına verilebilir ya da her $\mathcal R_i$ onu kendi kehanetinden ayrı bir
+etiketle sağlayabilir ve (c) sınırı aynı kalır.
 
 Şimdi sabitlenen işlevler üzerinden ortalama alalım. Sol taraf, bütün kehanetlerin
 rastlantısal olduğu oyundaki aynı nicelik olur. Sağda, Jensen eşitsizliği gereği
@@ -1007,8 +1039,11 @@ yanıtıyla yanıtlanır.
 \sezgi Klasik sorgularda saldırganın sorularını bir listeden okuyabiliyor ve listeden
 çözebiliyorduk. Kuantum saldırgan süperpozisyonda sorar ve liste bırakmaz.
 Dayandığımız teorem listenin yerine kehanetin belleği üzerinde bir ölçüm koyar; ama
-kehanete hiçbir şey sormayan tek bir çözme yordamı için yazılmıştır. Tek bir sabit
-bileşen kümesi kullanan çözücümüz bu biçimdedir; altkümeler üzerindeki arama değildir.
+şifreli metnin belirlediği ve belleği ölçülen kehanete danışmayan tek bir çözme
+yordamı için yazılmıştır. Tek bir sabit bileşen kümesi kullanan çözücümüz, maskelerin
+kehaneti sabitlendiğinde bu biçimdedir. Algoritma~\ref{alg:ccadec} çözücüsü bu
+biçimde değildir: yanıtı, şifreli metnin parçası olmayan $U$ kümesine bağlıdır ve her
+aday için $\Go$ kehanetine sorar.
 İki çözücü ancak bir bileşenin hata yaptığı bir iletiden üretilmiş bir şifreli metinde
 ayrılabilir; bu yüzden hiç hata yapmayan bileşenlerde hiçbir şey yitmez.
 
@@ -1018,9 +1053,10 @@ sınırımız yok. Önsav~\ref{lem:decoders} gereği iki kapsül açma kehaneti,
 hatalı bir $(\ctx,m)$ için $\mathsf{E}(\ctx,m)$ gönderene kadar aynı yanıtı verir.
 Sorgular klasik olduğu için saldırganın Algoritma~\ref{alg:ccadec} karşısındaki
 üstünlüğü, Algoritma~\ref{alg:ccafix} karşısındaki üstünlüğünü en çok o olayın
-olasılığının iki katı kadar aşar. Klasik bir saldırgana karşı bu olay,
-Teorem~\ref{thm:cca} kanıtındaki üçüncü olaydır ve olasılığı en çok $q_G\,\delta$
-olur. Kuantum bir saldırgana karşı, hatalı bir ileti aramasındaki gibi $q^2\delta$
+olasılığının iki katı kadar aşar. Klasik bir saldırgana karşı bu olay ya
+$\Go$ kehanetine sorulmuş ve bir bileşenin hata yaptığı bir ileti gerektirir
+(Teorem~\ref{thm:cca} kanıtındaki argümanla olasılığı en çok $q_G\,\delta$), ya da hiç
+sorulmamış ve $d$ değeri tutan bir aday gerektirir (o kanıttaki ilk olay). Kuantum bir saldırgana karşı, hatalı bir ileti aramasındaki gibi $q^2\delta$
 mertebesinde bir sınır beklenir; ama saldırgan iletiyi değil şifreli metni gönderir
 ve birinden ötekine geçmek, \cite{DFMS22} içindeki Teorem~6.1 sonucunu kara kutu
 olarak kullanmayı değil, oradaki çıkarım tekniğinin kendisini (Teorem~4.3) gerektirir.
@@ -1032,17 +1068,19 @@ eşiği serbesttir ve yalnızca hedefin eşiği sayılır.
 \end{remark}
 
 \begin{remark}[Sınırın büyüklüğü]\label{rem:qromsize}\status{Sınandı}
-Teorem~\ref{thm:qrom} sınırı zayıftır. Tek bağlam, kırılmamış dört bileşen, sıfır
-seçilmiş düz metin üstünlüğü, $q=Q=2^{30}$ ve $q_D=2^{20}$ alalım. İlk terim, bütün
-ortak sırlar 256 bitse $2^{-15{,}5}$, biri FrodoKEM-976 ortak sırrı gibi 192 bitse
-$2^{-0{,}5}$ olur; son terim $2^{-3{,}4}$ olur; ortadaki terim ancak
-$\delta<2^{-131{,}2}$ ise 1'in altındadır. Bütün sorgu sayıları $q$ değerine eşitse son
-terim ancak $q=2^{29{,}2}$ değerine kadar, ilk terim ise $q=2^{30{,}3}$ (192 bit) ya da
-$2^{40{,}3}$ (256 bit) değerine kadar 1'in altında kalır. Teorem, sabit çözücülü
-yapının bu modelde sağlam olduğunu gösterir; prototipin parametreleri için bir
-güvenlik düzeyi vermez. Açık retli dönüşüm için daha sıkı sınırlar vardır
-\cite{HHM22}; bunlar başka hata kavramlarına dayanır ve $\mathsf P$ şemasının onların
-varsayımlarını sağlayıp sağlamadığını denetlemedik.
+Teorem~\ref{thm:qrom} sınırı zayıftır; başlıca nedeni $Q$ değeridir. $n=6$, tek
+bağlam, kırılmamış dört bileşen, sıfır seçilmiş düz metin üstünlüğü,
+$q_G=q_H=2^{28}$ ve $q_D=2^{20}$ alalım; o zaman $q=2^{30{,}0}$ olur.
+$N=(q_G+2q_H)\,q_D$, yani $N$ içindeki sabit bir olsun. O zaman $Q=2^{53{,}2}$ olur.
+İlk terim, bütün ortak sırlar 256 bitse $2^{-3{,}9}$ olur; biri FrodoKEM-976 ortak
+sırrı gibi 192 bitse $2^{11{,}1}$ olur ve sınır hiçbir şey söylemez. Son terim
+$2^{-3{,}4}$ olur; ortadaki terim ancak $\delta<2^{-131{,}2}$ ise 1'in altındadır. Üç
+sorgu sayısının üçü de $t$ ise ilk terim ancak $t=2^{20{,}2}$ (192 bit) ya da
+$2^{27{,}7}$ (256 bit) değerine kadar, son terim ise $t=2^{27{,}3}$ değerine kadar 1'in
+altında kalır. Teorem, sabit çözücülü yapının bu modelde sağlam olduğunu gösterir;
+prototipin parametreleri için bir güvenlik düzeyi vermez. Açık retli dönüşüm için daha
+sıkı sınırlar vardır \cite{HHM22}; bunlar başka hata kavramlarına dayanır ve
+$\mathsf P$ şemasının onların varsayımlarını sağlayıp sağlamadığını denetlemedik.
 \end{remark}
 
 \section{Eşiğin güvenliği}\label{sec:threshold}
@@ -1575,13 +1613,17 @@ liboqs'un ML-KEM-768'i ile iki yönde uyumludur (10/10). Vektörlerin adresleri 
         geride kalıp Bizans yetkili iki bildirimi de imzaladığında (16 davranışın 2'si)
         iki taraf aynı epoku $k=5$ ve $k=4$ ile başlatıyor.
   \item Çözücüler (\texttt{check/qrom\_decoder.py}): hiç hata yapmayan bileşenlerle
-        Algoritma~\ref{alg:ccadec} ve Algoritma~\ref{alg:ccafix}, dürüst ve
-        değiştirilmiş şifreli metinlerde ve $n-|U|\ge k$ olan her $U$ kümesinde aynı
-        sonucu veriyor: 14\,992 durumun hepsinde (9\,495 kabul). Bantlarının dörtte
-        birinde hata yapan tek bir oyuncak bileşenle 8\,069 durumun 824'ünde
-        ayrılıyorlar; hepsi hatalı bir iletinin şifrelemesinde (91 böyle şifreli
-        metin), Önsav~\ref{lem:decoders} ile uyumlu. Aynı program
-        Not~\ref{rem:qromsize} içindeki sayıları da hesaplıyor.
+        Algoritma~\ref{alg:ccadec} ve Algoritma~\ref{alg:ccafix}, birkaç bağlamın
+        dürüst şifreli metinlerinde, değiştirilmiş şifreli metinlerde ve $n-|U|\ge k$
+        olan her $U$ kümesinde aynı sonucu veriyor: 24\,241 durumun hepsinde (18\,759
+        kabul). Bantlarının dörtte birinde yanlış anahtar döndürerek ya da hata vererek
+        aksayan, sabit kümenin içine ya da dışına konan tek bir oyuncak bileşenle
+        46\,438 durumun 4\,427'sinde ayrılıyorlar; hepsi hatalı bir iletinin
+        şifrelemesinde (700 böyle şifreli metin). Bunların 1\,185'inde yalnızca sabit
+        çözücü, 3\,242'sinde yalnızca Algoritma~\ref{alg:ccadec} kabul ediyor;
+        Önsav~\ref{lem:decoders} buna izin verir. Prototip, $U$ içindeki bileşen indisi
+        olmayan girdileri yok sayar. Aynı program Not~\ref{rem:qromsize} içindeki
+        sayıları da hesaplıyor.
 \end{itemize}
 
 \paragraph{Simülasyon.} 600 epok, $\tau^*=2$. 150.~epokta ``modül ya da devirli yapı''
