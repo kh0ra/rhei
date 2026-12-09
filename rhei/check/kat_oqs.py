@@ -7,7 +7,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import oqs
-from oqs_components import ShakeStream, deterministic_rng
+from oqs_components import deterministic_rng
+from rhei import ShakeStream
 
 
 def _gf_mul(a, b):

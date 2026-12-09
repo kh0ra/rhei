@@ -1,10 +1,11 @@
 """Rhei tests and a 600-epoch simulation: python3 test_rhei.py"""
-import functools, itertools, math, random, secrets, time
+import copy, dataclasses, functools, itertools, math, random, secrets, time
 import rhei
 from rhei import (PORTFOLIO, tau_k, rhei_encaps, rhei_decaps, Authorities,
                   verify_signal, ThresholdLearner, shamir_recover, xor, shake, sha3,
                   GENESIS, BulletinChain, NoSafeThreshold, bulletin_digest, depth_threshold,
-                  hit, margin_threshold, residual_depth, sign_bulletin)
+                  hit, margin_threshold, residual_depth, sign_bulletin,
+                  rhei_cca_decaps, rhei_cca_encaps, rhei_cca_encrypt)
 
 comps = [c for c, _ in PORTFOLIO]
 kills = [k for _, k in PORTFOLIO]
@@ -281,4 +282,98 @@ print(f"  v0.1 loss (mu={hedge.mu}) over {T} epochs: Hedge {hedge_loss:.1f}, mar
 print(f"  epochs run with real cryptography: {reference['real_ok']}/{T // 10} succeeded "
       f"({real_count} real components), time {time.time() - t0:.1f} s")
 assert rule_loss == 0 and 0 < hedge_loss <= bound
+
+# ---------------------------------------------------------------- 7. CCA variant
+section("7. CCA variant: re-encryption check with explicit rejection")
+t0 = time.time()
+
+def cca_open(ct, **options):
+    try:
+        return rhei_cca_decaps(comps, pks, sks, ct, **options)
+    except ValueError:
+        return None
+
+def flipped(data):
+    return bytes([data[0] ^ 1]) + data[1:]
+
+def with_part(ct, index, part):
+    changed = copy.deepcopy(ct)
+    changed.parts[index] = part
+    return changed
+
+for k in range(K_MIN, n + 1):
+    key, ct = rhei_cca_encaps(comps, pks, 7, k)
+    for down in itertools.combinations(range(n), n - k):
+        assert cca_open(ct, unavailable=frozenset(down)) == key
+    assert cca_open(ct, unavailable=frozenset(range(n - k + 1))) is None
+print(f"  k in {{{K_MIN}..{n}}}: keys equal for every set of n-k unavailable components; rejected at n-k+1")
+
+key, ct = rhei_cca_encaps(comps, pks, 8, 4)
+mutants = []
+for i, (c_i, body) in enumerate(ct.parts):
+    mutants += [with_part(ct, i, (flipped(c_i), body)), with_part(ct, i, (c_i, flipped(body)))]
+mutants += [dataclasses.replace(ct, check=flipped(ct.check)), dataclasses.replace(ct, x=ct.x + 1),
+            dataclasses.replace(ct, k=5), dataclasses.replace(ct, k=3)]
+_, other = rhei_cca_encaps(comps, pks, 8, 4)
+mutants += [with_part(ct, i, other.parts[i]) for i in range(n)]
+for unavailable in (frozenset(), frozenset({0, 1}), frozenset({4, 5})):
+    assert all(cca_open(mutant, unavailable=unavailable) is None for mutant in mutants)
+assert cca_open(ct) == key
+print(f"  {len(mutants)} modified ciphertexts (every c_i, every body, check value, epoch, threshold, "
+      f"spliced components): all rejected under three availability sets")
+
+cpa_key, cpa_ct = rhei_encaps(comps, pks, 8, 4)
+c2, b2 = cpa_ct.parts[2]
+cpa_ct.parts[2] = (c2, flipped(b2))
+assert rhei_decaps(comps, sks, cpa_ct) == cpa_key and cca_open(with_part(ct, 2, (ct.parts[2][0], flipped(ct.parts[2][1])))) is None
+print("  the same corrupted body: tolerated by the CPA variant, rejected by the CCA variant")
+
+assert cca_open(ct, policy=(8, 4)) == key and cca_open(ct, policy=(8, 5)) is None and cca_open(ct, policy=(9, 4)) is None
+replaced_pk, replaced_sk = comps[1].keygen()
+try:
+    rhei_cca_decaps(comps, pks[:1] + [replaced_pk] + pks[2:], sks[:1] + [replaced_sk] + sks[2:], ct)
+    raise AssertionError("accepted under a substituted public key")
+except ValueError:
+    pass
+print("  epoch policy (x, k) enforced; a substituted component key pair is rejected")
+
+class FailingDecaps:
+    def __init__(self, inner):
+        self.inner, self.name, self.real = inner, inner.name, inner.real
+    def decaps(self, sk, c):
+        return bytes(len(self.inner.decaps(sk, c)))
+    def encaps_derand(self, pk, read):
+        return self.inner.encaps_derand(pk, read)
+faulty = comps[:2] + [FailingDecaps(comps[2])] + comps[3:]
+assert rhei_cca_decaps(faulty, pks, sks, ct) == key
+try:
+    rhei_cca_decaps(faulty, pks, sks, ct, unavailable=frozenset({0, 1}))
+    raise AssertionError("decapsulated with fewer than k correct shares")
+except ValueError:
+    pass
+print("  one failing component decapsulation is absorbed while more than k shares are available")
+
+messages = [secrets.token_bytes(32) for _ in range(3)]
+honest = {m: rhei_cca_encrypt(comps, pks, 9, 4, m) for m in messages}
+assert all(rhei_cca_encrypt(comps, pks, 9, 4, m) == ct_m for m, ct_m in honest.items())
+def simulated_open(candidate, unavailable):
+    if n - len(unavailable) < candidate.k:
+        return None
+    for m, ct_m in honest.items():
+        if ct_m == candidate:
+            return rhei._cca_key(rhei._cca_context(comps, pks, candidate.x, candidate.k), m, candidate)
+    return None
+first, second = honest[messages[0]], honest[messages[1]]
+pool = list(honest.values())
+for i, (c_i, body) in enumerate(first.parts):
+    pool += [with_part(first, i, (flipped(c_i), body)), with_part(first, i, (c_i, flipped(body))),
+             with_part(first, i, second.parts[i])]
+pool += [dataclasses.replace(first, check=second.check), dataclasses.replace(first, k=5)]
+cases = 0
+for candidate in pool:
+    for unavailable in (frozenset(), frozenset({1, 3}), frozenset({0, 1, 2})):
+        assert cca_open(candidate, unavailable=unavailable) == simulated_open(candidate, unavailable)
+        cases += 1
+print(f"  simulator without secret keys agrees with real decapsulation in {cases}/{cases} cases "
+      f"({len(pool)} ciphertexts, 3 availability sets); time {time.time() - t0:.1f} s")
 print("\nALL TESTS PASSED")

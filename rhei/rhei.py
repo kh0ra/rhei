@@ -48,6 +48,14 @@ def encode(*parts):
     return bytes(out)
 def shake(*parts, n=32):
     return hashlib.shake_256(encode(*parts)).digest(n)
+class ShakeStream:
+    def __init__(self, seed):
+        self._xof = hashlib.shake_256(seed)
+        self._offset = 0
+    def read(self, length):
+        out = self._xof.digest(self._offset + length)[self._offset:]
+        self._offset += length
+        return out
 def sha3(*parts):
     return hashlib.sha3_256(encode(*parts)).digest()
 
@@ -64,8 +72,9 @@ def _ginv(a):
     r = 1
     for _ in range(254): r = _gmul(r, a)
     return r
-def shamir_split(secret, t, n):
-    coeffs = [secrets.token_bytes(len(secret)) for _ in range(t - 1)]
+def shamir_split(secret, t, n, coeffs=None):
+    if coeffs is None:
+        coeffs = [secrets.token_bytes(len(secret)) for _ in range(t - 1)]
     out = []
     for j in range(1, n + 1):
         s, xp = bytearray(secret), 1
@@ -93,6 +102,10 @@ class MLKEMComponent:
     def keygen(self): return mlkem.keygen(self.name)
     def encaps(self, pk): return mlkem.encaps(pk, self.name)
     def decaps(self, sk, c): return mlkem.decaps(sk, c, self.name)
+    def encaps_derand(self, pk, read):
+        if not mlkem.check_ek(pk, self.name):
+            raise ValueError("invalid encapsulation key")
+        return mlkem.encaps_internal(pk, read(32), self.name)
 
 class IdealComponent:
     """Ideal KEM: the encapsulated key is known only to the sk holder unless the family is broken."""
@@ -107,6 +120,11 @@ class IdealComponent:
         return K, c
     def decaps(self, sk, c):
         return IdealComponent._store.get((sk, c), shake(b"reject", sk, c))  # implicit rejection
+    def encaps_derand(self, pk, read):
+        coins = read(32)
+        K, c = shake(b"ideal-key", pk, coins), shake(b"ideal-ct", pk, coins)
+        IdealComponent._store[(pk, c)] = K
+        return K, c
 
 def _liboqs_component(name):
     return IdealComponent(name) if IDEAL_ONLY else oqs_components.OQSComponent(name)
@@ -209,6 +227,70 @@ def rhei_decaps(comps, sks, ct: RheiCiphertext, unavailable=frozenset()):
         if sha3(b"rhei-tag", S, h)[:16] == ct.tag:
             return shake(b"rhei-key", S, h)
     raise ValueError("no k-subset verified the tag")
+
+# ------------------------------------------------------------------ Rhei KEM, CCA variant
+@dataclass
+class RheiCcaCiphertext:
+    x: int
+    k: int
+    parts: list
+    check: bytes
+
+def _cca_context(comps, pks, x, k):
+    keys = [part for comp, pk in zip(comps, pks) for part in (comp.name, pk)]
+    return encode(b"rhei-cca", x, k, len(comps), sha3(b"rhei-cca-pk", keys))
+
+def _cca_key(context, m, ct):
+    return shake(b"rhei-cca-key", context, m, [part for pair in ct.parts for part in pair], ct.check)
+
+def rhei_cca_encrypt(comps, pks, x, k, m):
+    n = len(comps)
+    context = _cca_context(comps, pks, x, k)
+    coefficients = ShakeStream(encode(b"rhei-cca-coefficients", context, m))
+    shares = shamir_split(m, k, n, [coefficients.read(len(m)) for _ in range(k - 1)])
+    parts = []
+    for i, (comp, pk) in enumerate(zip(comps, pks)):
+        coins = ShakeStream(encode(b"rhei-cca-coins", context, m, i))
+        K_i, c_i = comp.encaps_derand(pk, coins.read)
+        parts.append((c_i, xor(shares[i], shake(b"rhei-cca-share", context, i, c_i, K_i))))
+    return RheiCcaCiphertext(x, k, parts, shake(b"rhei-cca-check", context, m))
+
+def rhei_cca_encaps(comps, pks, x, k):
+    m = secrets.token_bytes(32)
+    ct = rhei_cca_encrypt(comps, pks, x, k, m)
+    return _cca_key(_cca_context(comps, pks, x, k), m, ct), ct
+
+def rhei_cca_decaps(comps, pks, sks, ct: RheiCcaCiphertext, unavailable=frozenset(), policy=None):
+    n = len(comps)
+    if policy is not None and (ct.x, ct.k) != tuple(policy):
+        raise ValueError("rejected: ciphertext does not match the epoch policy")
+    if (len(ct.parts) != n or not 1 <= ct.k <= n or len(ct.check) != 32
+            or any(len(body) != 32 for _, body in ct.parts)):
+        raise ValueError("rejected: malformed ciphertext")
+    if n - len(set(unavailable)) < ct.k:
+        raise ValueError(f"not enough healthy components: {n - len(set(unavailable))} < k={ct.k}")
+    context = _cca_context(comps, pks, ct.x, ct.k)
+    shares = {}
+    for i, (comp, sk) in enumerate(zip(comps, sks)):
+        if i in unavailable:
+            continue
+        c_i, body = ct.parts[i]
+        try:
+            K_i = comp.decaps(sk, c_i)
+        except (ValueError, RuntimeError):
+            continue
+        shares[i + 1] = xor(body, shake(b"rhei-cca-share", context, i, c_i, K_i))
+    tried = set()
+    for subset in itertools.combinations(sorted(shares), ct.k):
+        m = shamir_recover({j: shares[j] for j in subset})
+        if m in tried:
+            continue
+        tried.add(m)
+        if shake(b"rhei-cca-check", context, m) != ct.check:
+            continue
+        if rhei_cca_encrypt(comps, pks, ct.x, ct.k, m) == ct:
+            return _cca_key(context, m, ct)
+    raise ValueError("rejected: no candidate re-encrypts to this ciphertext")
 
 # ------------------------------------------------------------------ authority signals
 class Authorities:

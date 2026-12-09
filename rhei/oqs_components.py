@@ -1,6 +1,5 @@
 import contextlib
 import ctypes
-import hashlib
 
 import oqs
 
@@ -12,17 +11,6 @@ _native.OQS_randombytes_custom_algorithm.argtypes = [_RANDOM_CALLBACK]
 _native.OQS_randombytes_custom_algorithm.restype = None
 _native.OQS_randombytes_switch_algorithm.argtypes = [ctypes.c_char_p]
 _native.OQS_randombytes_switch_algorithm.restype = ctypes.c_int
-
-
-class ShakeStream:
-    def __init__(self, seed):
-        self._xof = hashlib.shake_256(seed)
-        self._offset = 0
-
-    def read(self, length):
-        out = self._xof.digest(self._offset + length)[self._offset:]
-        self._offset += length
-        return out
 
 
 @contextlib.contextmanager
@@ -58,3 +46,7 @@ class OQSComponent:
     def decaps(self, sk, c):
         with oqs.KeyEncapsulation(self.name, sk) as kem:
             return kem.decap_secret(c)
+
+    def encaps_derand(self, pk, read):
+        with deterministic_rng(read):
+            return self.encaps(pk)
