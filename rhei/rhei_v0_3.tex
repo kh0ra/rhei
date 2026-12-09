@@ -76,7 +76,8 @@ epok için imzaladığı, birbirine zincirli durum bildirimlerinden belirlenimci
 kuralla hesaplanır. Altı sonuç veriyoruz. (1)~Kırık ailelerin taşıdığı pay sayısı
 $k_x-1$ olsa bile anahtar gizlidir; seçilmiş şifreli metin saldırılarına karşı,
 bileşenlerden yalnızca seçilmiş düz metin güvenliği isteyen Fujisaki-Okamoto tarzı bir
-varyant ve kanıtı verilir. (2)~Eşik, duyurulmuş kırılmaların üzerine en az $\tau^*$
+varyant ve kanıtı verilir; kanıt klasik rastlantısal kehanet modelindedir, kuantum
+modelde yalnızca sabit bir çözücü için bir sınırımız vardır. (2)~Eşik, duyurulmuş kırılmaların üzerine en az $\tau^*$
 bağımsız keşif daha gerektiren en küçük değerdir (\emph{kalan kırılma derinliği}); bu,
 her epoku, o epokta duyurulmamış $\tau^*-1$ keşfe karşı, şifreli metin kaydedilmiş olsa
 bile korur. Uyarlama geçmiş epokları kurtaramaz; aile sayan düz bir güvenlik payı ise
@@ -120,6 +121,15 @@ ailelerin resmî vektörleriyle doğrulanan bir prototip ile 600 epokluk bir sim
         kurul tek bir Bizans yetkiliye karşı bildirimlerin tekliğini ancak dürüst
         yetkililer aynı günlük önekini paylaştıkça sağlar; §\ref{sec:sim}, biri
         geride kaldığında oluşan çatalı gösterir.
+  \item \textbf{Kuantum rastlantısal kehanet modeli} (§\ref{sec:qrom}). Seçilmiş
+        şifreli metin varyantının sabit çözücülü biçimi için,
+        \cite[Teorem~6.1]{DFMS22} üzerinden türetilen bir sınır
+        (Teorem~\ref{thm:qrom}). Sabit çözücü ile Algoritma~\ref{alg:ccadec} yalnızca
+        bir bileşenin hata yaptığı iletilerin şifrelemelerinde ayrılır
+        (Önsav~\ref{lem:decoders}); bu yüzden hiçbir bileşen hata yapamıyorsa yapı,
+        tanımlandığı biçimiyle kapsanır (Sonuç~\ref{cor:qromperfect}). Hata olasılığı
+        sıfırdan büyük bileşenler açık kalır ve sınır bir güvenlik düzeyi veremeyecek
+        kadar zayıftır (Not~\ref{rem:qromgap} ve~\ref{rem:qromsize}).
   \item ``Kaydedilen metinler'' açık problemi kaydet-sonra-kır notuyla
         \cite{HNDL02} yanıtlandı (§\ref{sec:open}).
 \end{itemize}
@@ -726,8 +736,313 @@ hepsinin açık anahtar işlemini çalıştırabilmelidir. (iv)~Teorem tek hedef
 Epoklar aynı anahtarlarla sürdüğü için $T$ hedefli oyun gerekir; standart melez
 argümanıyla üstünlük en çok $T$ katına çıkar: indirgeme tek hedefini rastgele bir
 konuma yerleştirir, öteki hedefleri kendi üretir. (v)~Kanıt klasik rastlantısal
-kehanet modelindedir; kuantum rastlantısal kehanet modelinde kanıt bu belgede yoktur.
-\status{Açık}
+kehanet modelindedir. Kuantum rastlantısal kehanet modeli §\ref{sec:qrom} içinde ele
+alınır: sabit bir çözücü için bir sınır vardır, hiçbir bileşen hata yapamıyorsa bu
+sınır Algoritma~\ref{alg:ccadec} için de geçerlidir ve genel durum açıktır.
+\end{remark}
+
+\subsection{Kuantum rastlantısal kehanet modeli}\label{sec:qrom}
+
+Teorem~\ref{thm:cca}, $\Go$ ve $\Ro$ kehanetlerini klasik olarak sorgulayan bir
+saldırgan içindir. Bu altbölümde saldırgan iki kehaneti de süperpozisyonda sorgular;
+kapsül açma sorguları klasik kalır. Bu modelde Algoritma~\ref{alg:ccadec} için bir
+kanıtımız yok. Tek bir sabit bileşen kümesini kullanan bir çözücü için bir sınırımız
+var (Teorem~\ref{thm:qrom}); bu sınır Don, Fehr, Majenz ve Schaffner'in bir
+teoreminden \cite{DFMS22} türetilir. Ayrıca Algoritma~\ref{alg:ccadec} ile o çözücünün
+ancak bir bileşenin hata yaptığı bir iletinin şifrelemesinde ayrılabileceğini
+gösteriyoruz (Önsav~\ref{lem:decoders}). Böylece hiçbir bileşen hata yapamıyorsa yapı,
+tanımlandığı biçimiyle kapsanır (Sonuç~\ref{cor:qromperfect});
+Not~\ref{rem:qromgap} neyin açık kaldığını söyler. Burada bir bileşenin rastgele bandı
+sabit uzunlukta bir dizidir. §\ref{sec:weighted} içindeki ağırlıklar ele alınmaz: bu
+altbölüm birim ağırlıklar içindir. \cite{DFMS22} için verilen numaralar arXiv
+sürümünün numaralarıdır.
+
+\begin{construction}[Sabit çözücü]\label{alg:ccafix}
+$\mathcal C$, alıcının kabul ettiği bağlamların, yani $(x,k)$ çiftlerinin sonlu bir
+kümesi, $k_{\min}$ de $\mathcal C$ içindeki en küçük eşik olsun.
+$\mathsf{Rhei^{cca}_{fix}}$, anahtar üretimini ve kapsüllemeyi $(x,k)\in\mathcal C$
+ile $\mathsf{Rhei^{cca}}$ yapısından alır; $\ct$ için kapsül açması şudur:
+\begin{enumerate}
+  \item Biçim bozuksa ya da $(x,k)\notin\mathcal C$ ise reddet.
+  \item $i=1,\dots,k$ için $K_i=\Dec_i(\mathit{sk}_i,c_i)$ hesaplanır; bu hata verirse
+        reddet. Payı şu verir: $s_i=b_i\oplus\Ro(\text{``pay''},\ctx,i,c_i,K_i)$.
+  \item $m'=\mathsf{Interp}_{\{1,\dots,k\}}(0)$. $\mathsf{E}(\ctx,m')=\ct$ ise
+        $\Ro(\text{``key''},\ctx,m',\ct)$ döndür; değilse reddet.
+\end{enumerate}
+\end{construction}
+
+\begin{lemma}[İki çözücünün ayrıldığı yer]\label{lem:decoders}\status{Kanıtlı; Sınandı}
+Anahtarlar ve kehanetler sabit olsun. $\Go(\ctx,m)$ içindeki $r_1,\dots,r_n$ bantları
+ve $(K_i,c_i)=\Enc_i(\mathit{pk}_i;r_i)$ için bir bileşende
+$\Dec_i(\mathit{sk}_i,c_i)\ne K_i$ oluyorsa ya da kapsül açma hata veriyorsa
+$(\ctx,m)$ çiftine \emph{hatalı} diyelim. $\ct$ için $(x,k)\in\mathcal C$ ve
+$n-|U|\ge k$ olsun. $\ct$, $\mathsf{E}(\ctx,m)$ biçiminde değilse, ya da $(\ctx,m)$
+hatalı olmayan bir $m$ için $\ct=\mathsf{E}(\ctx,m)$ ise, $(\ct,U)$ üzerinde
+Algoritma~\ref{alg:ccadec} ile $\ct$ üzerinde Algoritma~\ref{alg:ccafix} aynı sonucu
+döndürür.
+\end{lemma}
+\begin{proof}
+İki algoritma da $\Ro(\text{``key''},\ctx,m',\ct)$ değerini yalnızca
+$\mathsf{E}(\ctx,m')=\ct$ olan bir $m'$ için döndürür, aksi halde reddeder; böyle bir
+$m'$ yoksa ikisi de reddeder. $(\ctx,m)$ hatalı olmamak üzere $\ct=\mathsf{E}(\ctx,m)$
+olsun. O zaman her $c_i$ hatasız olarak $b_i$ gövdesini maskeleyen anahtara açılır;
+iki algoritma da $m$ iletisinin $s_i$ paylarını bulur: sabit terimi $m$ olan, derecesi
+en çok $k-1$ olan tek bir polinomun sıfırdan farklı ayrı noktalardaki değerleri.
+Bunların herhangi $k$ tanesi $m$ değerini verir. Bu, Algoritma~\ref{alg:ccadec}
+adaylarının her biri için (en az bir aday vardır, çünkü $n-|U|\ge k$) ve
+Algoritma~\ref{alg:ccafix} adayı için doğrudur; karşılaştırma tutar ve ikisi de
+$\Ro(\text{``key''},\ctx,m,\ct)$ döndürür.
+\end{proof}
+
+\begin{definition}[Şifreleme şeması $\mathsf P$]\label{def:pscheme}
+$|B|\le k_{\min}-1$ olan $B\subseteq\{1,\dots,n\}$ anahtar üretiminden önce sabitlenmiş
+olsun. $\mathsf P$ şeması $\Ro$ kehanetini yalnızca ``key'' dışındaki etiketlerle
+kullanır.
+\begin{itemize}
+  \item \emph{İletiler}, $(x,k)\in\mathcal C$ ve $m\in\{0,1\}^{256}$ olan $M=(x,k,m)$
+        üçlüleridir. \emph{Rastgelelik}, tekdüze
+        $\rho=(a_1,\dots,a_{n-1},r_1,\dots,r_n,d)$ sıralılarıdır; eşiği $k$ olan bir
+        şifreleme $a_1,\dots,a_{k-1}$ katsayılarını kullanır.
+  \item \emph{Anahtar üretimi} her bileşen için bir anahtar çifti üretir ve $p$
+        değerini Algoritma~\ref{alg:ccaenc} içindeki gibi hesaplar. Açık anahtar
+        $\bigl((\mathit{pk}_i)_{i\le n},\,p,\,(\mathit{sk}_i)_{i\in B}\bigr)$, gizli
+        anahtar $(\mathit{sk}_i)_{i\le n}$ olur.
+  \item $\mathsf{Enc}(M;\rho)$, Algoritma~\ref{alg:ccaenc} içindeki 3. ve 4. adımları
+        $\ctx=(x,k,n,p)$ ile ve $\Go(\ctx,m)$ yerine $\rho$ ile çalıştırır;
+        $\ct=(x,k,(c_i,b_i)_i,d)$ verir.
+  \item $\mathsf{Dec}(\ct)$, Algoritma~\ref{alg:ccafix} içindeki 1. ve 2. adımları
+        çalıştırır ve $(x,k,\mathsf{Interp}_{\{1,\dots,k\}}(0))$ verir; o algoritmanın
+        reddettiği yerde $\bot$ verir.
+\end{itemize}
+$\mathsf{E}$ tanımı gereği $\mathsf{E}(\ctx,m)=\mathsf{Enc}(M;\Go(\ctx,m))$ olur.
+\end{definition}
+
+\begin{proposition}[$\mathsf P$ şemasının özellikleri]\label{prop:pscheme}\status{Kanıtlı}
+$\kappa_i$, $i$ bileşeninin ortak sırrının bit uzunluğu; $\delta_i$, anahtar çifti ve
+tekdüze bir bant üzerinden hata olasılığı (kapsül açmanın hata vermesi de hata
+sayılır); $\delta=\sum_i\delta_i$ olsun.
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{Doğruluk.} $\Ro$ yerine konan her sabit işlev için
+        $\max_M\Pr_\rho[\mathsf{Dec}(\mathsf{Enc}(M;\rho))\ne M]$ değerinin anahtarlar
+        üzerinden beklentisi en çok $\delta$ olur; bu,
+        \cite[Tanım~F.2]{DFMS22} anlamında $\delta$-doğruluktur.
+  \item \emph{Yayılım.} $\Ro$ yerine konan her sabit işlev, her anahtar ve her ileti
+        için her şifreli metnin olasılığı en çok $2^{-256}$ olur; yani $\mathsf P$,
+        \cite[Tanım~F.4]{DFMS22} anlamında zayıf $256$-yayılımlıdır.
+  \item \emph{Tek yönlülük.} $\Ro$ rastlantısal bir kehanet olsun; $\mathcal B$ açık
+        anahtarı ve tekdüze bir iletinin şifrelemesini alsın ve $\Ro$ kehanetine
+        süperpozisyonda en çok $Q$ sorgu yapsın. $|S|\ge n-k_{\min}+1$ olan her
+        $S\subseteq\{1,\dots,n\}\setminus B$ için, her biri $\mathcal B$ saldırganını
+        bir kez çalıştıran ve bileşeninden bağımsız bir rastlantısal kehaneti olan
+        seçilmiş düz metin saldırganları $\mathcal R_i$ ($i\in S$) vardır ki
+        $\mathcal B$ iletiyi en çok şu olasılıkla verir:
+        \[
+          \varepsilon\;=\;\sum_{i\in S}\Bigl(\Adv^{\mathrm{cpa}}_{f_i}(\mathcal R_i)
+          +2Q\,2^{-\kappa_i/2}\Bigr)+2^{-256}.
+        \]
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a)~$1,\dots,k$ bileşenleri kendi kapsüllemelerini doğru açarsa $\mathsf{Dec}$,
+$\Ro$ yerine hangi işlev konursa konsun, $m$ iletisinin $k$ payını bulur ve $m$
+değerini elde eder. $i$ bileşeninin hata yapıp yapmadığını anahtar çifti ile $r_i$
+bandı belirler; bu, iletiye bağlı değildir. Bu yüzden her anahtar ve her ileti için
+olasılık, $i$ bileşeninin tekdüze bir bantta hata yapma olasılıklarının $i$ üzerinden
+toplamını aşmaz; bu toplamın bağımsız anahtar çiftleri üzerinden beklentisi $\delta$
+olur.
+
+(b)~Şifreli metin, rastgeleliğin 256 bitlik tekdüze bir parçası olan $d$ değerini
+içerir.
+
+(c)~$S=\{i_1,\dots,i_\ell\}$ ve $\Gamma_0$, $\mathcal B$ saldırganının oyunu olsun.
+$j=1,\dots,\ell$ için $\Gamma_{2j-1}$ oyunu, $\Gamma_{2j-2}$ oyununda $i_j$
+bileşeninin maskesindeki anahtarın bağımsız tekdüze bir $\tilde K_j$ ile
+değiştirilmişidir; $\Gamma_{2j}$ ise $\Gamma_{2j-1}$ oyununda o maskenin bağımsız
+tekdüze bir $u_j$ dizisiyle değiştirilmişidir.
+\begin{itemize}
+  \item \emph{$\Gamma_{2j-2}$ ile $\Gamma_{2j-1}$.} $\mathcal R_{i_j}$ kendi oyunundan
+        $(\mathit{pk},c,K)$ alır; $K$ ya kapsüllenen anahtardır ya da tekdüzedir. Öteki
+        anahtar çiftlerini üretir, $B$ kümesininkileri açık anahtarın içinde
+        $\mathcal B$ saldırganına verir ($i_j\notin B$ olduğu için verebilir), iletiyi
+        ve öteki rastgeleliği seçer, $c$ değerini $c_{i_j}$ olarak,
+        $\Ro(\text{``pay''},\ctx,i_j,c,K)$ değerini onun maskesi olarak,
+        $u_1,\dots,u_{j-1}$ dizilerini önceki maskeler olarak kullanır, $\mathcal B$
+        saldırganının kehanet sorgularını kendi kehanetiyle yanıtlar ve tam olarak
+        $\mathcal B$ iletiyi verdiğinde 1 verir. İki oyun arasındaki fark en çok
+        $\Adv^{\mathrm{cpa}}_{f_{i_j}}(\mathcal R_{i_j})$ olur.
+  \item \emph{$\Gamma_{2j-1}$ ile $\Gamma_{2j}$.} Tek yönlüden gizlemeye (one-way to
+        hiding) önsavını \cite[Teorem~3]{AHU19}, \cite[Teorem~6.1]{DFMS22} kanıtının
+        kullandığı biçimde kullanıyoruz: bir algoritma bir kehanete en çok $Q$ sorgu
+        yapıyorsa, kehaneti tek bir noktada değiştirmek bir sonucun olasılığını en
+        çok $2Q\sqrt{P}$ kadar değiştirir; burada $P$, tekdüze seçilen bir sorgunun
+        girdisinin ölçüldüğünde o nokta olma olasılığıdır.
+        $x^*=(\text{``pay''},\ctx,i_j,c_{i_j},\tilde K_j)$ olsun. $\Gamma_{2j-1}$
+        oyunu, kehaneti $x^*$ noktasında $u_j$ değerine değiştirilmiş $\Gamma_{2j}$
+        oyunudur. $\Gamma_{2j}$ içinde $\tilde K_j$ tekdüzedir; kehanetten de
+        $\mathcal B$ saldırganının aldığı her şeyden de bağımsızdır. Bu yüzden
+        $P\le2^{-\kappa_{i_j}}$ olur ve oyunlar arasındaki fark en çok
+        $2Q\,2^{-\kappa_{i_j}/2}$ olur.
+  \item \emph{$\Gamma_{2\ell}$.} $i\in S$ için $b_i$ gövdeleri tekdüzedir ve geri
+        kalandan bağımsızdır. $\mathcal B$ saldırganının gördüğü, $m$ iletisine
+        yalnızca $i\notin S$ olan $s_i$ payları üzerinden bağlıdır; bunların sayısı en
+        çok $n-|S|\le k_{\min}-1\le k-1$ olur ve tekdüze katsayılar için $m$
+        iletisinden bağımsızdırlar \cite{Shamir79}. $(x,k)$ çifti şifreli metnin
+        içindedir. Dolayısıyla $\mathcal B$ iletiyi $2^{-256}$ olasılıkla verir.
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Anahtar kehaneti]\label{lem:keyoracle}\status{Kanıtlı}
+$\mathsf{FO}[\mathsf P]$, \cite[Şekil~7]{DFMS22} dönüşümünün $\mathsf P$ şemasına
+uygulanmışı olsun: tekdüze bir $M$ iletisi $\mathsf H(M)$ rastgeleliğiyle şifrelenir,
+anahtar $\mathsf G(M)$ olur; kapsül açma şifreyi çözer, sonucu $\mathsf H$ ile yeniden
+şifreler, karşılaştırır ve ikisi farklıysa reddeder; $\mathsf H$ ve $\mathsf G$
+rastlantısal kehanetlerdir. $\cA$, $\mathsf{Rhei^{cca}_{fix}}$ şemasına
+$(x^*,k^*)\in\mathcal C$ hedef bağlamıyla saldırsın; $B$ kümesinin gizli anahtarlarını
+bilsin; $\Go$ için $q_G$, $\Ro$ için $q_H$ sorgu ve $q_D$ kapsül açma sorgusu yapsın.
+O zaman $\mathsf{FO}[\mathsf P]$ karşısında bir $\cA'$ saldırganı vardır: ``key''
+dışındaki etiketlerde $\Ro$ kehanetine ve bağımsız bir rastlantısal kehanet $F$
+üzerine de erişir; $\mathsf H$ için en çok $q_G+2q_H$, $\mathsf G$ için $q_H$, $\Ro$
+için $(2n+1)q_H$ sorgu ve $q_D$ kapsül açma sorgusu yapar ve şunu sağlar:
+\[
+  \Adv^{\mathrm{cca}}(\cA)\;=\;2\,|\mathcal C|\cdot
+  \bigl|\Pr[\cA'\text{ biti bilir}]-\tfrac12\bigr|.
+\]
+\end{lemma}
+\begin{proof}
+$\cA'$, $\mathsf P$ şemasının açık anahtarını ve bir hedef alır. Hedef şifreli metnin
+bağlamı $(x^*,k^*)$ değilse tekdüze bir bit verir. Aksi halde $\cA$ saldırganını aynı
+girdiyle çalıştırır ve sorgularını aşağıdaki gibi yanıtlar; bir bağlam,
+$(x,k)\in\mathcal C$ ve gerçek $n$ ile $p$ için $(x,k,n,p)$ ise ona \emph{uygun}
+diyelim.
+\begin{itemize}
+  \item $\Go(\ctx,m)$: bağlam uygunsa $\mathsf H(x,k,m)$ rastgeleliğinin $k$ eşiğinin
+        kullandığı kısmıyla, değilse $F$ ile.
+  \item ``key'' dışında bir etiketle $\Ro$: kendi $\Ro$ erişimiyle.
+  \item $\Ro(\text{``key''},\ctx,m,\ct')$: $M=(x,k,m)$ olmak üzere, bağlam uygunsa ve
+        $\ct'=\mathsf{Enc}(M;\mathsf H(M))$ ise $\mathsf G(M)$ ile, değilse $F$ ile.
+  \item Bir kapsül açma sorgusu: kendi kapsül açma kehanetiyle.
+\end{itemize}
+Öteki kehanetlerin her değeri için her $(x,k,m)$ üçlüsünün birinci türden tam bir
+$\ct'$ değeri vardır; bu yüzden ``key'' etiketli yanıtlar, $\cA$ saldırganının
+oyunundaki gibi, öteki kehanetlerden bağımsız tekdüze rastgele bir işlevin
+yanıtlarıdır. Bu kehanetlerle
+$\mathsf{E}(\ctx,m)=\mathsf{Enc}((x,k,m);\mathsf H(x,k,m))$ olur, bir kapsüllemenin
+anahtarı $\mathsf G(x,k,m)$ olur ve $\mathsf{FO}[\mathsf P]$ kapsül açması
+Algoritma~\ref{alg:ccafix} olur. Hedef bağlam $\mathcal C$ üzerinde tekdüzedir.
+$(x^*,k^*)$ olduğunda $\cA$ saldırganının görüşü, aynı gizli bitle kendi oyunundaki
+görüşüdür; olmadığında $\cA'$ biti $\tfrac12$ olasılıkla bilir. Dolayısıyla
+$\Pr[\cA'\text{ biti bilir}]-\tfrac12$, $\cA$ için aynı niceliğin $1/|\mathcal C|$
+katıdır; $\Adv^{\mathrm{cca}}(\cA)$ ise bu sonuncunun mutlak değerinin iki katıdır.
+Süperpozisyondaki ``key'' etiketli bir sorgu, $\ct'$ yardımcı bir yazmaca
+hesaplanarak ($\mathsf H$ için bir, $\Ro$ için $n$ sorgu), karşılaştırmaya göre
+$\mathsf G$ ya da $F$ sorgulanarak ve hesap geri alınarak yanıtlanır; $\Ro$ için
+yapılan bir sorgunun etiketi de süperpozisyonda olabilir, bu $\Ro$ için bir sorgu daha
+demektir.
+\end{proof}
+
+\begin{theorem}[Sabit çözücü, kuantum rastlantısal kehanet modeli]\label{thm:qrom}
+\status{Kanıtlı, \cite[Teorem~6.1]{DFMS22} üzerinden}
+$\Go$ ve $\Ro$, saldırganın süperpozisyonda sorguladığı bağımsız rastlantısal
+kehanetler olsun; $|B|\le k_{\min}-1$ olan $B$ anahtar üretiminden önce sabitlenmiş
+olsun. $\cA$, $\mathsf{Rhei^{cca}_{fix}}$ şemasına $\mathcal C$ içinde bir hedef
+bağlamla saldırsın; $B$ kümesinin gizli anahtarlarını bilsin; $\Go$ için $q_G$, $\Ro$
+için $q_H$ sorgu ve $q_D\ge1$ klasik kapsül açma sorgusu yapsın; $q=q_G+3q_H+2q_D$
+olsun. O zaman $|S|\ge n-k_{\min}+1$ olan her $S\subseteq\{1,\dots,n\}\setminus B$ için
+\[
+  \Adv^{\mathrm{cca}}(\cA)\;\le\;|\mathcal C|\,\Bigl(4q\sqrt{\varepsilon}
+  +48\,q^2\sqrt{\delta}+48\,q\sqrt{q\,q_D}\;2^{-64}\Bigr)
+\]
+olur; $\delta$ ve $\varepsilon$ Önerme~\ref{prop:pscheme} içindeki gibidir.
+$\varepsilon$ içinde $Q\le(2n+1)q_H+2nN$ alınır; $N=O((q_G+q_H)\,q_D)$,
+\cite{DFMS22} içinde kurulan saldırganın $\mathsf{Enc}$ hesaplama sayısıdır.
+\end{theorem}
+\begin{proof}
+Önsav~\ref{lem:keyoracle} gereği $\cA'$ için sınır vermek yeter.
+\cite[Teorem~6.1]{DFMS22} içindeki sayı, yani rastgelelik kehanetine ve anahtar
+kehanetine yapılan sorguların sayısı ile kapsül açma sorgularının sayısının iki
+katının toplamı, $\cA'$ için $(q_G+2q_H)+q_H+2q_D=q$ olur.
+
+``key'' dışındaki etiketlerde $\Ro$ için ve $F$ için birer işlev sabitleyelim. O zaman
+$\mathsf P$ kehanetsiz bir şifreleme şemasıdır ve $\cA'$, tek rastlantısal kehanetleri
+$\mathsf H$ ve $\mathsf G$ olan $\mathsf{FO}[\mathsf P]$ karşısında bir saldırgandır.
+Önerme~\ref{prop:pscheme}(a) ve (b) gereği teorem uygulanır ve şunu sağlayan bir
+$\mathcal B$ saldırganı verir:
+\[
+  \Pr[\cA'\text{ biti bilir}]-\tfrac12\;\le\;
+  2q\sqrt{\Pr[\mathcal B\text{ iletiyi verir}]}+24\,q^2\sqrt{\delta}
+  +24\,q\sqrt{q\,q_D}\;2^{-256/4}.
+\]
+O teoremin kanıtı $\mathcal B$ saldırganını, verilen saldırgandan ve şemanın
+algoritmalarından kurar; algoritmaları kara kutu olarak kullanır (oradaki Oyun 0 ile
+Oyun 8 arası). Yani $\mathcal B$, sabitlenen işlevlerin her seçimi için aynı
+algoritmadır ve onlara kehanet olarak erişir. $\Ro$ kehanetini yalnızca $\cA'$
+üzerinden ve $\mathsf{Enc}$ hesaplamaları üzerinden sorgular; her hesaplama en çok
+$2n$ sorgudur ve teoremde verilen çalışma süresi $N=O((q_G+q_H)\,q_D)$ hesaplama
+verir.
+
+Şimdi sabitlenen işlevler üzerinden ortalama alalım. Sol taraf, bütün kehanetlerin
+rastlantısal olduğu oyundaki aynı nicelik olur. Sağda, Jensen eşitsizliği gereği
+karekökün beklentisi beklentinin karekökünü aşmaz; beklenti ise $\Ro$ rastlantısal bir
+kehanetken $\mathcal B$ saldırganının iletiyi verme olasılığıdır:
+Önerme~\ref{prop:pscheme}(c) gereği en çok $\varepsilon$. Öteki iki terim sabitlenen
+işlevlere bağlı değildir. Çıktısı tümlenmiş $\cA'$ için aynı argüman mutlak değeri
+sınırlar; Önsav~\ref{lem:keyoracle} içindeki $2\,|\mathcal C|$ çarpanı da sonucu
+verir.
+\end{proof}
+
+\begin{corollary}[Hiç hata yapmayan bileşenler]\label{cor:qromperfect}\status{Kanıtlı; Sınandı}
+Her bileşen için $\delta_i=0$ ise, Teorem~\ref{thm:qrom} sınırı $\delta=0$ ile,
+tanımlandığı biçimiyle $\mathsf{Rhei^{cca}}$ için de geçerlidir; yani
+Algoritma~\ref{alg:ccadec} ve keyfi $U$ ile yapılan $(\ct,U)$ kapsül açma sorguları
+için, alıcı yalnızca $\mathcal C$ içindeki bağlamları kabul ettiğinde.
+\end{corollary}
+\begin{proof}
+$\delta_i=0$ iken, anahtar üretiminin verebileceği hiçbir anahtar için hiçbir
+$(\ctx,m)$ çifti hatalı değildir. Önsav~\ref{lem:decoders} gereği
+Algoritma~\ref{alg:ccadec} karşısındaki bir saldırgan, aynı sayıda sorgu yapan ve
+Algoritma~\ref{alg:ccafix} karşısında çalışan bir saldırganla tam olarak taklit
+edilir: bir $(\ct,U)$ sorgusu $n-|U|<k$ ise $\bot$ ile, değilse $\ct$ sorgusunun
+yanıtıyla yanıtlanır.
+\end{proof}
+\sezgi Klasik sorgularda saldırganın sorularını bir listeden okuyabiliyor ve listeden
+çözebiliyorduk. Kuantum saldırgan süperpozisyonda sorar ve liste bırakmaz.
+Dayandığımız teorem listenin yerine kehanetin belleği üzerinde bir ölçüm koyar; ama
+kehanete hiçbir şey sormayan tek bir çözme yordamı için yazılmıştır. Tek bir sabit
+bileşen kümesi kullanan çözücümüz bu biçimdedir; altkümeler üzerindeki arama değildir.
+İki çözücü ancak bir bileşenin hata yaptığı bir iletiden üretilmiş bir şifreli metinde
+ayrılabilir; bu yüzden hiç hata yapmayan bileşenlerde hiçbir şey yitmez.
+
+\begin{remark}[Açık kalan]\label{rem:qromgap}\status{Açık}
+$\delta_i>0$ olan bileşenler için bu modelde Algoritma~\ref{alg:ccadec} hakkında bir
+sınırımız yok. Önsav~\ref{lem:decoders} gereği iki kapsül açma kehaneti, saldırgan
+hatalı bir $(\ctx,m)$ için $\mathsf{E}(\ctx,m)$ gönderene kadar aynı yanıtı verir.
+Sorgular klasik olduğu için saldırganın Algoritma~\ref{alg:ccadec} karşısındaki
+üstünlüğü, Algoritma~\ref{alg:ccafix} karşısındaki üstünlüğünü en çok o olayın
+olasılığının iki katı kadar aşar. Klasik bir saldırgana karşı bu olay,
+Teorem~\ref{thm:cca} kanıtındaki üçüncü olaydır ve olasılığı en çok $q_G\,\delta$
+olur. Kuantum bir saldırgana karşı, hatalı bir ileti aramasındaki gibi $q^2\delta$
+mertebesinde bir sınır beklenir; ama saldırgan iletiyi değil şifreli metni gönderir
+ve birinden ötekine geçmek, \cite{DFMS22} içindeki Teorem~6.1 sonucunu kara kutu
+olarak kullanmayı değil, oradaki çıkarım tekniğinin kendisini (Teorem~4.3) gerektirir.
+Bunu yapmadık. Teorem~\ref{thm:qrom}, bağlamlar bakımından da Teorem~\ref{thm:cca}
+sonucundan zayıftır: bağlamlar önceden sabitlenmiş sonlu bir kümedir, sınır
+$|\mathcal C|$ çarpanını yitirir ve kabul edilen en küçük eşik için
+$|B|\le k_{\min}-1$ istenir; oysa Teorem~\ref{thm:cca} içinde bir sorgunun epoku ve
+eşiği serbesttir ve yalnızca hedefin eşiği sayılır.
+\end{remark}
+
+\begin{remark}[Sınırın büyüklüğü]\label{rem:qromsize}\status{Sınandı}
+Teorem~\ref{thm:qrom} sınırı zayıftır. Tek bağlam, kırılmamış dört bileşen, sıfır
+seçilmiş düz metin üstünlüğü, $q=Q=2^{30}$ ve $q_D=2^{20}$ alalım. İlk terim, bütün
+ortak sırlar 256 bitse $2^{-15{,}5}$, biri FrodoKEM-976 ortak sırrı gibi 192 bitse
+$2^{-0{,}5}$ olur; son terim $2^{-3{,}4}$ olur; ortadaki terim ancak
+$\delta<2^{-131{,}2}$ ise 1'in altındadır. Bütün sorgu sayıları $q$ değerine eşitse son
+terim ancak $q=2^{29{,}2}$ değerine kadar, ilk terim ise $q=2^{30{,}3}$ (192 bit) ya da
+$2^{40{,}3}$ (256 bit) değerine kadar 1'in altında kalır. Teorem, sabit çözücülü
+yapının bu modelde sağlam olduğunu gösterir; prototipin parametreleri için bir
+güvenlik düzeyi vermez. Açık retli dönüşüm için daha sıkı sınırlar vardır
+\cite{HHM22}; bunlar başka hata kavramlarına dayanır ve $\mathsf P$ şemasının onların
+varsayımlarını sağlayıp sağlamadığını denetlemedik.
 \end{remark}
 
 \section{Eşiğin güvenliği}\label{sec:threshold}
@@ -1259,6 +1574,14 @@ liboqs'un ML-KEM-768'i ile iki yönde uyumludur (10/10). Vektörlerin adresleri 
         2-de-3 kurul, dürüst yetkililer öneki paylaştıkça hiç çatallanmıyor; biri
         geride kalıp Bizans yetkili iki bildirimi de imzaladığında (16 davranışın 2'si)
         iki taraf aynı epoku $k=5$ ve $k=4$ ile başlatıyor.
+  \item Çözücüler (\texttt{check/qrom\_decoder.py}): hiç hata yapmayan bileşenlerle
+        Algoritma~\ref{alg:ccadec} ve Algoritma~\ref{alg:ccafix}, dürüst ve
+        değiştirilmiş şifreli metinlerde ve $n-|U|\ge k$ olan her $U$ kümesinde aynı
+        sonucu veriyor: 14\,992 durumun hepsinde (9\,495 kabul). Bantlarının dörtte
+        birinde hata yapan tek bir oyuncak bileşenle 8\,069 durumun 824'ünde
+        ayrılıyorlar; hepsi hatalı bir iletinin şifrelemesinde (91 böyle şifreli
+        metin), Önsav~\ref{lem:decoders} ile uyumlu. Aynı program
+        Not~\ref{rem:qromsize} içindeki sayıları da hesaplıyor.
 \end{itemize}
 
 \paragraph{Simülasyon.} 600 epok, $\tau^*=2$. 150.~epokta ``modül ya da devirli yapı''
@@ -1309,8 +1632,13 @@ hepsi başarılı.
 \section{Açık konular}\label{sec:open}
 
 \begin{enumerate}
-  \item \textbf{Kuantum rastlantısal kehanet modeli.} Teorem~\ref{thm:cca}'nın kuantum
-        saldırgana karşı kanıtı.
+  \item \textbf{Kuantum rastlantısal kehanet modeli.} Teorem~\ref{thm:qrom} sabit bir
+        çözücüyü, Sonuç~\ref{cor:qromperfect} gereği de hiçbir bileşen hata
+        yapamıyorsa Algoritma~\ref{alg:ccadec} ile çözmeyi kapsar. Açık olanlar:
+        Algoritma~\ref{alg:ccadec} altında hata olasılığı sıfırdan büyük bileşenler
+        (Not~\ref{rem:qromgap}); $|\mathcal C|$ çarpanı olmadan serbest bağlamlar;
+        ağırlıklar; ve prototipin parametreleri için bir şey söyleyen bir sınır
+        (Not~\ref{rem:qromsize}).
   \item \textbf{Sabit zamanlı uygulama.} Prototip Python'dadır; yan kanallara açıktır.
   \item \textbf{Yetkili kurulun yönetişimi.} Önerme~\ref{prop:board} aritmetiği verir:
         günlüğe dayanmayan tek bildirimler $2t_a>N_a+f$, bildirimin varlığı
@@ -1349,6 +1677,8 @@ hepsi başarılı.
 
 \begin{thebibliography}{99}\small
 
+\bibitem{AHU19} A.~Ambainis, M.~Hamburg, D.~Unruh. Quantum security proofs using semi-classical oracles. \emph{CRYPTO}, 2019. IACR ePrint 2018/904.
+
 \bibitem{AMPRW00} L.~Alvisi, D.~Malkhi, E.~Pierce, M.~K.~Reiter, R.~N.~Wright. Dynamic Byzantine quorum systems. \emph{IEEE DSN}, 2000.
 
 \bibitem{BBF16} K.~Bhargavan, C.~Brzuska, C.~Fournet, M.~Green, M.~Kohlweiss, S.~Zanella-Béguelin. Downgrade resilience in key-exchange protocols. \emph{IEEE S\&P}, 2016.
@@ -1362,6 +1692,8 @@ hepsi başarılı.
 \bibitem{CHURP19} S.~K.~D.~Maram, F.~Zhang, L.~Wang, A.~Low, Y.~Zhang, A.~Juels, D.~Song. CHURP: dynamic-committee proactive secret sharing. \emph{ACM CCS}, 2019.
 
 \bibitem{CLM25} C.~Chevalier, G.~Lebrun, A.~Martinelli. Spilling-Cascade: an optimal PKE combiner for KEM hybridization. \emph{ACNS}, 2025. IACR ePrint 2023/898.
+
+\bibitem{DFMS22} J.~Don, S.~Fehr, C.~Majenz, C.~Schaffner. Online-extractability in the quantum random-oracle model. \emph{EUROCRYPT}, 2022. arXiv:2103.03085.
 
 \bibitem{DK05} Y.~Dodis, J.~Katz. Chosen-ciphertext security of multiple encryption. \emph{TCC}, 2005.
 
@@ -1384,6 +1716,8 @@ hepsi başarılı.
 \bibitem{Her05} A.~Herzberg. On tolerant cryptographic constructions. \emph{CT-RSA}, 2005.
 
 \bibitem{HHK17} D.~Hofheinz, K.~Hövelmanns, E.~Kiltz. A modular analysis of the Fujisaki-Okamoto transformation. \emph{TCC}, 2017.
+
+\bibitem{HHM22} K.~Hövelmanns, A.~Hülsing, C.~Majenz. Failing gracefully: decryption failures and the Fujisaki-Okamoto transform. \emph{ASIACRYPT}, 2022. arXiv:2203.10182.
 
 \bibitem{HKNRR05} D.~Harnik, J.~Kilian, M.~Naor, O.~Reingold, A.~Rosen. On robust combiners for oblivious transfer and other primitives. \emph{EUROCRYPT}, 2005.
 

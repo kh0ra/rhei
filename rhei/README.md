@@ -6,6 +6,10 @@ Version 0.3 adds optional share weights (a family may carry several shares or no
 the weighted threshold rule, and the conditions under which the authority board yields
 unique and existing bulletins. With the default unit weights the ciphertexts and keys
 are those of version 0.2, byte for byte.
+It also gives what can be said in the quantum random oracle model: a bound for the
+chosen-ciphertext variant with a fixed decoder, derived from a published theorem, which
+covers the decoder as specified only when no component can fail to decapsulate. The
+general case is open, and the bound is too weak to give a security level.
 
 | File | Contents |
 |---|---|
@@ -19,6 +23,7 @@ are those of version 0.2, byte for byte.
 | `check/weighted_rules.py` | Exhaustive check of the weighted threshold rule, the decoder over families, and byte identity of unit weights with v0.2 |
 | `check/cca_simulator.py` | Randomised check that CCA decapsulation can be simulated without secret keys |
 | `check/board_rules.py` | Exhaustive check of the board arithmetic (unique and existing bulletins, N >= 3f + 1) |
+| `check/qrom_decoder.py` | Compares the specified CCA decoder (every set of skipped components) with the fixed decoder of the quantum random oracle statement, with and without a failing component; evaluates the size of the bound |
 | `check/kat/` | Vector digests and their sources (`SOURCES.md`) |
 | `mlkem.py`, `hashsig.py` | Real ML-KEM (FIPS 203) and hash-based signatures |
 
@@ -42,6 +47,7 @@ python3 -m venv .venv
 | `python3 check/weighted_rules.py [hndl directory]` | WEIGHTED RULE CHECKS PASSED (about 20 s; the coverage is cross-checked against `../hndl/hndl.py` unless another directory is given) |
 | `python3 check/cca_simulator.py` | CCA SIMULATOR CHECKS PASSED |
 | `python3 check/board_rules.py` | BOARD RULE CHECKS PASSED |
+| `python3 check/qrom_decoder.py` | QROM DECODER CHECKS PASSED (about 10 s) |
 | `RHEI_IDEAL=1 python3 test_rhei.py` | without liboqs: ALL TESTS PASSED (1 real, 5 ideal) |
 
 Real: ML-KEM-768 (`mlkem.py`), FrodoKEM-976-SHAKE, sntrup761, HQC-3 and

@@ -67,7 +67,9 @@ fixed: it is computed by a deterministic rule from chained status bulletins that
 board of authorities signs for every epoch. We give six results. (1)~The key stays
 secret even if the broken families carry $k_x-1$ shares; against chosen-ciphertext
 attacks we give a variant in the style of Fujisaki and Okamoto, with proof, that asks
-the components for chosen-plaintext security only. (2)~The threshold is the smallest
+the components for chosen-plaintext security only; the proof is in the classical
+random oracle model, and in the quantum model we have a bound for a fixed decoder
+only. (2)~The threshold is the smallest
 value that still needs at least $\tau^*$ further independent discoveries on top of the
 announced breaks (the \emph{residual break depth}); this protects every epoch against
 $\tau^*-1$ discoveries that were unannounced in that epoch, even if the ciphertext was
@@ -112,6 +114,15 @@ family, and a 600-epoch simulation are in §\ref{sec:sim}.
         proposition it gives unique bulletins against one Byzantine authority only
         while the honest authorities share a log prefix, and §\ref{sec:sim} shows the
         fork when one of them lags.
+  \item \textbf{Quantum random oracle model} (§\ref{sec:qrom}). A bound for the
+        chosen-ciphertext variant with a fixed decoder, derived from
+        \cite[Theorem~6.1]{DFMS22} (Theorem~\ref{thm:qrom}). The fixed decoder and
+        Algorithm~\ref{alg:ccadec} differ only on encryptions of messages for which a
+        component fails (Lemma~\ref{lem:decoders}), so the construction as specified
+        is covered when no component can fail (Corollary~\ref{cor:qromperfect}).
+        Components with a positive failure probability remain open, and the bound is
+        too weak to give a security level (Remarks~\ref{rem:qromgap}
+        and~\ref{rem:qromsize}).
   \item The open problem ``Recorded ciphertexts'' is answered by the harvest note
         \cite{HNDL02} (§\ref{sec:open}).
 \end{itemize}
@@ -738,8 +749,304 @@ all $n$ families. (iv)~The theorem is for a single target. Epochs run on the sam
 keys, so the game with $T$ targets is the relevant one; by the standard hybrid
 argument the advantage grows by a factor of at most $T$: the reduction places its
 single target at a random position and produces the other targets itself. (v)~The
-proof is in the classical random oracle model; this paper has no proof in the quantum
-random oracle model. \status{Open}
+proof is in the classical random oracle model. For the quantum random oracle model
+see §\ref{sec:qrom}: there is a bound for a fixed decoder, it covers
+Algorithm~\ref{alg:ccadec} when no component can fail, and the general case is open.
+\end{remark}
+
+\subsection{The quantum random oracle model}\label{sec:qrom}
+
+Theorem~\ref{thm:cca} is for an adversary that queries $\Go$ and $\Ro$ classically.
+In this subsection the adversary queries both oracles in superposition; its
+decapsulation queries stay classical. We have no proof for
+Algorithm~\ref{alg:ccadec} in this model. We have a bound for a decoder that uses one
+fixed set of components (Theorem~\ref{thm:qrom}), derived from a theorem of Don,
+Fehr, Majenz and Schaffner \cite{DFMS22}, and we show that
+Algorithm~\ref{alg:ccadec} can differ from that decoder only on the encryption of a
+message for which some component fails (Lemma~\ref{lem:decoders}). So the
+construction as specified is covered when no component can fail
+(Corollary~\ref{cor:qromperfect}); Remark~\ref{rem:qromgap} says what is open. The
+random tape of a component is a string of fixed length here. The weights of
+§\ref{sec:weighted} are not treated: this subsection is for unit weights. References
+into \cite{DFMS22} use the numbering of its arXiv version.
+
+\begin{construction}[Fixed decoder]\label{alg:ccafix}
+Let $\mathcal C$ be a finite set of pairs $(x,k)$, the contexts that the receiver
+accepts, and $k_{\min}$ the smallest threshold in $\mathcal C$.
+$\mathsf{Rhei^{cca}_{fix}}$ has the key generation and the encapsulation of
+$\mathsf{Rhei^{cca}}$, with $(x,k)\in\mathcal C$, and this decapsulation of $\ct$:
+\begin{enumerate}
+  \item Reject if the format is wrong or $(x,k)\notin\mathcal C$.
+  \item For $i=1,\dots,k$: $K_i=\Dec_i(\mathit{sk}_i,c_i)$, rejecting if this raises an
+        error, and $s_i=b_i\oplus\Ro(\text{``share''},\ctx,i,c_i,K_i)$.
+  \item $m'=\mathsf{Interp}_{\{1,\dots,k\}}(0)$. Return
+        $\Ro(\text{``key''},\ctx,m',\ct)$ if $\mathsf{E}(\ctx,m')=\ct$; reject otherwise.
+\end{enumerate}
+\end{construction}
+
+\begin{lemma}[Where the two decoders differ]\label{lem:decoders}\status{Proved; Tested}
+Fix the keys and the oracles. Call $(\ctx,m)$ \emph{failing} if, for the tapes
+$r_1,\dots,r_n$ in $\Go(\ctx,m)$ and $(K_i,c_i)=\Enc_i(\mathit{pk}_i;r_i)$, some
+component has $\Dec_i(\mathit{sk}_i,c_i)\ne K_i$ or raises an error. Let $\ct$ have
+$(x,k)\in\mathcal C$ and let $n-|U|\ge k$. If $\ct$ is not of the form
+$\mathsf{E}(\ctx,m)$, or if $\ct=\mathsf{E}(\ctx,m)$ for some $m$ with $(\ctx,m)$ not
+failing, then Algorithm~\ref{alg:ccadec} on $(\ct,U)$ and
+Algorithm~\ref{alg:ccafix} on $\ct$ return the same.
+\end{lemma}
+\begin{proof}
+Each algorithm returns $\Ro(\text{``key''},\ctx,m',\ct)$ only for an $m'$ with
+$\mathsf{E}(\ctx,m')=\ct$ and rejects otherwise; if there is no such $m'$, both reject.
+Let $\ct=\mathsf{E}(\ctx,m)$ with $(\ctx,m)$ not failing. Every $c_i$ then decapsulates
+without error to the key that masks $b_i$, so both algorithms unmask shares $s_i$ of
+$m$: values at distinct nonzero points of one polynomial of degree at most $k-1$ with
+constant term $m$. Every $k$ of them interpolate to $m$. This holds for each
+candidate of Algorithm~\ref{alg:ccadec}, of which there is at least one as
+$n-|U|\ge k$, and for the candidate of Algorithm~\ref{alg:ccafix}; the comparison
+succeeds and both return $\Ro(\text{``key''},\ctx,m,\ct)$.
+\end{proof}
+
+\begin{definition}[The encryption scheme $\mathsf P$]\label{def:pscheme}
+Let $B\subseteq\{1,\dots,n\}$ with $|B|\le k_{\min}-1$ be fixed before key generation.
+The scheme $\mathsf P$ uses $\Ro$ only with labels other than ``key''.
+\begin{itemize}
+  \item \emph{Messages} are triples $M=(x,k,m)$ with $(x,k)\in\mathcal C$ and
+        $m\in\{0,1\}^{256}$. \emph{Coins} are uniform tuples
+        $\rho=(a_1,\dots,a_{n-1},r_1,\dots,r_n,d)$; an encryption with threshold $k$
+        uses the coefficients $a_1,\dots,a_{k-1}$.
+  \item \emph{Key generation} makes a key pair for every component and computes $p$
+        as in Algorithm~\ref{alg:ccaenc}. The public key is
+        $\bigl((\mathit{pk}_i)_{i\le n},\,p,\,(\mathit{sk}_i)_{i\in B}\bigr)$; the secret
+        key is $(\mathit{sk}_i)_{i\le n}$.
+  \item $\mathsf{Enc}(M;\rho)$ runs steps 3 and 4 of Algorithm~\ref{alg:ccaenc} with
+        $\ctx=(x,k,n,p)$ and with $\rho$ in place of $\Go(\ctx,m)$, and outputs
+        $\ct=(x,k,(c_i,b_i)_i,d)$.
+  \item $\mathsf{Dec}(\ct)$ runs steps 1 and 2 of Algorithm~\ref{alg:ccafix} and
+        outputs $(x,k,\mathsf{Interp}_{\{1,\dots,k\}}(0))$, or $\bot$ where that
+        algorithm rejects.
+\end{itemize}
+By the definition of $\mathsf{E}$ we have $\mathsf{E}(\ctx,m)=\mathsf{Enc}(M;\Go(\ctx,m))$.
+\end{definition}
+
+\begin{proposition}[Properties of $\mathsf P$]\label{prop:pscheme}\status{Proved}
+Let $\kappa_i$ be the length in bits of the shared secret of component $i$, let
+$\delta_i$ be its failure probability over its key pair and a uniform tape, an error
+counting as a failure, and $\delta=\sum_i\delta_i$.
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{Correctness.} For every fixed function in place of $\Ro$, the expectation
+        over the keys of $\max_M\Pr_\rho[\mathsf{Dec}(\mathsf{Enc}(M;\rho))\ne M]$ is at
+        most $\delta$; this is $\delta$-correctness in the sense of
+        \cite[Definition~F.2]{DFMS22}.
+  \item \emph{Spreadness.} For every fixed function in place of $\Ro$, every key and
+        every message, each ciphertext has probability at most $2^{-256}$; so
+        $\mathsf P$ is weakly $256$-spread in the sense of
+        \cite[Definition~F.4]{DFMS22}.
+  \item \emph{One-wayness.} Let $\Ro$ be a random oracle, and let $\mathcal B$ receive
+        the public key and the encryption of a uniform message and make at most $Q$
+        queries to $\Ro$, in superposition. For every
+        $S\subseteq\{1,\dots,n\}\setminus B$ with $|S|\ge n-k_{\min}+1$ there are
+        chosen-plaintext adversaries $\mathcal R_i$, $i\in S$, each of which runs
+        $\mathcal B$ once and has a random oracle that is independent of its
+        component, such that $\mathcal B$ outputs the message with probability at most
+        \[
+          \varepsilon\;=\;\sum_{i\in S}\Bigl(\Adv^{\mathrm{cpa}}_{f_i}(\mathcal R_i)
+          +2Q\,2^{-\kappa_i/2}\Bigr)+2^{-256}.
+        \]
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a)~If components $1,\dots,k$ decapsulate their own encapsulations correctly,
+$\mathsf{Dec}$ unmasks $k$ shares of $m$ and interpolates $m$, whatever function
+stands for $\Ro$. Whether component $i$ fails is determined by its key pair and its
+tape $r_i$ and does not depend on the message. So for all keys and every message the
+probability is at most the sum over $i$ of the probability that component $i$ fails
+on a uniform tape, and the expectation of that sum over the independent key pairs is
+$\delta$.
+
+(b)~The ciphertext contains $d$, a uniform part of the coins of 256 bits.
+
+(c)~Let $S=\{i_1,\dots,i_\ell\}$ and let $\Gamma_0$ be the game of $\mathcal B$. For
+$j=1,\dots,\ell$, game $\Gamma_{2j-1}$ is $\Gamma_{2j-2}$ with the key inside the mask
+of component $i_j$ replaced by an independent uniform $\tilde K_j$, and $\Gamma_{2j}$
+is $\Gamma_{2j-1}$ with that mask replaced by an independent uniform string $u_j$.
+\begin{itemize}
+  \item \emph{$\Gamma_{2j-2}$ and $\Gamma_{2j-1}$.} $\mathcal R_{i_j}$ receives
+        $(\mathit{pk},c,K)$ from its game, where $K$ is the encapsulated key or
+        uniform. It makes the other key pairs, hands those of $B$ to $\mathcal B$ in
+        the public key (it can, as $i_j\notin B$), chooses the message and the other
+        coins, uses $c$ as $c_{i_j}$, the value $\Ro(\text{``share''},\ctx,i_j,c,K)$
+        as its mask and $u_1,\dots,u_{j-1}$ as the earlier masks, answers the oracle
+        queries of $\mathcal B$ with its own oracle, and outputs 1 exactly when
+        $\mathcal B$ outputs the message. The two games differ by at most
+        $\Adv^{\mathrm{cpa}}_{f_{i_j}}(\mathcal R_{i_j})$.
+  \item \emph{$\Gamma_{2j-1}$ and $\Gamma_{2j}$.} We use the one-way to hiding lemma
+        \cite[Theorem~3]{AHU19} in the form in which the proof of
+        \cite[Theorem~6.1]{DFMS22} uses it: if an algorithm makes at most $Q$ queries
+        to an oracle, changing the oracle at one point changes the probability of an
+        outcome by at most $2Q\sqrt{P}$, where $P$ is the probability that the input
+        of a uniformly chosen query, when measured, is that point. Let
+        $x^*=(\text{``share''},\ctx,i_j,c_{i_j},\tilde K_j)$. Game $\Gamma_{2j-1}$ is
+        $\Gamma_{2j}$ with the oracle changed at $x^*$ to the value $u_j$. In
+        $\Gamma_{2j}$ the key $\tilde K_j$ is uniform and independent of the oracle
+        and of everything $\mathcal B$ receives, so $P\le2^{-\kappa_{i_j}}$, and the
+        games differ by at most $2Q\,2^{-\kappa_{i_j}/2}$.
+  \item \emph{$\Gamma_{2\ell}$.} The bodies $b_i$ with $i\in S$ are uniform and
+        independent of the rest. What $\mathcal B$ sees depends on $m$ only through
+        the shares $s_i$ with $i\notin S$, at most $n-|S|\le k_{\min}-1\le k-1$ of
+        them, and for uniform coefficients these are independent of $m$
+        \cite{Shamir79}. The pair $(x,k)$ is in the ciphertext. So $\mathcal B$
+        outputs the message with probability $2^{-256}$.
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[The key oracle]\label{lem:keyoracle}\status{Proved}
+Let $\mathsf{FO}[\mathsf P]$ be the transformation of \cite[Figure~7]{DFMS22} applied
+to $\mathsf P$: a uniform message $M$ is encrypted with coins $\mathsf H(M)$, the key
+is $\mathsf G(M)$, and decapsulation decrypts, encrypts the result again with
+$\mathsf H$, compares, and rejects if the two differ; $\mathsf H$ and $\mathsf G$ are
+random oracles. Let $\cA$ attack $\mathsf{Rhei^{cca}_{fix}}$ with a target context
+$(x^*,k^*)\in\mathcal C$, knowing the secret keys of $B$, with $q_G$ queries to $\Go$,
+$q_H$ to $\Ro$ and $q_D$ decapsulation queries. There is an adversary $\cA'$ against
+$\mathsf{FO}[\mathsf P]$ that also has $\Ro$ on the labels other than ``key'' and an
+independent random oracle $F$, makes at most $q_G+2q_H$ queries to $\mathsf H$,
+$q_H$ to $\mathsf G$, $(2n+1)q_H$ to $\Ro$ and $q_D$ decapsulation queries, and
+satisfies
+\[
+  \Adv^{\mathrm{cca}}(\cA)\;=\;2\,|\mathcal C|\cdot
+  \bigl|\Pr[\cA'\text{ guesses the bit}]-\tfrac12\bigr|.
+\]
+\end{lemma}
+\begin{proof}
+$\cA'$ receives the public key of $\mathsf P$ and a challenge. If the context of the
+challenge ciphertext is not $(x^*,k^*)$, it outputs a uniform bit. Otherwise it runs
+$\cA$ on the same input and answers its queries as follows, where a context is
+\emph{proper} if it is $(x,k,n,p)$ with $(x,k)\in\mathcal C$ and the true $n$ and $p$.
+\begin{itemize}
+  \item $\Go(\ctx,m)$: with the coins of $\mathsf H(x,k,m)$ that threshold $k$ uses if
+        the context is proper, and with $F$ otherwise.
+  \item $\Ro$ with a label other than ``key'': with its own access to $\Ro$.
+  \item $\Ro(\text{``key''},\ctx,m,\ct')$: with $\mathsf G(M)$, where $M=(x,k,m)$, if
+        the context is proper and $\ct'=\mathsf{Enc}(M;\mathsf H(M))$, and with $F$
+        otherwise.
+  \item A decapsulation query: with its own decapsulation oracle.
+\end{itemize}
+For all values of the other oracles, each $(x,k,m)$ has exactly one $\ct'$ of the
+first kind, so the answers with label ``key'' are those of a uniformly random
+function that is independent of the other oracles, as in the game of $\cA$. With
+these oracles $\mathsf{E}(\ctx,m)=\mathsf{Enc}((x,k,m);\mathsf H(x,k,m))$, the key of
+an encapsulation is $\mathsf G(x,k,m)$, and the decapsulation of
+$\mathsf{FO}[\mathsf P]$ is Algorithm~\ref{alg:ccafix}. The challenge context is
+uniform on $\mathcal C$. When it is $(x^*,k^*)$, the view of $\cA$ is that of its own
+game with the same hidden bit; otherwise $\cA'$ is right with probability $\tfrac12$.
+So $\Pr[\cA'\text{ guesses the bit}]-\tfrac12$ is $1/|\mathcal C|$ times the same
+quantity for $\cA$, and $\Adv^{\mathrm{cca}}(\cA)$ is twice the absolute value of the
+latter. A query with label ``key'' in superposition is answered by computing $\ct'$
+into an auxiliary register (one query to $\mathsf H$ and $n$ to $\Ro$), querying
+$\mathsf G$ or $F$ according to the comparison, and uncomputing; the label of a query
+to $\Ro$ may itself be in superposition, which costs one more query to $\Ro$.
+\end{proof}
+
+\begin{theorem}[Fixed decoder, quantum random oracle model]\label{thm:qrom}
+\status{Proved from \cite[Theorem~6.1]{DFMS22}}
+Let $\Go$ and $\Ro$ be independent random oracles that the adversary queries in
+superposition, and let $B$ with $|B|\le k_{\min}-1$ be fixed before key generation.
+Let $\cA$ attack $\mathsf{Rhei^{cca}_{fix}}$ with a target context in $\mathcal C$,
+knowing the secret keys of $B$, with $q_G$ queries to $\Go$, $q_H$ queries to $\Ro$
+and $q_D\ge1$ classical decapsulation queries, and put $q=q_G+3q_H+2q_D$. Then for
+every $S\subseteq\{1,\dots,n\}\setminus B$ with $|S|\ge n-k_{\min}+1$,
+\[
+  \Adv^{\mathrm{cca}}(\cA)\;\le\;|\mathcal C|\,\Bigl(4q\sqrt{\varepsilon}
+  +48\,q^2\sqrt{\delta}+48\,q\sqrt{q\,q_D}\;2^{-64}\Bigr),
+\]
+with $\delta$ and $\varepsilon$ as in Proposition~\ref{prop:pscheme}. In $\varepsilon$,
+$Q\le(2n+1)q_H+2nN$, where $N=O((q_G+q_H)\,q_D)$ is the number of evaluations of
+$\mathsf{Enc}$ by the adversary that \cite{DFMS22} construct.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:keyoracle} it suffices to bound $\cA'$. The count of
+\cite[Theorem~6.1]{DFMS22}, the number of queries to the oracle for the coins and to
+the oracle for the key plus twice the number of decapsulation queries, is
+$(q_G+2q_H)+q_H+2q_D=q$ for $\cA'$.
+
+Fix a function for $\Ro$ on the labels other than ``key'' and a function for $F$.
+Then $\mathsf P$ is an encryption scheme without oracles and $\cA'$ is an adversary
+against $\mathsf{FO}[\mathsf P]$ whose only random oracles are $\mathsf H$ and
+$\mathsf G$. By Proposition~\ref{prop:pscheme}(a) and (b) the theorem applies and
+gives an adversary $\mathcal B$ with
+\[
+  \Pr[\cA'\text{ guesses the bit}]-\tfrac12\;\le\;
+  2q\sqrt{\Pr[\mathcal B\text{ outputs the message}]}+24\,q^2\sqrt{\delta}
+  +24\,q\sqrt{q\,q_D}\;2^{-256/4}.
+\]
+The proof of that theorem builds $\mathcal B$ from the adversary and from the
+algorithms of the scheme, which it uses as black boxes (its Games 0 to 8). So
+$\mathcal B$ is one algorithm for all choices of the fixed functions, with oracle
+access to them. It queries $\Ro$ only through $\cA'$ and through evaluations of
+$\mathsf{Enc}$, at most $2n$ queries for each evaluation, and the running time stated
+in the theorem gives $N=O((q_G+q_H)\,q_D)$ evaluations.
+
+Now average over the fixed functions. The left side becomes the same quantity in the
+game in which all oracles are random. On the right, the expectation of the square
+root is at most the square root of the expectation, by Jensen's inequality, and the
+expectation is the probability that $\mathcal B$ outputs the message when $\Ro$ is a
+random oracle: at most $\varepsilon$ by Proposition~\ref{prop:pscheme}(c). The other
+two terms do not depend on the fixed functions. The same argument for $\cA'$ with
+its output complemented bounds the absolute value, and the factor $2\,|\mathcal C|$
+of Lemma~\ref{lem:keyoracle} gives the claim.
+\end{proof}
+
+\begin{corollary}[Components that never fail]\label{cor:qromperfect}\status{Proved; Tested}
+If $\delta_i=0$ for every component, the bound of Theorem~\ref{thm:qrom} with
+$\delta=0$ holds for $\mathsf{Rhei^{cca}}$ as specified, that is, with
+Algorithm~\ref{alg:ccadec} and decapsulation queries $(\ct,U)$ for arbitrary $U$,
+when the receiver accepts the contexts in $\mathcal C$ only.
+\end{corollary}
+\begin{proof}
+With $\delta_i=0$ no pair $(\ctx,m)$ is failing, for any keys that key generation can
+produce. By Lemma~\ref{lem:decoders} an adversary against Algorithm~\ref{alg:ccadec}
+is then simulated exactly by one against Algorithm~\ref{alg:ccafix} with the same
+number of queries: a query $(\ct,U)$ is answered with $\bot$ if $n-|U|<k$, and with
+the answer to $\ct$ otherwise.
+\end{proof}
+\sezgi With classical queries we could read the questions of the adversary off a
+list and decrypt from the list. A quantum adversary asks in superposition and leaves
+no list. The theorem we build on replaces the list by a measurement on the memory of
+the oracle, but it is written for one decryption procedure that asks the oracle
+nothing. Our decoder with one fixed set of components has that shape; the search over
+subsets does not. The two decoders can only disagree on a ciphertext that was made
+from a message on which some component fails, so for components that never fail
+nothing is lost.
+
+\begin{remark}[What is open]\label{rem:qromgap}\status{Open}
+For components with $\delta_i>0$ we have no bound for Algorithm~\ref{alg:ccadec} in
+this model. By Lemma~\ref{lem:decoders} the two decapsulation oracles answer alike
+until the adversary submits $\mathsf{E}(\ctx,m)$ for a failing $(\ctx,m)$. As the
+queries are classical, its advantage against Algorithm~\ref{alg:ccadec} exceeds its
+advantage against Algorithm~\ref{alg:ccafix} by at most twice the probability of that
+event. Against a classical adversary the event is the third one in the proof of
+Theorem~\ref{thm:cca} and has probability at most $q_G\,\delta$. Against a quantum
+adversary one expects a bound of the order of $q^2\delta$, as for the search for a
+failing message; but the adversary submits the ciphertext, not the message, and
+getting one from the other needs the extraction technique of \cite{DFMS22} itself
+(their Theorem~4.3), not their Theorem~6.1 as a black box. We have not done this.
+Theorem~\ref{thm:qrom} is also weaker than Theorem~\ref{thm:cca} in its contexts: they
+form a finite set fixed in advance, the bound loses the factor $|\mathcal C|$, and
+$|B|\le k_{\min}-1$ is required for the smallest accepted threshold, whereas in
+Theorem~\ref{thm:cca} the epoch and the threshold of a query are free and only the
+threshold of the target counts.
+\end{remark}
+
+\begin{remark}[Size of the bound]\label{rem:qromsize}\status{Tested}
+The bound of Theorem~\ref{thm:qrom} is weak. Take one context, four unbroken
+components, chosen-plaintext advantages equal to zero, $q=Q=2^{30}$ and $q_D=2^{20}$.
+The first term is $2^{-15.5}$ if all shared secrets have 256 bits and $2^{-0.5}$ if
+one of them has 192 bits, as that of FrodoKEM-976 has; the last term is $2^{-3.4}$;
+the middle term is below 1 only if $\delta<2^{-131.2}$. If all query counts equal $q$,
+the last term stays below 1 only up to $q=2^{29.2}$, and the first up to $q=2^{30.3}$
+(192 bits) or $2^{40.3}$ (256 bits). The theorem shows that the construction with the
+fixed decoder is sound in this model; it does not give a security level for the
+parameters of the prototype. Tighter bounds for the transformation with explicit
+rejection exist \cite{HHM22}; they rest on other notions of failure, and we have not
+checked whether $\mathsf P$ meets their hypotheses.
 \end{remark}
 
 \section{Security of the threshold}\label{sec:threshold}
@@ -1290,6 +1597,14 @@ vectors are in the repository under \texttt{rhei/check/kat/}.
         while the honest authorities share the prefix; when one of them lags and the
         Byzantine authority signs both bulletins (2 of 16 behaviours), two parties
         start the same epoch with $k=5$ and $k=4$.
+  \item Decoders (\texttt{check/qrom\_decoder.py}): with components that never fail,
+        Algorithm~\ref{alg:ccadec} and Algorithm~\ref{alg:ccafix} return the same for
+        honest and modified ciphertexts and every set $U$ with $n-|U|\ge k$, in all
+        14\,992 cases (9\,495 accepted). With one toy component that fails on a
+        quarter of its tapes they differ in 824 of 8\,069 cases, every one of them on
+        the encryption of a failing message (91 such ciphertexts), as
+        Lemma~\ref{lem:decoders} says. The program also computes the numbers of
+        Remark~\ref{rem:qromsize}.
 \end{itemize}
 
 \paragraph{Simulation.} 600 epochs, $\tau^*=2$. In epoch 150 the discovery ``module or
@@ -1343,8 +1658,13 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
 \section{Open problems}\label{sec:open}
 
 \begin{enumerate}
-  \item \textbf{Quantum random oracle model.} A proof of Theorem~\ref{thm:cca} against
-        a quantum adversary.
+  \item \textbf{Quantum random oracle model.} Theorem~\ref{thm:qrom}
+        covers a fixed decoder and, by Corollary~\ref{cor:qromperfect},
+        Algorithm~\ref{alg:ccadec} when no component can fail. Open: components with a
+        positive failure probability under Algorithm~\ref{alg:ccadec}
+        (Remark~\ref{rem:qromgap}); free contexts without the factor $|\mathcal C|$;
+        weights; and a bound that says something for the parameters of the prototype
+        (Remark~\ref{rem:qromsize}).
   \item \textbf{Constant-time implementation.} The prototype is in Python and open to
         side channels.
   \item \textbf{Governance of the board.} Proposition~\ref{prop:board} gives the
@@ -1385,6 +1705,8 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
 
 \begin{thebibliography}{99}\small
 
+\bibitem{AHU19} A.~Ambainis, M.~Hamburg, D.~Unruh. Quantum security proofs using semi-classical oracles. \emph{CRYPTO}, 2019. IACR ePrint 2018/904.
+
 \bibitem{AMPRW00} L.~Alvisi, D.~Malkhi, E.~Pierce, M.~K.~Reiter, R.~N.~Wright. Dynamic Byzantine quorum systems. \emph{IEEE DSN}, 2000.
 
 \bibitem{BBF16} K.~Bhargavan, C.~Brzuska, C.~Fournet, M.~Green, M.~Kohlweiss, S.~Zanella-Béguelin. Downgrade resilience in key-exchange protocols. \emph{IEEE S\&P}, 2016.
@@ -1398,6 +1720,8 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
 \bibitem{CHURP19} S.~K.~D.~Maram, F.~Zhang, L.~Wang, A.~Low, Y.~Zhang, A.~Juels, D.~Song. CHURP: dynamic-committee proactive secret sharing. \emph{ACM CCS}, 2019.
 
 \bibitem{CLM25} C.~Chevalier, G.~Lebrun, A.~Martinelli. Spilling-Cascade: an optimal PKE combiner for KEM hybridization. \emph{ACNS}, 2025. IACR ePrint 2023/898.
+
+\bibitem{DFMS22} J.~Don, S.~Fehr, C.~Majenz, C.~Schaffner. Online-extractability in the quantum random-oracle model. \emph{EUROCRYPT}, 2022. arXiv:2103.03085.
 
 \bibitem{DK05} Y.~Dodis, J.~Katz. Chosen-ciphertext security of multiple encryption. \emph{TCC}, 2005.
 
@@ -1420,6 +1744,8 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
 \bibitem{Her05} A.~Herzberg. On tolerant cryptographic constructions. \emph{CT-RSA}, 2005.
 
 \bibitem{HHK17} D.~Hofheinz, K.~Hövelmanns, E.~Kiltz. A modular analysis of the Fujisaki-Okamoto transformation. \emph{TCC}, 2017.
+
+\bibitem{HHM22} K.~Hövelmanns, A.~Hülsing, C.~Majenz. Failing gracefully: decryption failures and the Fujisaki-Okamoto transform. \emph{ASIACRYPT}, 2022. arXiv:2203.10182.
 
 \bibitem{HKNRR05} D.~Harnik, J.~Kilian, M.~Naor, O.~Reingold, A.~Rosen. On robust combiners for oblivious transfer and other primitives. \emph{EUROCRYPT}, 2005.
 
