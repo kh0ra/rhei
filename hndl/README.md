@@ -1,4 +1,4 @@
-# Harvest now, decrypt later v0.1: everlasting key capacity
+# Harvest now, decrypt later v0.1.1: everlasting key capacity
 
 RESEARCH CODE; not for production use (not constant time, no side-channel protection).
 
@@ -33,9 +33,11 @@ not needed).
 
 1. A path leaks only if it was recorded and its family is broken, so the worst-case
    number of leaking paths is `min(r, cov_d(a))`, and the key capacity of an epoch with
-   `s` silenced paths is `n - s - min(r, cov_d(a))` symbols. The part `n - s - r` is
-   everlasting; the rest lasts until the discoveries exceed `d`.
-2. One transmission yields graded keys: every key symbol has its own durability.
+   `s` silenced paths is `n - s - min(r, cov_d(a))` symbols (zero if this is negative).
+   The part `n - s - r` is everlasting; the rest lasts until the discoveries exceed `d`.
+2. What protects a key symbol is the number of coefficients of the sharing that are
+   left unused, not its position: all symbols used from one sharing fall together, so
+   keys with different lifetimes need separate sharings.
 3. Binding paths to families is a zero-sum game. For one discovery its value is one
    over the fractional hitting number of the kill sets. One share per family is not
    optimal: in the portfolio of Rhei one discovery reads half of the paths instead of a
@@ -52,3 +54,5 @@ not needed).
 The recording budget counts whole symbols, not arbitrary functions of the traffic; the
 kill sets and the arrival rate of discoveries are assumptions; `best_allocation` is a
 brute-force search meant for small portfolios. See the last section of the paper.
+Version 0.1.1 corrects four findings of an independent review of version 0.1; they are
+listed in the release notes of the paper.
