@@ -12,6 +12,7 @@ check-fluid:
 	$(PYTHON) -I fluid/check/mlkem_acvp.py fluid/check/acvp fluid/proto
 	cd fluid/proto && FLUID_IDEAL=1 $(PYTHON) test_scenarios.py
 	$(PYTHON) fluid/check/ramp_rank.py
+	$(PYTHON) fluid/check/view_scope.py
 	$(PYTHON) fluid/check/lean_mirror.py
 
 check-fluid-real:
