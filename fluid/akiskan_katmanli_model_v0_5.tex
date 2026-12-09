@@ -65,7 +65,7 @@
 \title{Akışkan Katmanlı Anahtar Kurulumu\\[4pt]
 \large Ayrışımlı varsayımlar altında kalıcı gizlilik:\\ model, teoremler ve protokol}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.4.1, 9 Aralık 2026\\[2pt]
+\date{Sürüm 0.5, 9 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.}
 
 \begin{document}
@@ -85,10 +85,12 @@ pay bütünlüğü ve uzlaşma (§\ref{sec:integrity}), dayanıklılık ile gizl
 sıkı sınır (§\ref{sec:tradeoff}), iki kaynaklı rastgelelik çıkarımı
 (§\ref{sec:rng}), çatal tespiti ve iptal (§\ref{sec:endpoint}), düğüm ekonomisi
 (§\ref{sec:hubs}), ihanet ödülü (§\ref{sec:betrayal}) ve çeşitlilik ölçüsünün
-özellikleri (§\ref{sec:diversity}). Çalışan
-bir referans protokol ve senaryo sınamaları §\ref{sec:protocol}'tedir. Kanıtı
-olmayan ya da ilkesel olarak kanıtlanamayan her şey §\ref{sec:limits}'te ayrıca
-listelenmiştir.
+özellikleri (§\ref{sec:diversity}). Sürüm 0.5 eşikli paylaştırmaya bir rampa
+varyantı ekler (Sonuç~\ref{cor:ramp}) ve kaydet-sonra-kır notundan \cite{HNDL01}
+yararlanarak zincirin hızda en iyi olduğunu gösterir (Not~\ref{rem:rate}). Her yol
+ailesinin artık gerçek bir KEM olduğu çalışan bir referans protokol ve senaryo
+sınamaları §\ref{sec:protocol}'tedir. Kanıtı olmayan ya da ilkesel olarak
+kanıtlanamayan her şey §\ref{sec:limits}'te ayrıca listelenmiştir.
 \end{abstract}
 
 \tableofcontents
@@ -96,6 +98,67 @@ listelenmiştir.
 % =====================================================================
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.4.1 $\to$ v0.5}
+
+\paragraph{Düzeltme 9 (referans uygulamanın belgelenmesi).} \texttt{fluid\_proto.py}
+dosyasının başlığı hâlâ 0.1 sürümünü anlatıyordu. ML-KEM yolları v0.4'ten beri gerçek
+olduğu hâlde gerçek bir kuantum sonrası KEM bulunmadığını, yol iletileri
+\texttt{hashsig.py} ile imzalandığı hâlde kimlik doğrulamanın soyut bir imza olduğunu
+söylüyordu. Yorumlarındaki altı gönderme eski taslakların numaralarını taşıyordu: ideal
+kanal Tanım 3.4 olarak (doğrusu Tanım~\ref{def:channel}), kimlik doğrulama Varsayım 3.5
+olarak (o numara günlüğündür; kimlik doğrulama Tanım~\ref{def:auth}), sızıntı
+yüklemleri Tanım 4.2 olarak (\ref{def:leak}), pay doğrulama Yapı 5.8 olarak
+(\ref{con:shareauth}), teslim denetimi Yapı 10.1 olarak (\ref{con:audit}) ve iki
+yöndeki paylar Not 5.5 olarak (Yapı~\ref{con:chain}) anılıyordu. Bir senaryo iletisi
+Not~\ref{rem:integrity-limit} ile verilen sınır için §10'u gösteriyordu, Lean
+dosyalarının README'si XOR önsavını Önsav 2.3 olarak anıyordu (doğrusu
+Önsav~\ref{lem:xor}) ve eşikli işlevin belge dizesi dört dönüş değerinden üçünü
+sayıyordu. Numaralar derlenmiş belgeden okunup düzeltildi. Senaryo dosyasındaki bir
+yorum rotasyonu hâlâ Tanım 3.2 olarak anıyor (rotasyonun yeri
+Önerme~\ref{prop:rotation}); bu sürüm yorumları yalnızca \texttt{fluid\_proto.py}
+içinde değiştirdiği için o yorum olduğu gibi bırakıldı. Bu belgenin hiçbir önermesi
+etkilenmez.
+
+\paragraph{Düzeltme 10 (yol imzasının kapsadığı).} §\ref{sec:protocol}, yol
+iletilerinin imzalandığını, geçici açık anahtarı ve şifreli metni imzalayan M1 ve M2
+iletilerinin yanında söylüyordu. Referans uygulama ise $(x,i,\text{yön})$ ile birlikte
+düz metin payını ve ekini imzalar; açık anahtarı imzalamaz. İmzalar benzetimin
+görüşüne girmez; bu yüzden hiçbir senaryo etkilenmez. Açıkta gönderilseydi, düz metin
+üzerindeki bir imza payın bir özetini yayımlardı; bu, Not~\ref{rem:betrayal-limits}(3)
+içindekiler gibi hesaplamalı bir taahhüttür ve maskeli payı tekdüze bir diziyle
+değiştiren Teorem~\ref{thm:comp} kanıtı onu kapsamazdı. §\ref{sec:protocol} artık
+uygulamanın neyi imzaladığını söylüyor; M1 ve M2'nin imzalanması kapanmayanlar arasında
+listelendi (§\ref{sec:limits}). Teoremler M1 ve M2 için ifade edilmiştir ve etkilenmez.
+
+\paragraph{Düzeltme 11 (Türkçe baskı).} Türkçe baskı Önsav~\ref{lem:expand} kanıtını
+yalnızca ``v0.1 ile aynıdır'' diye veriyordu; o kanıt bu belgede yoktur. Artık İngilizce
+baskıdaki kanıt verilir. İki baskının 105 ortamının tür, etiket ve uzunluk bakımından
+karşılaştırılması başka böyle bir boşluk bulmadı.
+
+\paragraph{Rampa varyantı ve hız.} Sonuç~\ref{cor:ramp}, bir epokun taze malzemesini
+bir rampa şemasıyla \cite{BM84} paylaştırır: $N$ paydan herhangi $r$ tanesi $u$ parçayı
+geri verir, parçalar $r-u$ sızdıran kanala karşı gizli kalır ve her pay eşikli
+varyanttakinden $u$ kat kısadır. Not~\ref{rem:rate}, kaydet-sonra-kır notunun
+\cite{HNDL01} Teorem~5.4 sonucundan yararlanarak bu şema üzerindeki zincirin
+$\ell(c+1)+\delta+\lambda\le N$ sınırına onay maskesi dışında ulaştığını, dolayısıyla
+hızda en iyi olduğunu gösterir. Sonuç, \cite{HNDL01} notundaki Düzeltme~2'nin dersini
+korur: tek paylaştırmanın bütün parçalarını aynı kullanılmayan katsayılar korur ve
+hiçbir parçanın ötekinden uzun yaşadığı ileri sürülmez.
+
+\paragraph{Her yol ailesinde gerçek KEM.} FrodoKEM-976-SHAKE, sntrup761, HQC-3 ya da
+Classic-McEliece-460896 ailesine bağlı yollar artık liboqs~0.16.0 üzerinden, Rhei'nin
+kullandığı sarmalayıcıyla çalışır; \texttt{FLUID\_IDEAL=1} ile yeniden ideal kanal
+olurlar ve liboqs gerekmez. Önceki on altı senaryo artık gerçek kod tabanlı ve kafes
+tabanlı KEM'ler üzerinde çalışır; on yedincisi anahtar ve şifreli metin boyutlarını
+sınar (§\ref{sec:protocol}).
+
+\paragraph{Dağıtım ve sınamalar.} Yollar bir dağıtımdan ailelere bağlanabilir. Bir
+senaryo, Rhei portföyü için \cite{HNDL01} notunun en iyi dağıtımıyla yolları bağlar ve
+gerçek yollar üzerinde en kötü tek keşfin tam olarak o dağıtımın kapsamı kadar yol
+okuduğunu sınar. Yeni \texttt{check/ramp\_rank.py} programı Sonuç~\ref{cor:ramp}
+ifadelerini $\mathrm{GF}(2^8)$ üzerinde rank hesaplarıyla sınar; 21 senaryo gerçek
+bileşenlerle de ideal bileşenlerle de geçer.
 
 \subsection*{v0.4 $\to$ v0.4.1}
 
@@ -410,8 +473,12 @@ $R^x_t=\bigoplus_{r=0}^{\min(c-t,x-1)}F^{x-r}_{t+r}$ ve
 $K^x=\bigoplus_{r=0}^{\min(c,x-1)}F^{x-r}_{r}$.
 \end{lemma}
 \begin{proof}
-$x$ üzerinde tümevarım; v0.1 ile aynıdır. Lean'de kararlı durum ($c<x$) için
-\texttt{rstate\_closed} ve \texttt{kchain\_closed}.
+$x$ üzerinde tümevarım: $x=1$ için iki özdeşlik de tanımların kendisidir. $x>1$ için
+$R^x_c=F^x_c$ ve $t<c$ için $R^x_t=F^x_t\oplus R^{x-1}_{t+1}$ olur;
+$R^{x-1}_{t+1}$ yerine tümevarım hipotezini koyup indisi kaydırmak ilk özdeşliği
+verir. İkincisi, aynı açılımı $K^x=F^x_0\oplus R^{x-1}_1$ eşitliğine uygulayarak
+çıkar. Lean'de kararlı durum ($c<x$) için: \texttt{rstate\_closed} ve
+\texttt{kchain\_closed}.
 \end{proof}
 
 \begin{corollary}[Blok ayrıklığı]\label{cor:disjoint}\status{Kanıtlı; Lean; Sınandı}
@@ -768,6 +835,112 @@ payları değiştirmez ve $U$'yu $\delta$ kadar kaydırır. Değişen paylar sı
 kanallardadır; düğümlerde şerit düzeltmesi yapılır. Gerisi aynıdır.
 \end{proof}
 
+\begin{corollary}[Rampa varyantı]\label{cor:ramp}
+\status{Kanıtlı; (c) tek paylaştırma için \cite{HNDL01} notundan; Sınandı}
+$1\le u\le r\le N\le255$ olsun; burada $N=n+m$'dir. $u$, taze malzemenin bayt sayısı
+olan $(c+1)\ell/8$'i bölsün. Her taraf kendi bileşenini eşit uzunlukta $u$ parçaya
+ayırır ve bunları bir rampa şemasıyla \cite{BM84}, bayt bayt $\mathrm{GF}(2^8)$
+üzerinde paylaştırır: her bayt konumunda parçalar, $r$ katsayılı bir polinomun ilk $u$
+katsayısıdır, öteki $r-u$ katsayı tekdüzedir ve $i$ kanalı $\alpha_i$ noktasındaki
+değeri taşır; $\alpha_1,\dots,\alpha_N$ sıfırdan ve birbirinden farklıdır. $p=r-u$
+olsun. O hâlde:
+\begin{enumerate}[label=(\alph*)]
+  \item Ulaşan herhangi $r$ pay bileşeni belirler; dolayısıyla protokol $N-r$ kanal
+        kaybını tolere eder. $k>r$ pay ulaşırsa, bunlardan en az birini ve en çok
+        $k-r$ tanesini değiştiren her değişiklik fark edilir.
+  \item Teorem~\ref{thm:main}, $T(x)$'in son teriminin ``epok $x$'te $p$'den çok kanal
+        sızdırıyor'' ile değiştirilmesiyle geçerlidir.
+  \item Epok $x$'te $p+j$ kanal sızdırıyorsa ($1\le j\le u$), bunların payları
+        saldırgana her bayt konumunda $F^x$'in $u$ parçası arasında tam $j$ bağımsız
+        doğrusal bağıntı verir ve parçalar hakkında bundan fazlasını vermez.
+\end{enumerate}
+Her pay $(c+1)\ell/u$ bittir; Sonuç~\ref{cor:threshold}, $u=1$, $r=t$ durumudur.
+\end{corollary}
+\begin{proof}
+(a) Her bayt konumunda herhangi $r$ kanalın $r\times r$ boyutlu $(\alpha_i^{\,j})$
+matrisi, birbirinden farklı noktaların Vandermonde matrisidir ve tersinirdir;
+dolayısıyla paylar bütün katsayıları, bu arada parçaları da verir. $k>r$ pay ulaşsın
+ve bunlardan bir $D$ kümesi, $1\le|D|\le k-r$, bir bayt konumunda değiştirilmiş
+olsun. O konumda ulaşan değerler derecesi $r$'den küçük tek bir $Q$ polinomu üzerinde
+olsaydı, $Q$ ile paylaştırma polinomu değiştirilmemiş $k-|D|\ge r$ payda uyuşur,
+dolayısıyla eşit olurdu ve hiçbir pay değiştirilmemiş olurdu. Öyleyse alıcı payların
+tek bir polinom üzerinde olmadığını görür ve iptal eder.
+
+(b) Teorem~\ref{thm:main} kanıtını, Sonuç~\ref{cor:threshold} kanıtındaki gibi $h$
+yerine bir tarafın $U$ bileşeniyle izleyelim. $\sigma_\delta$, $U$'yu tam olarak $h$'yi
+değiştirdiği gibi değiştirir: $t=e-x$ bloğunda $\Khat$ koordinatlarında $\delta$
+kadar, $s\le t$ bloklarının $G$ koordinatlarında $d_s$ düzeltmeleri kadar. Bu, her bayt
+konumunda parçaları, yani ilk $u$ katsayıyı, bazı $\Delta_0,\dots,\Delta_{u-1}$
+kadar değiştirir. Sızdıran kanalların kümesi $S$ olsun, $|S|\le p$. Öteki katsayıların
+$\Delta_u,\dots,\Delta_{r-1}$ değişimleri $S$ üzerindeki payları değiştirmemelidir;
+cismin karakteristiği $2$ olduğundan bu
+\[
+  \textstyle\sum_{u\le j<r}\Delta_j\,\alpha_i^{\,j}\;=\;\sum_{j<u}\Delta_j\,\alpha_i^{\,j}
+  \qquad(i\in S)
+\]
+demektir. $(\alpha_i^{\,j})_{i\in S,\ u\le j<r}$ matrisi, girdileri $\alpha_i^{\,u}$
+olan köşegen matris ile birbirinden farklı $\alpha_i$'lerin Vandermonde matrisinin
+çarpımıdır; $\alpha_i$'ler sıfırdan farklı olduğu için rankı $|S|$ olur
+(\cite[Önerme~3.5(a)]{HNDL01} ile aynı gerekçe). Sistemi her sağ yan için çözen
+doğrusal bir gönderim sabitleyelim. $S$ üzerindeki paylar aynı kalır; öteki paylar
+değişir ama sızdırmayan kanallardan geçer ve düğümlerde şeritler
+Teorem~\ref{thm:main} kanıtındaki gibi düzeltilir. Yeni eşleme terslenebilir, çünkü
+parçaların değişimi Teorem~\ref{thm:main} kanıtındaki gibi bulunur ve öteki
+katsayıların değişimini belirler; dolayısıyla tekdüze ölçüyü korur. Kanıtın gerisi
+aynıdır.
+
+(c) Tek bir tarafın paylaştırması için bu, $n-s=r$, $L=u$ ve $\lambda'=p+j$ ile
+\cite[Önerme~3.5(b)]{HNDL01} sonucudur: bağıntılar, $\beta B=0$ sağlayan $\beta$
+vektörleri için $\beta A$ vektörleridir; burada $A$ ve $B$, sızdıran kanallarda
+parçaların ve öteki katsayıların sütunlarıdır. Bunlar yalnızca sızdıran kanallara
+bağlıdır. Dolayısıyla sızan paylar verildiğinde her bileşen, $u-j$ boyutlu aynı alt
+uzayın bir yan kümesi üzerinde tekdüzedir; iki bileşen bağımsızdır ve toplamları, yani
+$F^x$'in parçaları da o alt uzayın bir yan kümesi üzerinde tekdüzedir.
+\end{proof}
+Rampa şeması Blakley ve Meadows'un şemasıdır \cite{BM84}; (a), (b) ve (c) içindeki tek
+paylaştırmadan $F^x$'e geçiş burada kanıtlanır, tek paylaştırma için bağıntı sayısı
+ise kanıtlandığı \cite{HNDL01} notundan alınır. $F^x$'in parçaları
+$F^x_0,\dots,F^x_c$ bloklarını taşır; bu bloklar $K^x,\dots,K^{x+c}$ anahtarlarına
+girer (Sonuç~\ref{cor:disjoint}). Hepsini aynı $p$ kullanılmayan katsayı korur: (b)
+içindeki koşul paylaştırmanın bütününe ilişkin bir koşuldur ve $p$'den çok kanal
+sızdığında hangi blokların düşeceği, bloğun indisine değil, değerlendirme noktalarına
+ve öteki blokların hangilerinin öğrenildiğine bağlıdır. Bir blok daha sonraki bir
+anahtara girdiği için daha uzun korunmaz (\cite[Not~3.6]{HNDL01} ve oradaki
+Düzeltme~2). \status{Sınandı}: \texttt{check/ramp\_rank.py}, (a) ve (c) ifadelerinin
+dayandığı rank ifadelerini $\mathrm{GF}(2^8)$ üzerinde 24\,158 pay kümesinde
+($N\le8$ olan, aralarında 300 rastgele nokta kümesi bulunan 420 parametre kümesi),
+(b) ifadesini ise görüşün doğrusal kısmında, onay değerleri olmadan, en çok beş epoklu,
+$c\le3$ ve $N\le6$ olan 3\,600 rastgele saldırgan yapısında (koşulun sağlandığı
+6\,677 durum) sınar. §\ref{sec:protocol} senaryoları uzlaşmayı, kayıp toleransını ve
+değişikliğin fark edilmesini sınar.
+
+\begin{remark}[Zincir hızda en iyidir]\label{rem:rate}
+Anahtar uzunluklarını ve bir kanalın epok başına taşıdığı $w$ trafiğini aynı birimle
+ölçelim ve en çok $\lambda$ kanalın sızdırdığı epoka \emph{tasarım içinde} diyelim.
+\cite{HNDL01} notunda Teorem~5.4(i) şunu kanıtlar: en çok $\delta$ kanal susturuluyorsa
+ve $\ell_s$ gizli bitlik her anahtar, $\max(1,e-c),\dots,e$ epoklarından biri tasarım
+içindeyken görüş ve öteki bütün anahtarlar verildiğinde tekdüze olmak zorundaysa
+\[
+  \ell_s\,(c+1)\;\le\;w\cdot\max(0,\,N-\delta-\lambda)
+\]
+olur. Kanal ve epok başına tek simgeyle bu $\ell_s(c+1)+\delta+\lambda\le N$
+demektir; \cite{HNDL01} gösterimiyle $\ell(c+1)+s+\lambda\le n$ sınırıdır. Önceden
+paylaşılmış şeritler, düğümlerdeki gibi, sayıma bir kez sabit bir terim ekler ve hızı
+değiştirmez \cite[Not~5.5]{HNDL01}. $r=N-\delta$ ve $u=N-\delta-\lambda$ ile, $u$
+sayısı $F^x$'in bayt sayısını böldüğünde, Sonuç~\ref{cor:ramp} içinde bir tarafın
+paylaştırmasında $p=\lambda$ olur ve paylar $w=(c+1)\ell/u$ bittir; o sonuç ve
+Teorem~\ref{thm:main} gereği zincir $c$ kayıp epoka dayanır. Zincir sınıra onay maskesi
+dışında ulaşır: bir bloğun $\ell$ bitinden $\ell_s=|\Khat|$ tanesinin gizli olduğu
+öne sürülür, $|G|$ tanesi onay değerine harcanır (referans uygulamada 64 ve 16 bayt).
+Tek gönderen ve kanal başına tek simge için \cite[Teorem~5.4(ii)]{HNDL01} aynısını
+onaysız olarak söyler. Yani kaydırmalı zincirin sınırın ötesindeki tek bedeli onay
+maskesidir ve $c$ kayıp epoka dayanmanın bedeli tam olarak $c+1$ çarpanıdır. Eşikli
+varyant ($u=1$) sınıra yalnızca $\lambda=N-\delta-1$ iken, XOR tasarımı ise yalnızca
+$\delta=0$, $\lambda=N-1$ iken ulaşır. Yapı~\ref{con:chain} içinde iki taraf da pay
+gönderir; bu, bir kanalın trafiğini iki katına çıkarır ve gizlilik değil, iki tarafın
+rastgeleliğe katkısını satın alır (§\ref{sec:rng}).
+\end{remark}
+
 % =====================================================================
 \section{Rastgelelik alt sistemi}\label{sec:rng}
 
@@ -939,8 +1112,8 @@ Teorem~\ref{thm:tradeoff}'teki gerilimin yönetişimdeki karşılığıdır.
 
 \paragraph{Üç özellik.} Gizlilik: Sonuç~\ref{cor:props}(c) gereği düğümlerin tamamı
 iş birliği yapsa bile tek başına anahtar açılmaz. Bütünlük:
-Teorem~\ref{thm:integrity}. Erişilebilirlik: Sonuç~\ref{cor:threshold} ve sınırı
-Teorem~\ref{thm:tradeoff}.
+Teorem~\ref{thm:integrity}. Erişilebilirlik: Sonuç~\ref{cor:threshold} ve
+Sonuç~\ref{cor:ramp}; sınırı Teorem~\ref{thm:tradeoff}.
 
 \begin{proposition}[Şeritlerin yeniden kurulması]\label{prop:reprov}\status{Kanıtlı}
 $A$ ile düğüm $j$ arasındaki şerit, $A$--$j$ çifti arasında aynı zincir protokolü
@@ -1151,17 +1324,30 @@ verir.
 (\texttt{fluid\_proto.py}). Yol
 iletileri, yalnızca \texttt{hashlib} kullanan durumlu bir Lamport ve Merkle imzasıyla
 imzalanır (\texttt{hashsig.py}; araştırma kodu, üretim için SLH-DSA ya da XMSS).
-ML-KEM ailesine bağlı yollar \emph{gerçektir}: alıcı her epokta taze bir ML-KEM
-anahtarı üretir, gönderici kapsüller, pay $\mathrm{SHAKE256}(K)$ ile maskelenir,
-alıcı açar ve geçici gizli anahtarı siler (\texttt{mlkem.py}, FIPS~203, NIST ACVP
-vektörlerinde 240/240). HQC, Classic McEliece ve FrodoKEM ideal kanal olarak
-soyut kalır.
+Uygulama $(x,i,\text{yön})$ ile birlikte düz metin payını ve ekini imzalar, geçici açık
+anahtarı imzalamaz; M1 ve M2 ise açık anahtarı ve şifreli metni imzalar. İmzalar
+benzetimin görüşüne girmez (Düzeltme~10). ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3
+ya da Classic-McEliece-460896 ailesine bağlı yollar \emph{gerçektir}: alıcı her epokta
+o aileden taze bir anahtar üretir, gönderici kapsüller, pay $\mathrm{SHAKE256}(K)$ ile
+maskelenir, alıcı açar ve geçici gizli anahtarı siler. ML-KEM için \texttt{mlkem.py}
+kullanılır (FIPS~203, NIST ACVP vektörlerinde 240/240); öteki dördü liboqs~0.16.0'dan,
+Rhei'nin sarmalayıcısı \texttt{oqs\_components.py} üzerinden gelir ve bu liboqs
+bileşenleri orada resmî sınama vektörleriyle denetlenir. \texttt{FLUID\_IDEAL=1} ile
+liboqs aileleri ideal kanal olur ve liboqs gerekmez; bu değişken yokken eksik bir liboqs
+hatadır, yani gerçek bir bileşen hiçbir zaman sessizce yerine konmaz. Gerçeklemesi
+olmayan bir aile, örneğin bir izojeni yuvası, ideal kanaldır. Yol, yön ve epok başına
+geçici açık anahtar ve şifreli metin FrodoKEM-976-SHAKE için 15\,632 ve 15\,792,
+sntrup761 için 1\,158 ve 1\,039, HQC-3 için 4\,514 ve 8\,978, Classic-McEliece-460896
+için 524\,160 ve 156 bayttır; sonuncusunun anahtar üretimi sınama makinesinde yaklaşık
+0,8~s sürdü; 21 senaryo aynı makinede gerçek bileşenlerle iki buçuk ile dört dakika
+arasında sürdü. Eşikli ve rampa varyantları soyut, kimlik doğrulamalı kanallar
+üzerinde çalışır.
 
-\begin{center}
-\begin{tabular}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
+\begin{longtable}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
 \toprule
 Senaryo & Sonuç \\
 \midrule
+\endhead
 Dürüst çalışma, 20 epok & Anahtarlar eşit; Önsav~\ref{lem:expand} ile aynı \\
 Düğüm, paya hedefli XOR farkı ekliyor & MAC reddediyor \\
 Bütün yollar sızıyor & Düğüm geçerli sahte etiket üretebiliyor (Not~\ref{rem:integrity-limit}) \\
@@ -1178,9 +1364,13 @@ Eşikli, 5 kanal, $t=3$ & 2 kayıp tolere, 3 kayıpta iptal \\
 Eşikli, $t-1$ / $t$ dinleme & Gizli / saldırgan tam çözer (sınır sıkı) \\
 Bozulma yalnızca ileri blokta & $C$ hemen ayrışıyor; durumlar eşit kalıyor (Düzeltme 6) \\
 Gerçek ML-KEM (512/768/1024 rotasyonu) & Anahtarlar eşit; kayıtlı ama kırılmamış yoldan yalnızca şifreli metin; teldeki bit değişikliği yakalanıyor \\
+Gerçek liboqs yolları, aile başına bir & Anahtarlar eşit; kayıtlı ama kırılmamış yollardan yalnızca yukarıdaki boyutlarda şifreli metin; imzalı yoldaki bit değişikliği reddediliyor \\
+Rampa, $N=7$, $r=5$, $u=3$, kayıplar & En çok 2 kayıplı 29 kümenin hepsi geri alınıyor; 3 kayıpta iptal; eksik pay, eşit olmayan uzunluk ve sıfır noktası reddediliyor \\
+Rampa, değiştirilmiş pay & Fazladan bir pay varken tutarlılık denetimi reddediyor; yoksa $C$ uyuşmazlığı; durum korunuyor \\
+Rampa zinciri, $c=2$, 8 epok, her birinde 2 kayıp ve 2 sızıntı & Anahtarlar eşit; Önsav~\ref{lem:expand} ile aynı; paylar 240 yerine 80 bayt \\
+\cite{HNDL01} dağıtımı, Rhei portföyü, 6 yol & En kötü tek keşif 2 yol okuyor, yani kapsamı kadar; aile başına bir yolda 3 \\
 \bottomrule
-\end{tabular}
-\end{center}
+\end{longtable}
 
 % =====================================================================
 \section{Biçimsel doğrulama (Lean 4)}\label{sec:lean}
@@ -1244,10 +1434,16 @@ kapanamaz ya da bu çalışmanın dışındadır.
         ortak sorumluluk mekanizması (iv) varsayımı altında iş birliğini pahalı
         kılıyor (Teorem~\ref{thm:betrayal}). Anahtarı açmadan düz metin üreten
         çok taraflı iş birliğine karşı açık. \status{Açık}
-  \item \textbf{Gerçek KEM.} ML-KEM gerçek ve resmî vektörlerle doğrulanmış;
-        ancak sabit zamanlı değil, yan kanallara açık. Diğer aileler (HQC,
-        McEliece, FrodoKEM) referans uygulamada soyut. İmzalar gerçek (hash
-        tabanlı).
+  \item \textbf{Gerçek KEM.} Referans uygulamadaki her yol ailesi gerçek bir KEM'dir:
+        resmî vektörlerle doğrulanmış ML-KEM ile liboqs üzerinden FrodoKEM,
+        sntrup761, HQC ve Classic McEliece. Hiçbiri sabit zamanlı değildir ya da yan
+        kanallara karşı korunmaz; bir izojeni ailesinin gerçeklemesi yoktur. İmzalar
+        gerçektir (hash tabanlı), ama M1 ve M2'deki açık anahtar ve şifreli metin
+        yerine düz metin payını kapsar (Düzeltme~10).
+  \item \textbf{Maliyet.} Gerçek aileler boyut ve hız bakımından çok farklıdır: bir
+        Classic McEliece yolu her yön ve epok için 524\,160 baytlık bir geçici açık
+        anahtar ve yaklaşık 0,8~s anahtar üretimi gerektirir (§\ref{sec:protocol}).
+        \cite{HNDL01} notunun dağıtımında maliyet terimi yoktur.
   \item \textbf{Hacimli veri.} Bilgi-kuramsal kademe yalnızca anahtar boyutunda
         veriye uygundur; hacimli veri simetrik şifreleme ister ve güvence
         hesaplamalıya düşer.
@@ -1257,10 +1453,13 @@ kapanamaz ya da bu çalışmanın dışındadır.
 \end{enumerate}
 
 % =====================================================================
-\begin{thebibliography}{99}\small
+\begin{thebibliography}{99}\small\raggedright
 
 \bibitem{ADR02} Y.~Aumann, Y.~Z.~Ding, M.~O.~Rabin. Everlasting security in the
 bounded storage model. \emph{IEEE Trans.\ Inf.\ Theory} 48(6), 2002.
+
+\bibitem{BM84} G.~R.~Blakley, C.~Meadows. Security of ramp schemes. \emph{Advances in
+Cryptology: Proceedings of CRYPTO~'84}, LNCS 196, Springer, 1985.
 
 \bibitem{CCG16} K.~Cohn-Gordon, C.~Cremers, L.~Garratt. On post-compromise
 security. \emph{IEEE CSF}, 2016.
@@ -1286,6 +1485,9 @@ applications. \emph{CRYPTO}, 2021.
 
 \bibitem{HJKY95} A.~Herzberg, S.~Jarecki, H.~Krawczyk, M.~Yung. Proactive secret
 sharing. \emph{CRYPTO}, 1995.
+
+\bibitem{HNDL01} B.~Güvenç. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler
+altında kalıcı anahtar kapasitesi. Sürüm 0.1.1, 2026.
 
 \bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
 one-way functions. \emph{STOC}, 1989.

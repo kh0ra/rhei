@@ -1,17 +1,43 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.1)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.5)
 
-RESEARCH REFERENCE, NOT PRODUCTION CODE.
-- Path channels are abstracted as ideal channels (Definition 3.4); there is no real PQ KEM.
-- Authentication (Assumption 3.5) is modelled by an abstract "signature".
+RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
+Numbers of definitions, constructions and results refer to the paper of the same version
+(../fluid_layered_key_establishment_v0_5_en.pdf).
+- Paths bound to an ML-KEM parameter set (mlkem.py, FIPS 203) or to one of
+  LIBOQS_FAMILIES (FrodoKEM-976-SHAKE, sntrup761, HQC-3, Classic-McEliece-460896;
+  liboqs through oqs_components.py) are real path channels (Construction 8.1).
+  With FLUID_IDEAL=1 the liboqs families are ideal channels (Definition 3.3) and
+  liboqs is not needed; ML-KEM stays real. Without it, a missing liboqs is an
+  ImportError. A family with any other name (for example an isogeny slot) is an ideal
+  channel in both modes.
+- Path messages are signed with the stateful hash-based signatures of hashsig.py when
+  both parties have a signer; otherwise authentication (Definition 3.4) is assumed.
+  The signature covers (epoch, path, direction) and the plaintext share with its
+  extension, not the ephemeral public key and the ciphertext as messages M1 and M2 of
+  the paper do (Correction 10); signatures do not enter the adversary's view.
+  Hub shares carry the one-time MAC of Construction 5.4. The log (Assumption 3.5) is a
+  local list.
+- The threshold and ramp variants (Corollaries 9.3 and 9.4) share the fresh material
+  over abstract authenticated channels (run_epoch_threshold, run_epoch_ramp).
 - Purpose: to make the message flow, the epoch logic, the log and the detection and
   revocation layers runnable and testable.
 """
 from __future__ import annotations
-import hashlib, secrets
+import hashlib, os, secrets
 import hashsig
 import mlkem
 from dataclasses import dataclass, field
+
+IDEAL_ONLY = os.environ.get("FLUID_IDEAL") == "1"
+if not IDEAL_ONLY:
+    try:
+        import oqs_components
+    except ImportError as missing:
+        raise ImportError(
+            "liboqs-python not found. Run with the project virtual environment for real "
+            "components (../../.venv/bin/python), or set FLUID_IDEAL=1 for ideal components only."
+        ) from missing
 
 # ------------------------------------------------------------------ parameters
 APP, MACK, G = 32, 32, 16          # K = app | mac | confirmation pad G
@@ -56,14 +82,35 @@ class Adversary:
     view: list = field(default_factory=list)
 
 KEM_STATS = {"real": 0, "ideal": 0}
+LIBOQS_FAMILIES = ("FrodoKEM-976-SHAKE", "sntrup761", "HQC-3", "Classic-McEliece-460896")
+
+class MLKEMComponent:
+    def __init__(self, name):
+        self.name = name
+
+    def keygen(self):
+        return mlkem.keygen(self.name)
+
+    def encaps(self, pk):
+        return mlkem.encaps(pk, self.name)
+
+    def decaps(self, sk, c):
+        return mlkem.decaps(sk, c, self.name)
+
+def real_kem(family):
+    if family in mlkem.PARAMS:
+        return MLKEMComponent(family)
+    if family in LIBOQS_FAMILIES and not IDEAL_ONLY:
+        return oqs_components.OQSComponent(family)
+    return None
 
 class PathChannel:
-    """Path channel (Construction 8.1). If the family is an ML-KEM parameter set the
-    channel is REAL: the receiver generates a fresh ephemeral key, the sender
-    encapsulates, the share is masked with SHAKE256(K), and the receiver decapsulates
-    and erases the ephemeral secret key. The other families (HQC, McEliece, FrodoKEM)
-    stay abstract here as ideal channels.
-    The leakage rule is Definition 4.2 in both cases: recorded ∧ family broken."""
+    """Path channel (Construction 8.1). If real_kem gives a KEM for the family (ML-KEM,
+    or a liboqs family unless FLUID_IDEAL=1) the channel is REAL: the receiver generates
+    a fresh ephemeral key, the sender encapsulates, the share is masked with SHAKE256(K),
+    and the receiver decapsulates and erases the ephemeral secret key. Every other
+    family is an ideal channel (Definition 3.3).
+    The leakage rule is Definition 4.3 in both cases: recorded and family broken."""
     def __init__(self, idx, adv: Adversary, family_of):
         self.idx, self.adv, self.family_of = idx, adv, family_of
 
@@ -75,16 +122,17 @@ class PathChannel:
     def send(self, epoch, payload):
         fam = self.family_of(self.idx, epoch)
         recorded = (self.idx, epoch) in self.adv.recorded_paths
-        if fam in mlkem.PARAMS:
-            ek, dk = mlkem.keygen(fam)                          # receiver, fresh
-            K, c = mlkem.encaps(ek, fam)                        # sender
+        kem = real_kem(fam)
+        if kem is not None:
+            ek, dk = kem.keygen()                               # receiver, fresh
+            K, c = kem.encaps(ek)                               # sender
             wire = c + xor(payload, self._mask(K, epoch, self.idx, len(payload)))
             if (self.idx, epoch) in self.adv.modify:            # active adversary
                 wire = wire[:-1] + bytes([wire[-1] ^ 1])
             if recorded:
                 self.adv.view.append(("wire", self.idx, epoch, wire))
             clen = len(c)
-            K2 = mlkem.decaps(dk, wire[:clen], fam)             # receiver
+            K2 = kem.decaps(dk, wire[:clen])                    # receiver
             del dk                                              # Requirement 3.6
             out = xor(wire[clen:], self._mask(K2, epoch, self.idx, len(payload)))
             KEM_STATS["real"] += 1
@@ -176,7 +224,7 @@ class PartyState:
 
 def split_key(K, newR=None):
     """The third item is the confirmation value written to the log.
-    v0.4: C = G ⊕ H(app ‖ mac ‖ new state)[:16]. Because G acts as a one-time pad,
+    v0.4: C = G xor H(app | mac | new state)[:16]. Because G acts as a one-time pad,
     C leaks nothing information-theoretically; it catches divergence immediately,
     in the key and in the next state alike (Correction 6)."""
     app, mk, g = K[:APP], K[APP:APP + MACK], K[APP + MACK:]
@@ -199,7 +247,7 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     sid = sid or secrets.token_hex(8)
     m = len(hubs)
 
-    # 1) path shares, bidirectional contribution (Remark 5.5) + hub verification extension
+    # 1) path shares in both directions (Construction 5.1), with the hub MAC extension (Construction 5.4)
     sA = [secrets.token_bytes(width) for _ in paths]
     sB = [secrets.token_bytes(width) for _ in paths]
     eks = [secrets.token_bytes(EK * m) for _ in paths]
@@ -220,7 +268,7 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     kappas_A = [ek_A[j * EK:(j + 1) * EK] for j in range(m)]
     kappas = [ek_B[j * EK:(j + 1) * EK] for j in range(m)]
 
-    # 2) hub shares, with MAC (Construction 5.8)
+    # 2) hub shares, with MAC (Construction 5.4)
     u_sent, u_recv = [], []
     for j, hub in enumerate(hubs):
         u = secrets.token_bytes(width)
@@ -253,7 +301,7 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     return K_A, K_B, F_A
 
 def audit_hub(hub: Hub, epoch, received_u, p_draw: float, seed: bytes, slash=200):
-    """Delivery audit (Construction 10.1): commitment ≠ receipt ⇒ slashing."""
+    """Delivery audit (Construction 12.2): a commitment that differs from the receipt is slashed."""
     if int.from_bytes(h(seed, hub.idx, epoch)[:4], "big") / 2**32 >= p_draw:
         return None
     if hub.commits.get(epoch) != h(received_u):
@@ -324,7 +372,7 @@ def shamir_recover(pts: dict, t: int):
 def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
     """N authenticated channels; each party shares its own component t-of-N.
     drop: silenced channels, leak: channels the adversary listens to.
-    Returns: (K_A, K_B, shares the adversary saw)."""
+    Returns: (K_A, K_B, shares the adversary saw, (S_A, S_B))."""
     if A.epoch != B.epoch:
         raise Abort("epoch mismatch")
     width = (A.c + 1) * ELL
@@ -340,3 +388,91 @@ def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
         raise Abort("confirmation value C mismatch")
     A.commit(nA); B.commit(nB)
     return K_A, K_B, seen, (SA, SB)
+
+
+def _ramp_eval(coeffs, x):
+    out = bytearray(len(coeffs[0]))
+    for co in reversed(coeffs):
+        for k in range(len(out)):
+            out[k] = _gmul(out[k], x) ^ co[k]
+    return bytes(out)
+
+def _ramp_parameters(N, recover_from, used):
+    if not 1 <= used <= recover_from <= N <= 255:
+        raise ValueError("need 1 <= used <= recover_from <= N <= 255")
+
+def ramp_split(blocks, N, recover_from):
+    _ramp_parameters(N, recover_from, len(blocks))
+    width = len(blocks[0])
+    if any(len(block) != width for block in blocks):
+        raise ValueError("key blocks must have equal length")
+    coeffs = list(blocks) + [secrets.token_bytes(width) for _ in range(recover_from - len(blocks))]
+    return [_ramp_eval(coeffs, x) for x in range(1, N + 1)]
+
+def _lagrange_rows(xs):
+    rows = []
+    for xi in xs:
+        poly, den = [1], 1
+        for xj in xs:
+            if xj != xi:
+                poly = [a ^ _gmul(b, xj) for a, b in zip([0] + poly, poly + [0])]
+                den = _gmul(den, xi ^ xj)
+        inv = _ginv(den)
+        rows.append([_gmul(a, inv) for a in poly])
+    return rows
+
+def ramp_recover(points, recover_from, used):
+    _ramp_parameters(255, recover_from, used)
+    if any(type(x) is not int or not 1 <= x <= 255 for x in points):
+        raise ValueError("evaluation points must be distinct nonzero elements of GF(2^8)")
+    if len(points) < recover_from:
+        raise Abort(f"insufficient shares: {len(points)} < {recover_from}")
+    widths = {len(share) for share in points.values()}
+    if len(widths) != 1:
+        raise Abort(f"shares of different lengths: {sorted(widths)}")
+    width, xs = widths.pop(), sorted(points)
+    base = xs[:recover_from]
+    coeffs = []
+    for row in zip(*_lagrange_rows(base)):
+        out = bytearray(width)
+        for lam, xi in zip(row, base):
+            share = points[xi]
+            for k in range(width):
+                out[k] ^= _gmul(lam, share[k])
+        coeffs.append(bytes(out))
+    if any(_ramp_eval(coeffs, x) != points[x] for x in xs[recover_from:]):
+        raise Abort(f"shares do not lie on one polynomial of degree below {recover_from}")
+    return coeffs[:used]
+
+def run_epoch_ramp(A, B, N, recover_from, used, drop=frozenset(), leak=frozenset(), tamper=frozenset()):
+    if A.epoch != B.epoch:
+        raise Abort("epoch mismatch")
+    width = (A.c + 1) * ELL
+    if width % used:
+        raise ValueError(f"used must divide the {width} bytes of fresh material")
+    size = width // used
+    SA, SB = secrets.token_bytes(width), secrets.token_bytes(width)
+    cut = lambda s: [s[k * size:(k + 1) * size] for k in range(used)]
+    shA, shB = ramp_split(cut(SA), N, recover_from), ramp_split(cut(SB), N, recover_from)
+    recvB = {j + 1: shA[j] for j in range(N) if j not in drop}
+    recvA = {j + 1: shB[j] for j in range(N) if j not in drop}
+    for j in tamper:
+        if j + 1 in recvB:
+            recvB[j + 1] = bytes([recvB[j + 1][0] ^ 1]) + recvB[j + 1][1:]
+    seen = {"A": {j + 1: shA[j] for j in leak}, "B": {j + 1: shB[j] for j in leak}}
+    fromB = b"".join(ramp_recover(recvA, recover_from, used))
+    fromA = b"".join(ramp_recover(recvB, recover_from, used))
+    if len(fromA) != width or len(fromB) != width:
+        raise Abort("recovered material has the wrong length")
+    F_A, F_B = xor(SA, fromB), xor(fromA, SB)
+    (K_A, nA), (K_B, nB) = A.compute(F_A), B.compute(F_B)
+    if split_key(K_A, nA)[2] != split_key(K_B, nB)[2]:
+        raise Abort("confirmation value C mismatch")
+    A.commit(nA); B.commit(nB)
+    return K_A, K_B, seen, (SA, SB)
+
+def family_of_allocation(families, loads):
+    if len(families) != len(loads) or any(type(a) is not int or a < 0 for a in loads):
+        raise ValueError("need one non-negative integer load per family")
+    binding = [family for family, load in zip(families, loads) for _ in range(load)]
+    return lambda i, x: binding[i]

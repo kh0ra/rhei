@@ -1,8 +1,16 @@
 """Scenario tests: python3 test_scenarios.py"""
-import copy, secrets
+import copy, itertools, os, secrets, sys
 from fluid_proto import *
 
-FAMS = ["ML-KEM-768", "HQC", "McEliece", "FrodoKEM"]
+FAMS = ["ML-KEM-768", "HQC-3", "Classic-McEliece-460896", "FrodoKEM-976-SHAKE"]
+SIZES = {"FrodoKEM-976-SHAKE": (15632, 15792), "sntrup761": (1158, 1039),
+         "HQC-3": (4514, 8978), "Classic-McEliece-460896": (524160, 156)}
+RHEI_KILL_SETS = {"ML-KEM-768": {"generic-lattice", "module/cyclic-structure"},
+                  "FrodoKEM-976-SHAKE": {"generic-lattice"},
+                  "sntrup761": {"generic-lattice", "NTRU-Prime-structure"},
+                  "HQC-3": {"generic-code", "quasi-cyclic-code"},
+                  "Classic-McEliece-460896": {"generic-code", "Goppa-distinguisher"},
+                  "isogeny": {"isogeny-structure"}}
 
 def setup(n=3, m=2, c=2, epochs=40):
     adv, log = Adversary(), Log()
@@ -59,7 +67,7 @@ def t_all_paths_leak_tamper():
     forged = xor(u_seen, bytes([1]) + bytes(width - 1))
     assert len(eks) == len(paths)                        # the adversary has every part of the extension
     tag = mac(kappa0, h(0, x) + forged)                  # the forged tag that B would accept
-    return "limit confirmed: when every path leaks, the hub can produce a valid forged tag (document §10)"
+    return "limit confirmed: when every path leaks, the hub can produce a valid forged tag (Remark 7.5)"
 
 def t_tag_confidentiality():
     """v0.2 fix: even if every path leaks and the MAC key is known, the honest
@@ -282,10 +290,149 @@ def t_real_mlkem():
             f"recorded but unbroken: the adversary has only {len(wires)} ciphertexts; "
             f"bit on the wire: {msg}")
 
+def t_real_liboqs():
+    import fluid_proto as fp
+    import hashsig
+    before = dict(fp.KEM_STATS)
+    A, B, paths, hubs, adv, log, _ = setup(n=len(LIBOQS_FAMILIES), m=1)
+    A.signer, B.signer = hashsig.Signer(4), hashsig.Signer(4)
+    for ch in paths:
+        ch.family_of = lambda i, x: LIBOQS_FAMILIES[i]
+    adv.recorded_paths |= {(i, x) for i in range(len(paths)) for x in range(1, 4)}
+    for _ in range(2):
+        KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+        assert KA == KB
+    real = fp.KEM_STATS["real"] - before["real"]
+    ideal = fp.KEM_STATS["ideal"] - before["ideal"]
+    assert not [v for v in adv.view if v[0] == "path"]
+    adv.modify.add((len(paths) - 1, A.epoch + 1))
+    try:
+        run_epoch(A, B, paths, hubs, adv, log); raise AssertionError("corruption got through")
+    except Abort as e:
+        msg = str(e)
+    assert A.epoch == B.epoch == 2
+    sends = 2 * 2 * len(paths)
+    if fp.IDEAL_ONLY:
+        assert real == 0 and ideal == sends
+        return (f"FLUID_IDEAL=1: the {len(paths)} liboqs families ran as ideal channels "
+                f"({ideal} sends); keys equal; bit flip: {msg}")
+    assert real == sends and ideal == 0
+    width = (A.c + 1) * ELL
+    wires = [(i, w) for (k, i, ep, w) in adv.view if k == "wire" and ep <= 2]
+    assert len(wires) == sends
+    ct = {f: min(len(w) for i, w in wires if LIBOQS_FAMILIES[i] == f) - width for f in LIBOQS_FAMILIES}
+    pk = {f: len(fp.real_kem(f).keygen()[0]) for f in LIBOQS_FAMILIES}
+    assert all((pk[f], ct[f]) == SIZES[f] for f in LIBOQS_FAMILIES)
+    sizes = ", ".join(f"{f} pk {pk[f]} ct {ct[f]}" for f in LIBOQS_FAMILIES)
+    return (f"{real} real liboqs encapsulations (liboqs {fp.oqs_components.LIBOQS_VERSION}); keys equal; "
+            f"recorded but unbroken: only ciphertexts; bytes: {sizes}; bit on the wire: {msg}")
+
+def _expect_abort(action):
+    try:
+        action()
+    except Abort as e:
+        return str(e)
+    raise AssertionError("expected an abort")
+
+def t_ramp_drop():
+    N, recover_from, used = 7, 5, 3
+    blocks = [secrets.token_bytes(ELL) for _ in range(used)]
+    shares = ramp_split(blocks, N, recover_from)
+    delta, tried = N - recover_from, 0
+    for k in range(delta + 1):
+        for drop in itertools.combinations(range(N), k):
+            got = ramp_recover({j + 1: shares[j] for j in range(N) if j not in drop}, recover_from, used)
+            assert got == blocks
+            tried += 1
+    short = _expect_abort(lambda: ramp_recover({j + 1: shares[j] for j in range(recover_from - 1)},
+                                               recover_from, used))
+    uneven = _expect_abort(lambda: ramp_recover({1: shares[0], 2: shares[1][:-1], 3: shares[2],
+                                                 4: shares[3], 5: shares[4]}, recover_from, used))
+    try:
+        ramp_recover({0: shares[0], 2: shares[1], 3: shares[2], 4: shares[3], 5: shares[4]}, recover_from, used)
+        raise AssertionError("zero evaluation point accepted")
+    except ValueError:
+        pass
+    A, B = _pair(c=2)
+    for drop in [set(), {0, 6}, {2, 3}]:
+        KA, KB, _, _ = run_epoch_ramp(A, B, N, recover_from, used, drop=drop)
+        assert KA == KB
+    lost = _expect_abort(lambda: run_epoch_ramp(A, B, N, recover_from, used, drop={0, 1, 2}))
+    assert A.epoch == B.epoch == 3 and A.R == B.R
+    return (f"N={N}, recover from {recover_from}, {used} key blocks: all {tried} drop sets of at most "
+            f"{delta} recovered, keys equal with {delta} dropped; {delta + 1} dropped in an epoch: "
+            f"{lost}, state kept; {recover_from - 1} shares: {short}; {uneven}; zero point rejected")
+
+def t_ramp_tamper():
+    A, B = _pair(c=2)
+    N, recover_from, used = 7, 5, 3
+    run_epoch_ramp(A, B, N, recover_from, used)
+    RA, RB = list(A.R), list(B.R)
+    extra = _expect_abort(lambda: run_epoch_ramp(A, B, N, recover_from, used, drop={0}, tamper={3}))
+    assert A.R == RA and B.R == RB and A.epoch == B.epoch == 1
+    exact = _expect_abort(lambda: run_epoch_ramp(A, B, N, recover_from, used, drop={0, 1}, tamper={3}))
+    assert A.R == RA and B.R == RB and A.epoch == B.epoch == 1
+    KA, KB, _, _ = run_epoch_ramp(A, B, N, recover_from, used)
+    assert KA == KB
+    return (f"one extra share: {extra}; no extra share: {exact}; state preserved, next epoch succeeds")
+
+def t_ramp_chain():
+    A, B = _pair(c=2)
+    N, recover_from, used = 7, 5, 3
+    Fh = {}
+    for x in range(1, 9):
+        drop, leak = {x % N, (x + 3) % N}, {(x + 1) % N, (x + 5) % N}
+        KA, KB, seen, (SA, SB) = run_epoch_ramp(A, B, N, recover_from, used, drop=drop, leak=leak)
+        assert KA == KB
+        Fh[A.epoch] = xor(SA, SB)
+        assert KA == closed_form(Fh, A.c, A.epoch)
+        assert len(seen["A"]) == len(seen["B"]) == recover_from - used
+    share = len(next(iter(seen["A"].values())))
+    assert share == ELL and (A.c + 1) + (N - recover_from) + (recover_from - used) == N
+    return (f"8 epochs, c={A.c}, {N} channels, {N - recover_from} dropped and {recover_from - used} "
+            f"leaking per epoch: keys equal and equal to the closed form; shares of {share} bytes "
+            f"against {(A.c + 1) * ELL} in the threshold variant; (c+1)+delta+lambda = N")
+
+def t_allocation():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "hndl"))
+    import hndl
+    names = list(RHEI_KILL_SETS)
+    kills = [RHEI_KILL_SETS[f] for f in names]
+    n, silenced, depth = 6, 1, 1
+    loads = hndl.best_allocation(n, kills, depth)
+    family_of = family_of_allocation(names, loads)
+    assert [sum(family_of(i, 1) == f for i in range(n)) for f in names] == list(loads)
+    A, B, paths, hubs, adv, log, _ = setup(n=n, m=0, c=1)
+    for ch in paths:
+        ch.family_of = family_of
+    leaks = {}
+    for event in hndl.events(kills):
+        x = A.epoch + 1
+        adv.recorded_paths |= {(i, x) for i in range(n)}
+        adv.broken_families = {names[f] for f in hndl.hit(kills, [event])}
+        KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+        assert KA == KB
+        leaks[event] = {v[1] for v in adv.view if v[0] == "path" and v[2] == x}
+    worst = max(leaks, key=lambda event: len(leaks[event]))
+    lam = len(leaks[worst])
+    flat = hndl.coverage([1] * len(names), kills, depth)
+    assert lam == hndl.coverage(loads, kills, depth) < flat
+    recover_from, used = n - silenced, n - silenced - lam
+    C, D = _pair(c=used - 1)
+    quiet = next(i for i in range(n) if i not in leaks[worst])
+    KC, KD, seen, _ = run_epoch_ramp(C, D, n, recover_from, used, drop={quiet}, leak=leaks[worst])
+    assert KC == KD and len(seen["A"]) == lam == recover_from - used
+    binding = ", ".join(f"{f} {a}" for f, a in zip(names, loads) if a)
+    return (f"best_allocation({n} paths, depth {depth}) binds {binding}; worst single discovery "
+            f"({worst}) reads {lam} paths (= coverage), one path per family would give {flat}; "
+            f"ramp chain with recover_from {recover_from} and {used} key blocks agrees with "
+            f"{lam} paths leaking and one silenced")
+
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
               t_active_theft, t_revoke, t_hub_audit, t_window_recovery,
               t_signed_paths, t_malformed_signatures, t_commit_rule, t_threshold_drop,
               t_threshold_secrecy,
-              t_future_block, t_real_mlkem]:
+              t_future_block, t_real_mlkem, t_real_liboqs, t_ramp_drop, t_ramp_tamper,
+              t_ramp_chain, t_allocation]:
         print(f"[PASS] {t.__name__}: {t()}")

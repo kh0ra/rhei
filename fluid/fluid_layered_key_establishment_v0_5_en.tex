@@ -16,6 +16,7 @@
 \usepackage{enumitem}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{longtable}
 \usepackage[hidelinks]{hyperref}
 
 \theoremstyle{plain}
@@ -54,7 +55,7 @@
 \title{Fluid Layered Key Establishment\\[4pt]
 \large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
 \author{Baturalp Güvenç}
-\date{Version 0.4.1, 9 December 2026\\[2pt]
+\date{Version 0.5, 9 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use.}
 
 \begin{document}
@@ -75,7 +76,10 @@ tight bound between robustness and secrecy (§\ref{sec:tradeoff}), two-source
 randomness extraction (§\ref{sec:rng}), fork detection and revocation
 (§\ref{sec:endpoint}), hub economics (§\ref{sec:hubs}), the betrayal reward
 (§\ref{sec:betrayal}) and properties of the diversity measure
-(§\ref{sec:diversity}). A working reference protocol with scenario tests is in
+(§\ref{sec:diversity}). Version 0.5 adds a ramp variant of the threshold sharing
+(Corollary~\ref{cor:ramp}) and shows, with the note on harvesting \cite{HNDL01}, that
+the chain is optimal in rate (Remark~\ref{rem:rate}). A working reference protocol,
+in which every path family is now a real KEM, and its scenario tests are in
 §\ref{sec:protocol}. Everything that is unproven, or unprovable in principle, is
 listed separately in §\ref{sec:limits}.
 \end{abstract}
@@ -85,6 +89,69 @@ listed separately in §\ref{sec:limits}.
 % =====================================================================
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.4.1 $\to$ v0.5}
+
+\paragraph{Correction 9 (documentation of the reference implementation).} The header
+of \texttt{fluid\_proto.py} still described version 0.1. It said that there was no
+real post-quantum KEM, although ML-KEM paths have been real since v0.4, and that
+authentication was an abstract signature, although path messages are signed with
+\texttt{hashsig.py}. Six references in its comments carried numbers of earlier
+drafts: the ideal channel was cited as Definition 3.4 (it is
+Definition~\ref{def:channel}), authentication as Assumption 3.5 (that is the log;
+authentication is Definition~\ref{def:auth}), the leakage predicates as Definition
+4.2 (\ref{def:leak}), share authentication as Construction 5.8 (\ref{con:shareauth}),
+the delivery audit as Construction 10.1 (\ref{con:audit}) and the shares in both
+directions as Remark 5.5 (Construction~\ref{con:chain}). A scenario message cited §10
+for the limit of Remark~\ref{rem:integrity-limit}, the README of the Lean files cited
+the XOR lemma as Lemma 2.3 (it is Lemma~\ref{lem:xor}), and the docstring of the
+threshold function listed three of its four return values. The numbers were read from
+the compiled document and corrected. One comment in the scenario file still cites the
+rotation as Definition 3.2 (rotation is Proposition~\ref{prop:rotation}); it is left
+unchanged, because this release edits comments only in \texttt{fluid\_proto.py}. No
+statement of this document is affected.
+
+\paragraph{Correction 10 (what a path signature covers).} §\ref{sec:protocol} said
+that path messages are signed, next to the messages M1 and M2, which sign the
+ephemeral public key and the ciphertext. The reference implementation signs
+$(x,i,\text{direction})$ together with the plaintext share and its extension, and it
+does not sign the public key. The signatures do not enter the simulated view, so no
+scenario is affected. Sent in the clear, a signature on the plaintext would publish a
+hash of the share, a computational commitment like those of
+Remark~\ref{rem:betrayal-limits}(3), and the proof of Theorem~\ref{thm:comp}, which
+replaces the masked share by a uniform string, would not cover it.
+§\ref{sec:protocol} now says what the implementation signs, and signing M1 and M2 is
+listed in §\ref{sec:limits}. The theorems are stated for M1 and M2 and are not
+affected.
+
+\paragraph{Correction 11 (Turkish edition).} The Turkish edition gave the proof of
+Lemma~\ref{lem:expand} only as ``the same as in v0.1'', a proof that is not in this
+document. It now has the proof of the English edition. A comparison of the 105
+environments of the two editions by type, label and length found no other such gap.
+
+\paragraph{Ramp variant and rate.} Corollary~\ref{cor:ramp} shares the fresh material
+of an epoch with a ramp scheme \cite{BM84}: any $r$ of the $N$ shares recover $u$
+pieces, which stay secret against $r-u$ leaking channels, and every share is $u$ times
+shorter than in the threshold variant. Remark~\ref{rem:rate} shows, with Theorem~5.4
+of the note on harvesting \cite{HNDL01}, that the chain over this scheme reaches the
+bound $\ell(c+1)+\delta+\lambda\le N$ up to the confirmation pad, so it is optimal in
+rate. The corollary keeps the lesson of Correction~2 of \cite{HNDL01}: all pieces of
+one sharing are protected by the same unused coefficients, and no piece is claimed to
+last longer than another.
+
+\paragraph{Real KEMs on every path family.} Paths bound to FrodoKEM-976-SHAKE,
+sntrup761, HQC-3 or Classic-McEliece-460896 now run through liboqs~0.16.0, with the
+wrapper that Rhei uses; with \texttt{FLUID\_IDEAL=1} they are ideal channels again and
+liboqs is not needed. The sixteen earlier scenarios now run over real code-based and
+lattice KEMs, and a seventeenth checks the sizes of keys and ciphertexts
+(§\ref{sec:protocol}).
+
+\paragraph{Allocation and checks.} Paths can be bound to families from an allocation.
+A scenario binds them with the optimal allocation of \cite{HNDL01} for the portfolio
+of Rhei and checks over real paths that the worst single discovery reads exactly the
+coverage of that allocation. The new program \texttt{check/ramp\_rank.py} checks
+Corollary~\ref{cor:ramp} by rank computations over $\mathrm{GF}(2^8)$, and 21
+scenarios pass with real components and with ideal ones.
 
 \subsection*{v0.4 $\to$ v0.4.1}
 
@@ -779,6 +846,111 @@ leaves the shares in $S$ unchanged and shifts $U$ by $\delta$. The changed share
 are on non-leaking channels; at hubs the pads are adjusted. The rest is unchanged.
 \end{proof}
 
+\begin{corollary}[Ramp variant]\label{cor:ramp}
+\status{Proved; (c) for one sharing cited from \cite{HNDL01}; Tested}
+Let $1\le u\le r\le N\le255$, where $N=n+m$, and let $u$ divide the number
+$(c+1)\ell/8$ of bytes of the fresh material. Each party cuts its component into $u$
+pieces of equal length and shares them with a ramp scheme \cite{BM84}, byte by byte
+over $\mathrm{GF}(2^8)$: at every byte position the pieces are the first $u$
+coefficients of a polynomial with $r$ coefficients, the other $r-u$ coefficients are
+uniform, and channel $i$ carries the value at $\alpha_i$, where
+$\alpha_1,\dots,\alpha_N$ are distinct and nonzero. Let $p=r-u$. Then:
+\begin{enumerate}[label=(\alph*)]
+  \item Any $r$ delivered shares determine the component, so the protocol tolerates
+        the loss of $N-r$ channels. If $k>r$ shares are delivered, every modification
+        of at least one and at most $k-r$ of them is detected.
+  \item Theorem~\ref{thm:main} holds with the last term of $T(x)$ replaced by ``more
+        than $p$ channels leak in epoch $x$''.
+  \item If $p+j$ channels leak in epoch $x$, with $1\le j\le u$, their shares give the
+        adversary exactly $j$ independent linear relations among the $u$ pieces of
+        $F^x$ at each byte position, and nothing more about them.
+\end{enumerate}
+Each share has $(c+1)\ell/u$ bits; Corollary~\ref{cor:threshold} is the case $u=1$,
+$r=t$.
+\end{corollary}
+\begin{proof}
+(a) At every byte position the $r\times r$ matrix $(\alpha_i^{\,j})$ of any $r$
+channels is a Vandermonde matrix of distinct points and is invertible, so the shares
+give all coefficients, among them the pieces. Let $k>r$ shares be delivered and let a
+set $D$ of them, $1\le|D|\le k-r$, be modified at some byte position. If the delivered
+values at that position lay on one polynomial $Q$ of degree below $r$, then $Q$ and the
+sharing polynomial would agree on the $k-|D|\ge r$ unmodified shares, hence be equal,
+and no share would be modified. So the receiver sees that the shares do not lie on one
+polynomial and aborts.
+
+(b) Follow the proof of Theorem~\ref{thm:main} with the component $U$ of one party in
+place of $h$, as in Corollary~\ref{cor:threshold}. The map $\sigma_\delta$ changes $U$
+exactly as it changed $h$: by $\delta$ in block $t=e-x$ on the coordinates of $\Khat$,
+and by the adjustments $d_s$ in the $G$ coordinates of the blocks $s\le t$. At each
+byte position this changes the pieces, the first $u$ coefficients, by some
+$\Delta_0,\dots,\Delta_{u-1}$. Let $S$ be the set of leaking channels, $|S|\le p$. The
+changes $\Delta_u,\dots,\Delta_{r-1}$ of the other coefficients must leave the shares
+on $S$ unchanged; since the field has characteristic $2$, this is
+\[
+  \textstyle\sum_{u\le j<r}\Delta_j\,\alpha_i^{\,j}\;=\;\sum_{j<u}\Delta_j\,\alpha_i^{\,j}
+  \qquad(i\in S).
+\]
+The matrix $(\alpha_i^{\,j})_{i\in S,\ u\le j<r}$ is the product of the diagonal matrix
+with entries $\alpha_i^{\,u}$ and a Vandermonde matrix of the distinct $\alpha_i$; the
+$\alpha_i$ are nonzero, so it has rank $|S|$, as in
+\cite[Proposition~3.5(a)]{HNDL01}. Fix a linear map that solves the system for every
+right-hand side. The shares on $S$ stay the same; the other shares change, but they
+travel over channels that do not leak, and at hubs the pads are adjusted as in
+Theorem~\ref{thm:main}. The new map is invertible, because the change of the pieces
+is recovered as in Theorem~\ref{thm:main} and determines the change of the other
+coefficients, so it preserves the uniform measure. The rest of the proof is unchanged.
+
+(c) For the sharing of one party this is \cite[Proposition~3.5(b)]{HNDL01} with
+$n-s=r$, $L=u$ and $\lambda'=p+j$: the relations are the vectors $\beta A$ with
+$\beta B=0$, where $A$ and $B$ are the columns of the pieces and of the other
+coefficients on the leaking channels. They depend only on the leaking channels.
+Given the leaked shares, each component is therefore uniform on a coset of the same
+subspace of dimension $u-j$, the two components are independent, and their sum, the
+pieces of $F^x$, is uniform on a coset of that subspace too.
+\end{proof}
+The ramp scheme is that of \cite{BM84}; (a), (b) and the step from one sharing to
+$F^x$ in (c) are proved here, and the count of relations for one sharing is cited from
+\cite{HNDL01}, where it is proved. The pieces of $F^x$ carry the blocks
+$F^x_0,\dots,F^x_c$, which enter the keys $K^x,\dots,K^{x+c}$
+(Corollary~\ref{cor:disjoint}). All of them are protected by the same $p$ unused
+coefficients: the condition in (b) is a condition on the whole sharing, and once more
+than $p$ channels leak, which blocks fall depends on the evaluation points and on
+which other blocks become known, not on the index of a block. A block is not protected
+longer because it enters a later key (\cite[Remark~3.6]{HNDL01} and its Correction~2).
+\status{Tested}: \texttt{check/ramp\_rank.py} checks the rank statements behind (a)
+and (c) over $\mathrm{GF}(2^8)$ in 24\,158 sets of shares (420 parameter sets with
+$N\le8$, among them 300 random sets of points), and (b) on the linear part of the
+view, without the confirmation values, in 3\,600 random adversary structures with up to
+five epochs, $c\le3$ and $N\le6$ (6\,677 cases in which the condition holds). The
+scenarios of §\ref{sec:protocol} test agreement, loss tolerance and detection.
+
+\begin{remark}[The chain is optimal in rate]\label{rem:rate}
+Measure key lengths and the traffic $w$ of a channel per epoch in the same unit, and
+call an epoch \emph{within design} if at most $\lambda$ channels leak in it.
+Theorem~5.4(i) of \cite{HNDL01} proves: if at most $\delta$ channels are silenced and
+every key of $\ell_s$ secret bits must be uniform given the view and all other keys
+whenever one of the epochs $\max(1,e-c),\dots,e$ is within design, then
+\[
+  \ell_s\,(c+1)\;\le\;w\cdot\max(0,\,N-\delta-\lambda).
+\]
+With one symbol per channel and epoch this is $\ell_s(c+1)+\delta+\lambda\le N$, the
+bound $\ell(c+1)+s+\lambda\le n$ of \cite{HNDL01} in its notation. Pads shared in
+advance, as with the hubs, add a constant once and do not change the rate
+\cite[Remark~5.5]{HNDL01}. With $r=N-\delta$ and $u=N-\delta-\lambda$, when $u$
+divides the number of bytes of $F^x$, the sharing of one party in
+Corollary~\ref{cor:ramp} has $p=\lambda$ and shares of $w=(c+1)\ell/u$ bits, and by
+that corollary and Theorem~\ref{thm:main} the chain tolerates $c$ lost epochs. It reaches the bound up to the confirmation pad: of the $\ell$ bits of a block,
+$\ell_s=|\Khat|$ are claimed secret and $|G|$ are spent on the confirmation value (64
+and 16 bytes in the reference implementation). For one sender and one symbol per
+channel, \cite[Theorem~5.4(ii)]{HNDL01} states the same without confirmation. So the
+shift-register chain costs nothing beyond the bound but the confirmation pad, and
+tolerating $c$ lost epochs costs exactly the factor $c+1$. The threshold variant
+($u=1$) reaches the bound only at $\lambda=N-\delta-1$, and the XOR design only at
+$\delta=0$, $\lambda=N-1$. In Construction~\ref{con:chain} both parties send shares,
+which doubles the traffic of a channel; this buys the contribution of both parties to
+the randomness (§\ref{sec:rng}), not secrecy.
+\end{remark}
+
 % =====================================================================
 \section{Randomness subsystem}\label{sec:rng}
 
@@ -957,8 +1129,8 @@ the governance counterpart of the tension in Theorem~\ref{thm:tradeoff}.
 
 \paragraph{Three properties.} Secrecy: by Corollary~\ref{cor:props}(c), even if
 all hubs collude they cannot open a key on their own. Integrity:
-Theorem~\ref{thm:integrity}. Availability: Corollary~\ref{cor:threshold}, with its
-limit given by Theorem~\ref{thm:tradeoff}.
+Theorem~\ref{thm:integrity}. Availability: Corollaries~\ref{cor:threshold}
+and~\ref{cor:ramp}, with the limit given by Theorem~\ref{thm:tradeoff}.
 
 \begin{proposition}[Re-establishing pads]\label{prop:reprov}\status{Proved}
 Pads between $A$ and hub $j$ are refreshed by running the same chain protocol
@@ -1168,18 +1340,32 @@ cost of delaying forward secrecy by one log round. If reading the log produces a
 \paragraph{Scenario tests.} \status{Tested} The reference implementation
 (\texttt{fluid\_proto.py}). Path messages
 are signed with a stateful Lamport and Merkle signature using only \texttt{hashlib}
-(\texttt{hashsig.py}; research code, use SLH-DSA or XMSS in production). Paths
-bound to the ML-KEM family are \emph{real}: in each epoch the receiver generates a
-fresh ML-KEM key, the sender encapsulates, the share is masked with
-$\mathrm{SHAKE256}(K)$, and the receiver decapsulates and erases the ephemeral
-secret key (\texttt{mlkem.py}, FIPS~203, 240/240 on NIST ACVP vectors). HQC,
-Classic McEliece and FrodoKEM remain abstract ideal channels.
+(\texttt{hashsig.py}; research code, use SLH-DSA or XMSS in production). The
+implementation signs $(x,i,\text{direction})$ together with the plaintext share and
+its extension, and it does not sign the ephemeral public key, whereas M1 and M2 sign
+the public key and the ciphertext; the signatures do not enter the simulated view
+(Correction~10). Paths bound to ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3 or
+Classic-McEliece-460896 are \emph{real}: in each epoch the receiver generates a fresh
+key of the family, the sender encapsulates, the share is masked with
+$\mathrm{SHAKE256}(K)$, and the receiver decapsulates and erases the ephemeral secret
+key. ML-KEM is \texttt{mlkem.py} (FIPS~203, 240/240 on NIST ACVP vectors); the other
+four come from liboqs~0.16.0 through \texttt{oqs\_components.py}, the wrapper of Rhei,
+whose liboqs components are checked against official test vectors there. With
+\texttt{FLUID\_IDEAL=1} the liboqs families are ideal channels and liboqs is not
+needed; without it a missing liboqs is an error, so a real component is never replaced
+silently. A family without an implementation, such as an isogeny slot, is an ideal
+channel. Per path, direction and epoch the ephemeral public key and the ciphertext
+take 15\,632 and 15\,792 bytes for FrodoKEM-976-SHAKE, 1\,158 and 1\,039 for
+sntrup761, 4\,514 and 8\,978 for HQC-3, and 524\,160 and 156 for
+Classic-McEliece-460896, whose key generation took about 0.8~s on the test machine;
+there the 21 scenarios took between two and a half and four minutes with real
+components. The threshold and ramp variants run over abstract authenticated channels.
 
-\begin{center}
-\begin{tabular}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
+\begin{longtable}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
 \toprule
 Scenario & Result \\
 \midrule
+\endhead
 Honest run, 20 epochs & Keys equal; matches Lemma~\ref{lem:expand} \\
 Hub adds a targeted XOR difference & MAC rejects \\
 All paths leak & Hub can forge a valid tag (Remark~\ref{rem:integrity-limit}) \\
@@ -1196,9 +1382,13 @@ Threshold, 5 channels, $t=3$ & 2 losses tolerated, abort at 3 \\
 Threshold, $t-1$ / $t$ listening & Secret / adversary fully recovers (bound is tight) \\
 Corruption only in a forward block & $C$ diverges immediately; states stay equal (Correction 6) \\
 Real ML-KEM (512/768/1024 rotation) & Keys equal; recorded but unbroken path yields only ciphertext; bit flip on the wire caught \\
+Real liboqs paths, one per family & Keys equal; recorded but unbroken paths yield only ciphertexts of the sizes above; bit flip on a signed path rejected \\
+Ramp, $N=7$, $r=5$, $u=3$, losses & All 29 sets of at most 2 losses recovered; 3 losses abort; too few shares, unequal lengths and a zero point rejected \\
+Ramp, modified share & With an extra share the consistency check rejects; without one, $C$ mismatch; state preserved \\
+Ramp chain, $c=2$, 8 epochs, 2 losses and 2 leaks each & Keys equal; match Lemma~\ref{lem:expand}; shares of 80 bytes instead of 240 \\
+Allocation of \cite{HNDL01}, portfolio of Rhei, 6 paths & Worst single discovery reads 2 paths, the coverage; one path per family: 3 \\
 \bottomrule
-\end{tabular}
-\end{center}
+\end{longtable}
 
 % =====================================================================
 \section{Formal verification (Lean 4)}\label{sec:lean}
@@ -1263,10 +1453,17 @@ cannot be closed in principle or are outside this work.
         proved, and the joint-liability mechanism makes collusion costly under
         assumption (iv) (Theorem~\ref{thm:betrayal}). Open against multiparty
         collusion that outputs plaintext without revealing the key. \status{Open}
-  \item \textbf{Real KEM.} ML-KEM is real and validated against official vectors,
-        but not constant-time and open to side channels. The other families (HQC,
-        McEliece, FrodoKEM) are abstract in the reference implementation. The
-        signatures are real (hash-based).
+  \item \textbf{Real KEM.} Every path family of the reference implementation is a
+        real KEM: ML-KEM, validated against official vectors, and FrodoKEM,
+        sntrup761, HQC and Classic McEliece through liboqs. None of them is
+        constant-time or protected against side channels, and an isogeny family has no
+        implementation. The signatures are real (hash-based), but they cover the
+        plaintext share instead of the public key and the ciphertext of M1 and M2
+        (Correction~10).
+  \item \textbf{Cost.} Real families differ widely in size and speed: a Classic
+        McEliece path costs a 524\,160-byte ephemeral public key and about 0.8~s of key
+        generation per direction and epoch (§\ref{sec:protocol}). The allocation of
+        \cite{HNDL01} has no cost term.
   \item \textbf{Bulk data.} The information-theoretic tier suits only key-sized
         data; bulk data needs symmetric encryption, and the guarantee drops to
         computational.
@@ -1276,10 +1473,13 @@ cannot be closed in principle or are outside this work.
 \end{enumerate}
 
 % =====================================================================
-\begin{thebibliography}{99}\small
+\begin{thebibliography}{99}\small\raggedright
 
 \bibitem{ADR02} Y.~Aumann, Y.~Z.~Ding, M.~O.~Rabin. Everlasting security in the
 bounded storage model. \emph{IEEE Trans.\ Inf.\ Theory} 48(6), 2002.
+
+\bibitem{BM84} G.~R.~Blakley, C.~Meadows. Security of ramp schemes. \emph{Advances in
+Cryptology: Proceedings of CRYPTO~'84}, LNCS 196, Springer, 1985.
 
 \bibitem{CCG16} K.~Cohn-Gordon, C.~Cremers, L.~Garratt. On post-compromise
 security. \emph{IEEE CSF}, 2016.
@@ -1305,6 +1505,9 @@ applications. \emph{CRYPTO}, 2021.
 
 \bibitem{HJKY95} A.~Herzberg, S.~Jarecki, H.~Krawczyk, M.~Yung. Proactive secret
 sharing. \emph{CRYPTO}, 1995.
+
+\bibitem{HNDL01} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity
+under a recording budget and families that break over time. Version 0.1.1, 2026.
 
 \bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
 one-way functions. \emph{STOC}, 1989.

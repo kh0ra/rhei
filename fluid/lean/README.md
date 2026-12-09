@@ -1,7 +1,9 @@
 # Fluid: Lean 4 proofs (L1, L2, L3, L4; v0.3)
 
 The algebraic core of the formal model of Fluid Layered Key Establishment.
-Mathlib is **not** needed (no imports, compiles in seconds).
+Mathlib is **not** needed (no imports, compiles in seconds). Lemma, construction and
+theorem numbers below refer to the paper `../fluid_layered_key_establishment_v0_5_en.pdf`
+(Turkish edition `../akiskan_katmanli_model_v0_5.pdf`).
 
 RESEARCH CODE; not for production use.
 
@@ -64,7 +66,7 @@ elan default stable
 
 | Name | Counterpart | Method |
 |---|---|---|
-| `xor_cancel`, `xor_inj`, `xor_surj` | L1: the XOR group (Lemma 2.3) | `cases <;> rfl` |
+| `xor_cancel`, `xor_inj`, `xor_surj` | L1: the XOR group (Lemma 2.2) | `cases <;> rfl` |
 | `bigxor`, `bigxor_append` | Concatenation homomorphism (Lemma 2.4) | induction + `cases` |
 | `Rstate`, `Kchain` | The chain (Construction 5.1) | definition |
 | `key_inj`, `key_surj`, `key_unique_preimage` | Core of L4 (consequence of Theorem 6.1) | from L1 |
