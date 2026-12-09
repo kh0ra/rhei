@@ -146,6 +146,21 @@ $k=0$ üretmez; başlayan hiçbir epok etkilenmedi. Kapsül açma artık bozuk b
 veren aileyi atlar (Algoritma~\ref{alg:dec}); kapsülleme $1\le k\le W$ ister. Gerileme
 sınamaları eklendi. Hata, kod ağırlıklara genelleştirilirken bulundu.
 
+\paragraph{Düzeltme 10 (parçaların gösterimi).} Prototipte seçilmiş şifreli metin
+varyantının kapsül açması, yeniden şifrelenmiş metni alınan metinle Python nesneleri
+olarak karşılaştırıyordu; bu yüzden parçaları liste ya da bir demet olarak verilmiş
+eksiksiz bir şifreli metin, biçim denetimi onu kabul ettiği hâlde reddediliyordu.
+Kapsül açma artık önce parçaları olağan biçime getirir; hash'e giren baytlar zaten
+aynıydı, hiçbir anahtar değişmez. Gerileme sınaması eklendi. Bu sürümün bağımsız
+incelemesinde bulundu.
+
+\paragraph{Bağımsız incelemenin öteki bulguları.} Önerme~\ref{prop:board}(b) artık
+dürüst yetkililerin tek ve aynı öneki kullandığını söyler. Not~\ref{rem:board} artık
+tekliğin bir bildirimi taze kılmadığını söyler ve günlüğe dayanmadan teklik ile varlığı
+birlikte hangi kurulların sağladığını doğru yazar. Not~\ref{rem:tradeoff} ve ``Epok
+başına ağırlıklar'' açık problemi duyurulan bir kırılmanın etkisini kesin olarak verir.
+Belge, prototipin hash indislerini 0'dan başlayarak numaraladığını söyler.
+
 \subsection*{v0.1 $\to$ v0.2}
 
 \paragraph{Düzeltme 2 (hash girdilerinin kodlaması).} Prototip, hash girdilerini
@@ -371,7 +386,8 @@ $\Ro$ ve $\Go$ rastlantısal kehanetlerdir (uygulamada SHAKE256 ve SHA3-256); al
 etiketlerle yapılır. Hash girdileri tür etiketli ve uzunluk önekli, birebir bir
 kodlamayla birleştirilir: farklı girdi dizileri farklı bayt dizilerine gider
 (Düzeltme~2). Shamir paylaşımı \cite{Shamir79} $\mathrm{GF}(2^8)$ üzerinde, bayt başına yapılır; pay
-$j$, $x=j$ noktasıdır.
+$j$, $x=j$ noktasıdır. Hash girdilerinde prototip aileleri ve noktaları 0'dan başlayarak
+numaralar.
 
 \subsection{Seçilmiş düz metin güvenli çekirdek}
 
@@ -436,8 +452,8 @@ girmez.
 \begin{assumption}[Tutarlı kurul ve ortak saat]\label{ass:board}\status{Varsayım}
 Dürüst yetkililer her epok için en çok bir bildirim imzalar ve hepsi aynı bildirimi
 imzalar; imzaladıkları durum saldırganın ağ davranışına bağlı değildir. Taraflar
-içinde bulundukları dilimin numarasını bilir. İlk iki kısmı hangi kurulların
-sağladığını Önerme~\ref{prop:board} söyler.
+içinde bulundukları dilimin numarasını bilir. İlk iki kısmın ne verdiğini ve tekliğin
+ikinci kısım olmadan ne zaman sağlandığını Önerme~\ref{prop:board} söyler.
 \end{assumption}
 
 \begin{proposition}[Kurul]\label{prop:board}\status{Özünde bilinen; Kanıtlı; Sınandı}
@@ -449,11 +465,11 @@ tanesinin anahtarı saldırganda olsun (\emph{Bizans} yetkililer). İmza sahteci
         ve $2t>N+f$ ise, dürüst yetkililer uzlaşsın ya da uzlaşmasın, aynı epokun iki
         farklı bildirimi birlikte geçerli olamaz. Bu durumda geçerli bir bildirim
         dürüst yetkililerin yarısından fazlasının imzasını taşır.
-  \item \emph{Varlık.} Dürüst yetkililer her epokun bildirimini, imzalarken hepsinin
-        elinde bulunan, yalnızca ekleme yapılabilen bir günlüğün bir önekinin aynı
-        belirlenimci fonksiyonu olarak hesaplıyorsa (\cite[``Günlük''
-        varsayımı]{Fluid04} günlüğü) ve $t\le N-f$ ise, Bizans yetkililer ne yaparsa
-        yapsın her epokun geçerli bir bildirimi vardır.
+  \item \emph{Varlık.} Dürüst yetkililer her epok için bildirimi, yalnızca ekleme
+        yapılabilen bir günlüğün (\cite[``Günlük'' varsayımı]{Fluid04} günlüğü) tek bir
+        önekinin aynı belirlenimci fonksiyonu olarak hesaplıyorsa, bu önek hepsi için
+        aynıysa ve imzalarken hepsinin elindeyse ve $t\le N-f$ ise, Bizans yetkililer
+        ne yaparsa yapsın her epokun geçerli bir bildirimi vardır.
   \item İki sınırı birlikte sağlayan bir kurulda $N\ge 3f+1$'dir. Tersine
         $N\ge 3f+1$ ise ikisini birlikte sağlayan eşikler tam olarak
         $\lfloor (N+f)/2\rfloor+1\le t\le N-f$ olanlardır.
@@ -491,19 +507,25 @@ bir epoku bekletebilir ama onu iki eşikle başlatamaz. Bir bildirimin var olmas
 ortak günlüğü ve yeterince dürüst üyeyi ister.
 
 \begin{remark}[Varsayım olarak kalan ve prototip]\label{rem:board}
-Varsayım~\ref{ass:board}'ün üç kısmı vardır. Dürüst bir yetkilinin epok başına en çok
-bir bildirim imzalaması onun uyduğu kuraldır. Bütün dürüst yetkililerin aynı bildirimi
-imzalaması Önerme~\ref{prop:board}(b)'nin hipotezidir ve (a) gereği $2t_a>N_a+f$ iken
-teklik için gerekli değildir. Durumun ağdan bağımsız olması bir varsayım olarak kalır:
-bir epoka ait günlük öneki, ağın kaydıramayacağı bir biçimde sabitlenmelidir.
-\cite{Fluid04} günlüğü, dürüst bir tarafın gördüğü her kaydı bir $\Delta$ süresi
-içinde bütün dürüst taraflara görünür kılar; ama bir epokun hangi öneki kapsadığı
-(örneğin önceden duyurulan bir günlük konumu) kurulumun seçimidir. Prototip, sürüm
-0.2'nin 2-de-3 kurulunu korur. (a) ve (d) gereği bu kurul tek bir Bizans yetkiliye
-karşı bildirimlerin tekliğini ancak dürüst yetkililer günlük önekini paylaştıkça
-sağlar; §\ref{sec:sim}, bir dürüst yetkili geride kalıp Bizans yetkili iki bildirimi
-de imzaladığında aynı epoku 5 ve 4 eşikleriyle başlatan iki tarafı gösterir. Günlüğe
-dayanmayan teklik, tek bir Bizans yetkiliye karşı $N_a\ge4$ ister; örneğin 3-de-4.
+Ortak saatin yanında Varsayım~\ref{ass:board} yetkililerden üç şey ister. Dürüst bir
+yetkilinin epok başına en çok bir bildirim imzalaması onun uyduğu kuraldır. Bütün
+dürüst yetkililerin aynı bildirimi imzalaması Önerme~\ref{prop:board}(b)'nin
+hipotezidir ve (a) gereği $2t_a>N_a+f$ iken teklik bunu gerektirmez. Durumun ağdan
+bağımsız olması bir varsayım olarak kalır ve teklik onun yerini tutmaz: imzalayan
+dürüst yetkililer eski bir önek okumuşsa tek geçerli bildirim eski durumu taşır.
+\cite{Fluid04} günlüğü bir kaydın farklı dürüst taraflara $\Delta$ süreye kadar
+arayla ulaşmasına izin verir ve kimin geç kalacağını ağ belirleyebilir;
+§\ref{sec:sim}'deki senaryoda eski bildirim 32 davranışın 10'unda tek geçerli
+bildirimdir ve epoku 5 yerine $k=4$ ile başlatır. Teorem~\ref{thm:invariance} ve
+Sonuç~\ref{cor:downgrade} bu yüzden üçüncü isteğe dayanır: bir epokun öneki önceden
+sabitlenmeli (örneğin bir günlük konumu) ve ancak her dürüst yetkili onu elinde
+tuttuğunda imzalanmalıdır; örneğin bir dürüst yetkilinin onun tamamını tutmasından
+$\Delta$ sonra. Bu, kurulumun seçimidir. Prototip, sürüm 0.2'nin 2-de-3 kurulunu korur.
+(a) ve (d) gereği bu kurul tek bir Bizans yetkiliye karşı bildirimlerin tekliğini ancak
+dürüst yetkililer günlük önekini paylaştıkça sağlar; §\ref{sec:sim}, bir dürüst yetkili
+geride kalıp Bizans yetkili iki bildirimi de imzaladığında aynı epoku 5 ve 4
+eşikleriyle başlatan iki tarafı gösterir. Günlüğe dayanmayan teklik, varlıkla birlikte,
+$N_a\ge3f+1$ ister; yani tek bir Bizans yetkiliye karşı $N_a\ge4$, örneğin 3-de-4.
 \end{remark}
 
 \subsection{Eşik kuralı}
@@ -1012,8 +1034,9 @@ kalır.
 Teorem~\ref{thm:cca}'nın kanıtından geçip değişenleri sayıyoruz.
 \begin{itemize}
   \item \emph{$G_1$.} Benzetim, biçim bozuksa ya da $W-w(U)<k$ ise, gerçek kehanet
-        gibi $\bot$ döndürür. Bağlam $w$'yi içerir; dolayısıyla $\mathsf E(\ctx,m)$,
-        kanıtın kullandığı gibi, yalnızca $\ctx$ ve $m$'nin fonksiyonudur.
+        gibi $\bot$ döndürür. Bağlam $w$'yi belirler ($w=\mathbf 1$ değilse $w$'yi
+        içerir); dolayısıyla $\mathsf E(\ctx,m)$, kanıtın kullandığı gibi, yalnızca
+        $\ctx$ ve $m$'nin fonksiyonudur.
   \item \emph{Sorulmamış bir aday doğrulanır.} Bir sorgunun adayları $J\in\cM_k(A)$
         için interpolasyon değerleridir. Önsav~\ref{lem:decoder}(b) gereği, $k$, $U$ ve
         $w$ ne olursa olsun, en çok $\binom{n}{\lfloor n/2\rfloor}$ tanedirler;
@@ -1121,17 +1144,21 @@ kullanım dışı kalan her aileyi tolere eder. 64 kullanım dışı kümenin he
 ağırlıklar, $\tau^*=2$ ya da $3$ için birim ağırlıkların başlattığı hiçbir epoku
 reddetmez. $\tau^*=1$ için bir kez reddeder: sntrup761 dışındaki her aile kullanım
 dışıyken birim ağırlıklar yalnızca sntrup761 ile $k=1$ başlatır; sntrup761 ise $w$
-altında hiç pay taşımaz. Üstünlük hiçbir şey kırık değilken geçerlidir. ML-KEM kırık
-duyurulduğunda iki vektör de $\tau^*=2$ için $k=4$, $\tau^*=3$ için $k=6$ ister; çünkü
-$w$ sabit kalır, ayakta kalan aileler ise değişir.
+altında hiç pay taşımaz. Duyurulan tek bir kırılmadan sonra üstünlük küçülür, çünkü
+$w$ sabit kalır, ayakta kalan aileler ise değişir. Ağırlıklar daha düşük eşiği, hiç pay
+taşımayan sntrup761 kırıldığında iki derinlikte de, HQC ya da Classic McEliece
+kırıldığında $\tau^*=2$ için korur; geri kalan her tek kırılmadan sonra iki eşik
+çakışır (ML-KEM kırıkken $\tau^*=2$ için $k=4$, $\tau^*=3$ için $k=6$). Tek kırılmalı
+hiçbir durumda ağırlıklar 64 kullanım dışı kümeden daha azını başlatmaz.
 \end{remark}
 
 \begin{remark}[Ağırlıkları seçmek]\label{rem:choose}
 $(1,1,0,1,1,2)$ ağırlıkları, öldürücü kümelerin en iyi kesirli eşleşmesinin iki
 katıdır, yani \cite{HNDL02} oyunundaki dağıtımdır: tek keşif payların yarısı yerine
 en çok üçte birini, iki keşif altıda beşi yerine en çok üçte ikisini kırar (altı
-paydan $\cov_1=2$ ve $\cov_2=4$; birim ağırlıklarda $3$ ve $5$). sntrup761 bedelsiz
-dışarıda bırakılabilir, çünkü öldürücü kümesi FrodoKEM'inkini içerir: ağırlığı
+paydan $\cov_1=2$ ve $\cov_2=4$; birim ağırlıklarda $3$ ve $5$). sntrup761 kapsam
+bakımından bedelsiz dışarıda bırakılabilir, çünkü öldürücü kümesi FrodoKEM'inkini
+içerir: ağırlığı
 sntrup761'den FrodoKEM'e taşımak bir keşif kümesinin kırdığı ağırlığı hiçbir zaman
 artırmaz. Bu portföyde tek bir dağıtım her derinlikte en iyidir;
 \cite[``Her derinliğe uyan dağıtım yoktur'' önermesi]{HNDL02} hiçbir dağıtımın böyle
@@ -1202,12 +1229,16 @@ liboqs'un ML-KEM-768'i ile iki yönde uyumludur (10/10). Vektörlerin adresleri 
         erişilebilirlik kümesi altında ret; dört başka ağırlık vektörü ve birim
         ağırlıklı bir şifreli metin de ret. Ağırlığı 2 olan ve hata veren bir aileyi
         seçilmiş şifreli metin varyantı tolere ediyor; çekirdek onun bozuk bir bloğunu
-        tolere ediyor. Birim ağırlıklar sürüm 0.2'nin şifreli metinlerini ve
-        anahtarlarını bayt bayt yeniden üretiyor; karşılaştırma sürüm 0.2'nin koduyla
-        hesaplanmış bir özet üzerinden yapılıyor.
-  \item Düzeltme 9: çekirdek kısa bir gövdeyi tolere ediyor ve bozuk biçimli altı
+        tolere ediyor. Çizelge~\ref{tab:avail}'nin, Not~\ref{rem:tradeoff}'un ve
+        ``Epok başına ağırlıklar'' açık probleminin sayıları da orada denetleniyor.
+  \item Düzeltme 9 ve 10: çekirdek kısa bir gövdeyi tolere ediyor ve bozuk biçimli altı
         şifreli metni reddediyor; $0$ ve $n+1$ eşikleri ile geçersiz yedi ağırlık
-        vektörü reddediliyor.
+        vektörü reddediliyor; parçaları liste ya da demet olan eksiksiz seçilmiş
+        şifreli metin varyantı metinleri kabul ediliyor.
+  \item Bayt özdeşliği (\texttt{check/weighted\_rules.py}): birim ağırlıklarla iki
+        varyantın şifreli metinleri ve anahtarları sürüm 0.2'ninkilere eşit;
+        karşılaştırma sürüm 0.2'nin koduyla hesaplanmış bir özet üzerinden yapılıyor
+        (ML-KEM gerçek, öteki aileler ideal, rastgelelik sabit).
   \item Ağırlıklı kural (\texttt{check/weighted\_rules.py}): üçe kadar aile ve üç
         keşifli, boş öldürücü kümeler dahil bütün öldürücü küme yapılandırmalarında,
         3'e kadar ağırlıklarla (üç ailede 2'ye kadar), 3\,469\,696 durumda kaba kuvvet
@@ -1303,9 +1334,12 @@ hepsi başarılı.
         kısmını kaydeden saldırgan.
   \item \textbf{Epok başına ağırlıklar.} Prototip $w$'yi sabit tutar. Onu,
         \cite{HNDL02} dağıtımının yaptığı gibi, duyurulan kırılmalardan sonra ayakta
-        kalan ailelerden yeniden hesaplamak $w$'yi $\pi(B_x,F_x)$ politikasının
-        parçası yapar; bunun Çizelge~\ref{tab:avail}'deki üstünlüğü bir kırılmadan
-        sonra da koruyup korumadığı açıktır.
+        kalan ailelerden yeniden hesaplamak örnekte işe yarar: ML-KEM kırık
+        duyurulduktan sonra, ayakta kalan ailelerin öldürücü kümelerinin en iyi kesirli
+        eşleşmesinin iki katı olan $w'=(0,2,0,1,1,2)$, sabit ağırlıkların $4$ ve $6$
+        eşiğine karşı $\tau^*=2$ için $k=3$, $\tau^*=3$ için $k=5$ ister. Açık olan:
+        tarafların her epokta $w$ üzerinde nasıl uzlaşacağı; $w$, Teorem~\ref{thm:invariance}
+        onu da kapsasın diye $\pi(B_x,F_x)$ politikasının parçası olurdu.
   \item \textbf{Anlamlı bir öğrenme problemi.} Duyurulma gecikmelerinden $\tau^*$'ın
         ayarlanması.
   \item \textbf{Çift halkalı çekirdek.} Tek bir sırrı cebiri zıt iki halkada aynı
@@ -1353,7 +1387,7 @@ hepsi başarılı.
 
 \bibitem{HKNRR05} D.~Harnik, J.~Kilian, M.~Naor, O.~Reingold, A.~Rosen. On robust combiners for oblivious transfer and other primitives. \emph{EUROCRYPT}, 2005.
 
-\bibitem{HNDL02} B.~Güvenç. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler altında kalıcı anahtar kapasitesi. Sürüm 0.2, 2026.
+\bibitem{HNDL02} B.~Güvenç. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler altında kalıcı anahtar kapasitesi. Sürüm 0.2.1, 2026.
 
 \bibitem{HQCKAT} HQC team. Known answer tests, file \texttt{kats/ref/hqc-3/PQCkemKAT\_4602.rsp}. \texttt{gitlab.com/pqc-hqc/hqc}, commit \texttt{161cd4f}.
 

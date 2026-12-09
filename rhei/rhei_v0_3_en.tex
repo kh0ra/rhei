@@ -138,6 +138,21 @@ ciphertext and skips a family whose body has the wrong length or whose decapsula
 fails (Algorithm~\ref{alg:dec}); encapsulation requires $1\le k\le W$. Regression tests
 were added. The error was found while the code was generalised to weights.
 
+\paragraph{Correction 10 (representation of the parts).} The chosen-ciphertext
+decapsulation of the prototype compared the re-encrypted ciphertext with the received
+one as Python objects, so an intact ciphertext whose parts were lists or a tuple,
+which the format check accepts, was rejected. Decapsulation now normalises the parts
+first; the hashed bytes were already the same, so no key changes. A regression test
+was added. Found by the independent review of this version.
+
+\paragraph{Other findings of the independent review.} Proposition~\ref{prop:board}(b)
+now says that the honest authorities use one and the same prefix.
+Remark~\ref{rem:board} now says that uniqueness does not make a bulletin fresh, and
+states correctly which boards give unique bulletins without the log together with
+existence. Remark~\ref{rem:tradeoff} and the open problem ``Weights per epoch'' give
+the effect of an announced break precisely. The paper says that the prototype numbers
+hash indices from 0.
+
 \subsection*{v0.1 $\to$ v0.2}
 
 \paragraph{Correction 2 (encoding of hash inputs).} The prototype concatenated hash
@@ -373,6 +388,7 @@ $\Ro$ and $\Go$ are random oracles (SHAKE256 and SHA3-256 in practice); domains 
 separated by labels. Hash inputs are joined by an injective encoding with type tags
 and length prefixes: distinct input tuples map to distinct byte strings (Correction~2).
 Shamir sharing \cite{Shamir79} is over $\mathrm{GF}(2^8)$, byte by byte; share $j$ is the point $x=j$.
+In the hash inputs the prototype numbers families and points from 0.
 
 \subsection{The chosen-plaintext secure core}
 
@@ -440,7 +456,7 @@ counter.
 Honest authorities sign at most one bulletin per epoch and all of them sign the same
 one; the status they sign does not depend on the network behaviour of the adversary.
 Parties know the number of the slot they are in. Proposition~\ref{prop:board} says
-which boards give the first two parts.
+what the first two parts give, and when uniqueness holds without the second.
 \end{assumption}
 
 \begin{proposition}[Board]\label{prop:board}\status{Known in essence; Proved; Tested}
@@ -452,11 +468,11 @@ Barring a signature forgery or a digest collision:
         epoch and $2t>N+f$, no two different bulletins of the same epoch are both
         valid, whether or not the honest authorities agree. A valid bulletin then
         carries the signatures of more than half of the honest authorities.
-  \item \emph{Existence.} If the honest authorities compute the bulletin of every
-        epoch as the same deterministic function of a prefix of an append-only log
-        that all of them hold when they sign (the log of
-        \cite[Assumption ``Log'']{Fluid04}), and $t\le N-f$, then every epoch has a
-        valid bulletin, whatever the Byzantine authorities do.
+  \item \emph{Existence.} If, for every epoch, the honest authorities compute the
+        bulletin as the same deterministic function of one prefix of an append-only
+        log (the log of \cite[Assumption ``Log'']{Fluid04}), the same prefix for all of
+        them and held by all of them when they sign, and $t\le N-f$, then every epoch
+        has a valid bulletin, whatever the Byzantine authorities do.
   \item A board that satisfies both bounds has $N\ge 3f+1$. Conversely, if
         $N\ge 3f+1$, exactly the thresholds with
         $\lfloor (N+f)/2\rfloor+1\le t\le N-f$ satisfy both.
@@ -494,21 +510,26 @@ epoch, but cannot start it with two thresholds. That a bulletin exists at all ne
 the common log and enough honest members.
 
 \begin{remark}[What stays assumed, and the prototype]\label{rem:board}
-Assumption~\ref{ass:board} has three parts. That an honest authority signs at most one
-bulletin per epoch is the rule it follows. That all honest authorities sign the same
-one is the hypothesis of Proposition~\ref{prop:board}(b), and by (a) it is not needed
-for uniqueness when $2t_a>N_a+f$. That the status does not depend on the network stays
-an assumption: the prefix of the log that belongs to an epoch must be fixed in a way
-the network cannot shift. The log of \cite{Fluid04} makes every entry that one honest
-party sees visible to all honest parties within a time $\Delta$, but which prefix an
-epoch covers (a
-log position announced in advance, say) is a choice of the deployment. The prototype
-keeps the 2-of-3 board of version 0.2. By (a) and (d) it gives unique bulletins
-against one Byzantine authority only while the honest authorities share the log
-prefix; §\ref{sec:sim} shows two parties that start one epoch with thresholds 5 and 4
-when one honest authority lags and the Byzantine one signs both bulletins. Uniqueness
-that does not rely on the log needs $N_a\ge4$ against one Byzantine authority, for
-example 3-of-4.
+Besides the common clock, Assumption~\ref{ass:board} makes three demands on the
+authorities. That an honest authority signs at most one bulletin per epoch is the rule
+it follows. That all honest authorities sign the same one is the hypothesis of
+Proposition~\ref{prop:board}(b), and by (a) uniqueness does not need it when
+$2t_a>N_a+f$. That the status does not depend on the network stays an assumption, and
+uniqueness does not replace it: if the honest authorities that sign have read a stale
+prefix, the only valid bulletin carries the stale status. The log of \cite{Fluid04}
+lets an entry reach different honest parties up to $\Delta$ apart, and the network may
+decide who is late; in the scenario of §\ref{sec:sim} the stale bulletin is the only
+valid one in 10 of 32 behaviours and starts the epoch with $k=4$ instead of 5.
+Theorem~\ref{thm:invariance} and Corollary~\ref{cor:downgrade} therefore rest on the
+third demand: the prefix of an epoch must be fixed in advance (a log position, say)
+and signed only when every honest authority holds it, for instance $\Delta$ after one
+honest authority holds all of it. This is a choice of the deployment. The prototype
+keeps the 2-of-3 board of version 0.2. By (a) and (d) it gives unique bulletins against
+one Byzantine authority only while the honest authorities share the log prefix;
+§\ref{sec:sim} shows two parties that start one epoch with thresholds 5 and 4 when one
+honest authority lags and the Byzantine one signs both bulletins. Uniqueness that does
+not rely on the log, together with existence, needs $N_a\ge3f+1$, that is $N_a\ge4$
+against one Byzantine authority, for example 3-of-4.
 \end{remark}
 
 \subsection{The threshold rule}
@@ -1040,8 +1061,9 @@ for every weight vector.
 We go through the proof of Theorem~\ref{thm:cca} and name what changes.
 \begin{itemize}
   \item \emph{$G_1$.} The simulation returns $\bot$ if the format is wrong or
-        $W-w(U)<k$, as the real oracle does. The context contains $w$, so
-        $\mathsf E(\ctx,m)$ is a function of $\ctx$ and $m$ alone, as the proof uses.
+        $W-w(U)<k$, as the real oracle does. The context determines $w$ (it contains
+        $w$ unless $w=\mathbf 1$), so $\mathsf E(\ctx,m)$ is a function of $\ctx$ and
+        $m$ alone, as the proof uses.
   \item \emph{An unqueried candidate verifies.} The candidates of one query are the
         interpolations for $J\in\cM_k(A)$. By Lemma~\ref{lem:decoder}(b) there are at
         most $\binom{n}{\lfloor n/2\rfloor}$ of them, whatever $k$, $U$ and $w$, so the
@@ -1148,9 +1170,12 @@ tolerate any single one except the isogeny slot, which carries two shares. Over 
 64 unavailable sets the weights never refuse an epoch that unit weights start at
 $\tau^*=2$ or $3$. At $\tau^*=1$ they do once: when every family except sntrup761 is
 unavailable, unit weights start with $k=1$ on sntrup761 alone, which carries no share
-under $w$. The advantage holds while nothing is broken. Once ML-KEM is announced
-broken both vectors need $k=4$ at $\tau^*=2$ and $k=6$ at $\tau^*=3$, because $w$
-stays fixed while the surviving families change.
+under $w$. After one announced break the advantage shrinks, because $w$ stays fixed
+while the surviving families change. The weights keep a lower threshold after a break
+of sntrup761, which carries no share, at both depths, and after a break of HQC or
+Classic McEliece at $\tau^*=2$; after every other single break the two thresholds
+coincide (with ML-KEM broken, $k=4$ at $\tau^*=2$ and $k=6$ at $\tau^*=3$). In no
+single-break case do the weights start fewer of the 64 unavailable sets.
 \end{remark}
 
 \begin{remark}[Choosing the weights]\label{rem:choose}
@@ -1158,7 +1183,8 @@ The weights $(1,1,0,1,1,2)$ are twice an optimal fractional matching of the kill
 sets, the allocation of the game in \cite{HNDL02}: one discovery breaks at most a
 third of the shares instead of a half, two discoveries at most two thirds instead of
 five sixths ($\cov_1=2$ and $\cov_2=4$ of $6$, against $3$ and $5$). sntrup761 can be
-left out at no cost, because its kill set contains that of FrodoKEM: moving weight
+left out at no cost in coverage, because its kill set contains that of FrodoKEM:
+moving weight
 from sntrup761 to FrodoKEM never raises the weight that a set of discoveries breaks.
 In this portfolio one allocation is optimal at every depth;
 \cite[Proposition ``No allocation fits every depth'']{HNDL02} gives a portfolio in
@@ -1232,12 +1258,17 @@ vectors are in the repository under \texttt{rhei/check/kat/}.
         shares and find it. 22 modified and 9 malformed weighted ciphertexts are
         rejected under four availability sets, and so are four other weight vectors
         and a unit-weight ciphertext. A failing family of weight 2 is absorbed by the
-        chosen-ciphertext variant, and the core absorbs a corrupted block of it. Unit
-        weights reproduce the ciphertexts and keys of version 0.2 byte for byte,
-        compared through a digest computed with the code of version 0.2.
-  \item Correction 9: the core tolerates a short body and rejects six malformed
-        ciphertexts; the thresholds $0$ and $n+1$ and seven invalid weight vectors are
-        refused.
+        chosen-ciphertext variant, and the core absorbs a corrupted block of it. The
+        numbers of Table~\ref{tab:avail}, of Remark~\ref{rem:tradeoff} and of the open
+        problem ``Weights per epoch'' are asserted there.
+  \item Corrections 9 and 10: the core tolerates a short body and rejects six
+        malformed ciphertexts; the thresholds $0$ and $n+1$ and seven invalid weight
+        vectors are refused; intact chosen-ciphertext ciphertexts whose parts are lists
+        or a tuple are accepted.
+  \item Byte identity (\texttt{check/weighted\_rules.py}): with unit weights the
+        ciphertexts and keys of both variants equal those of version 0.2, compared
+        through a digest computed with the code of version 0.2 (ML-KEM real, the other
+        families ideal, randomness fixed).
   \item Weighted rule (\texttt{check/weighted\_rules.py}): it equals a brute-force
         search on all kill-set configurations with up to three families and three
         discoveries, empty kill sets included, with weights up to 3 (up to 2 for three
@@ -1338,8 +1369,12 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
         note assumes, and an adversary that records only part of a ciphertext.
   \item \textbf{Weights per epoch.} The prototype keeps $w$ fixed. Recomputing it from
         the families that survive the announced breaks, as the allocation of
-        \cite{HNDL02} does, would make $w$ part of the policy $\pi(B_x,F_x)$; whether
-        this keeps the advantage of Table~\ref{tab:avail} after a break is open.
+        \cite{HNDL02} does, helps in the example: after ML-KEM is announced broken,
+        $w'=(0,2,0,1,1,2)$, twice an optimal fractional matching of the kill sets of
+        the surviving families, needs $k=3$ at $\tau^*=2$ and $k=5$ at $\tau^*=3$,
+        against $4$ and $6$ for the fixed weights. Open: how the parties agree on $w$
+        in every epoch; it would become part of the policy $\pi(B_x,F_x)$, so that
+        Theorem~\ref{thm:invariance} covers it.
   \item \textbf{A meaningful learning problem.} Tuning $\tau^*$ from disclosure
         delays.
   \item \textbf{Dual-ring core.} A problem that encodes one secret in two
@@ -1388,7 +1423,7 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
 
 \bibitem{HKNRR05} D.~Harnik, J.~Kilian, M.~Naor, O.~Reingold, A.~Rosen. On robust combiners for oblivious transfer and other primitives. \emph{EUROCRYPT}, 2005.
 
-\bibitem{HNDL02} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity under a recording budget and families that break over time. Version 0.2, 2026.
+\bibitem{HNDL02} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity under a recording budget and families that break over time. Version 0.2.1, 2026.
 
 \bibitem{HQCKAT} HQC team. Known answer tests, file \texttt{kats/ref/hqc-3/PQCkemKAT\_4602.rsp}. \texttt{gitlab.com/pqc-hqc/hqc}, commit \texttt{161cd4f}.
 
