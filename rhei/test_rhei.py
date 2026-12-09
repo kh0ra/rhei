@@ -149,7 +149,7 @@ section("6. 600 epochs: discoveries, deprecation, network adversary")
 T = 600
 PUBLIC_DISCOVERIES = {150: "module/cyclic-structure", 420: "quasi-cyclic-code"}
 DEPRECATIONS = {300: names.index("Classic-McEliece-460896")}
-SECRET_PAPER = {1: "quasi-cyclic-code", 500: "NTRU-Prime-structure"}
+SECRET_PAPER = {1: "quasi-cyclic-code", 425: "NTRU-Prime-structure"}
 SECRET_LATTICE = {1: "quasi-cyclic-code", 425: "generic-lattice"}
 
 def public_status(x):
