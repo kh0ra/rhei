@@ -1,5 +1,5 @@
 % !TEX program = xelatex
-% Fluid Layered Key Establishment, formal model v0.5.1 (English)
+% Fluid Layered Key Establishment, formal model v0.5.2 (English)
 \documentclass[11pt,a4paper]{article}
 
 \usepackage{iftex}
@@ -55,7 +55,7 @@
 \title{Fluid Layered Key Establishment\\[4pt]
 \large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
 \author{Baturalp Güvenç}
-\date{Version 0.5.1, 9 December 2026\\[2pt]
+\date{Version 0.5.2, 9 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use.}
 
 \begin{document}
@@ -67,9 +67,10 @@ Two parties maintain a key chain that is refreshed every epoch. Each key combine
 the XOR of shares carried over mutually independent channels (network paths bound
 to different public-key families, and hubs with pre-shared one-time pads) with a
 state carried over from earlier epochs. The main result (Theorem~\ref{thm:main}):
-if, in one of the last $c+1$ epochs, a single share stayed out of the adversary's
-view, the secret part of the key is uniform and independent of that view, and no
-later computing power can undo this. Version 0.2 proved every statement left as a
+if, in one of the last $c+1$ epochs, the parties were authenticated and a single share
+stayed out of the adversary's view, and if since then no endpoint was compromised and
+the two parties completed their exchanges with each other, the secret part of the key
+is uniform and independent of that view, and no later computing power can undo this. Version 0.2 proved every statement left as a
 sketch in v0.1: computational realisation and everlasting secrecy
 (§\ref{sec:realize}), share integrity and agreement (§\ref{sec:integrity}), a
 tight bound between robustness and secrecy (§\ref{sec:tradeoff}), two-source
@@ -89,6 +90,79 @@ listed separately in §\ref{sec:limits}.
 % =====================================================================
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.5.1 $\to$ v0.5.2}
+
+A second independent review, of the changes of version 0.5.1, found two more errors,
+both older than version 0.5, and a number of smaller points.
+
+\paragraph{Correction 17 (two confirmation values under one state).}
+Theorem~\ref{thm:main} let the adversary impersonate parties in other epochs, and its
+proof kept ``the'' confirmation value of an epoch fixed with one adjustment. But each
+party writes its own confirmation value to the log, and an epoch can be attempted
+more than once. The pad of a confirmation value comes from the state. If two
+confirmation values of an epoch between the witness epoch $x$ and the target $e$ are
+computed from the same state and from different shares that the adversary knows,
+their XOR is free of the pad and is a hash relation on the state; the secret part of
+the target key is then not independent of the view of an unbounded adversary. This
+happens when an adversary with a signing key stolen before $x$ takes the place of each
+party towards the other, and when an exchange is repeated after a party has written
+its confirmation value. The theorem now assumes that the epochs $x,\dots,e$ are agreed
+(Definition~\ref{def:agreed}), and Remark~\ref{rem:agreed} shows that the assumption
+is needed: \texttt{check/view\_scope.py} finds the target key uniform in all 3\,200
+views when the target epoch is agreed, and not uniform in 301\,056 of 345\,984 views
+with two different confirmation values. What leaks is a hash relation; it says nothing
+to a bounded adversary in the random oracle model, but the theorem is
+information-theoretic. Changed: the statement of Theorem~\ref{thm:main}, and with it
+every statement that assumes its conditions (Theorems~\ref{thm:comp}
+and~\ref{thm:everlasting}, Corollaries~\ref{cor:props}, \ref{cor:threshold}
+and~\ref{cor:ramp}), and the abstract. No scenario result changed. The error is as old
+as the confirmation value that contains a hash of the key (Correction~5).
+
+\paragraph{Correction 18 (what the delivery audit detects).}
+The hub commits to what it sends, so a hub that modifies, replaces or garbles the
+share before it commits always passes the audit of Construction~\ref{con:audit}. This
+was so before Correction~13 as well, when the commitment was made to the share after
+the modification. The receipt is not authenticated either: the receiver, or the
+network between hub and receiver, can produce a mismatch, so a mismatch is not a proof
+against the hub. The text called the audit a binary fraud proof for faulty relaying,
+and Proposition~\ref{prop:bond} spoke of every persistently cheating hub. The
+construction and the proposition now state their scope: the audit detects a hub whose
+commitment differs from what it delivered, and the bound on the bond is for that
+fault. A hub that modifies a share is caught by the tag at the receiver
+(Theorem~\ref{thm:integrity}). Changed: Construction~\ref{con:audit},
+Proposition~\ref{prop:bond} and the scenario table. The audit scenario now also
+asserts that a hub which modifies the share passes the audit while its epoch aborts on
+the tag.
+
+\paragraph{Other findings of the second review.} None of these is an error in a
+statement.
+\emph{Adaptive choices.} The witness share $h$ in the proof of Theorem~\ref{thm:main}
+and the leak set in the proof of Corollary~\ref{cor:threshold} depend on choices of
+the adversary; both proofs now say why the map is well defined, as the proof of
+Corollary~\ref{cor:ramp}(b) already did. The proof of Corollary~\ref{cor:threshold} now
+shifts the component by the whole change that the map makes, the adjustments of the
+pad coordinates included.
+\emph{Wording.} Definition~\ref{def:view} said that the pad never leaves the endpoints;
+it does in an endpoint compromise, and the definition says so. The proof of
+Theorem~\ref{thm:main} said that $F^x$ changes only on the $\Khat$ coordinates, and
+its step on exposed states did not name the key $K^y$. Correction~12 said that the
+wording of the two corollaries did not change; Correction~14 changed both in the same
+release.
+\emph{Variants and hubs.} In the threshold and ramp variants both parties share over
+every channel, but a hub relays from $A$ to $B$ only; Corollary~\ref{cor:threshold} now
+says that a relay in the other direction is not specified.
+\emph{Rate remark.} Remark~\ref{rem:rate} now restates the agreement requirement of
+the cited theorem, defines $w$ as the largest traffic of a channel, gives the reason
+why the proof of Corollary~\ref{cor:ramp}(b) covers one sender, and names the block
+length. The ramp chain scenario computes the two fractions from the parameters; the
+notes of version 0.5.1 said that it checks them.
+\emph{Counts.} The 684 cases of the ramp check are choices of $k-r+1$ modified shares
+among $k$ delivered ones, not sets of delivered shares.
+\emph{Reference implementation.} Entries of the adversary that name a path or a hub
+that does not exist were ignored and are refused now; the threshold variant refuses
+$t>N$ as invalid parameters where it reported missing shares; a family that is not
+named by a string is refused.
 
 \subsection*{v0.5 $\to$ v0.5.1}
 
@@ -111,7 +185,7 @@ view the posterior of $\Khat^2$ is uniform in all 215\,040 views; with the whole
 $K^1=(\Khat^1,G^1)$ in the view it is not uniform in 336\,528 of 389\,440 views.
 Changed: the statement of Definition~\ref{def:view}. The wording of
 Theorems~\ref{thm:main}, \ref{thm:comp} and~\ref{thm:everlasting} and of
-Corollaries~\ref{cor:threshold} and~\ref{cor:ramp} did not change, but they refer to
+Corollaries~\ref{cor:threshold} and~\ref{cor:ramp} did not change because of this correction, but they refer to
 the view and are now claimed for the narrower one. No scenario result changed.
 
 \paragraph{Correction 13 (the audit digest was a hash of a plaintext hub share).}
@@ -153,7 +227,7 @@ the confirmation pad; the two-way construction of this paper reaches at most
 $(\ell-|G|)/(2\ell)$ of the bound, $0.4$ at the reference parameters, before extensions
 and tags; hubs enter the bound as channels. Changed: Remark~\ref{rem:rate}, its title
 and its status, the abstract and the notes of v0.5. No theorem statement and no
-scenario result changed; the ramp chain scenario now also checks the two fractions.
+scenario result changed; the ramp chain scenario now also computes the two fractions from the parameters.
 
 \paragraph{Correction 16 (encoding of hash inputs in the reference implementation).}
 The hash function \texttt{h} of \texttt{fluid\_proto.py} concatenated its parts with no
@@ -585,8 +659,16 @@ $\View_\cA$: all values on leaking channels; all ciphertexts visible on the
 network; all log entries (including each epoch's confirmation value $C^x$);
 everything exposed by Definition~\ref{def:compromise}; the secret parts
 $\Khat^{e'}$ of keys revealed through application use (for $e'$ other than the
-target epoch); and the adversary's own randomness. The pad $G^{e'}$ never leaves the
-endpoints: it is used only inside $C^{e'}$ and is not handed to the application.
+target epoch); and the adversary's own randomness. The pad $G^{e'}$ is never published
+and never handed to the application: it is used only inside $C^{e'}$. It enters the
+view only through an endpoint compromise (Definition~\ref{def:compromise}(a)).
+\end{definition}
+
+\begin{definition}[Agreed epochs]\label{def:agreed}
+The epochs $x,\dots,e$ are \emph{agreed} if both parties hold the same state at the
+start of epoch $x$ and, in every epoch $y$ with $x\le y\le e$, they complete exactly one
+exchange, with each other and with the same shares on both sides, and the log holds no
+confirmation value for epoch $y$ other than the common value of that exchange.
 \end{definition}
 
 % =====================================================================
@@ -664,16 +746,22 @@ Fix $e\ge1$ and an honest party $P\in\{A,B\}$. Suppose there is an $x$ with
 \begin{enumerate}[label=(\roman*)]
   \item $\max(1,e-c)\le x\le e$;
   \item $\neg T(x)$;
-  \item no $y\in E$ with $x<y\le e$.
+  \item no $y\in E$ with $x<y\le e$;
+  \item the epochs $x,\dots,e$ are agreed (Definition~\ref{def:agreed}).
 \end{enumerate}
 Then the secret part $\Khat^e_P$ of $P$'s key is uniform and independent of
-$\View_\cA$. The adversary may be active during sessions (dropping messages,
-impersonating parties in other epochs) and unbounded afterwards.
+$\View_\cA$. The adversary may be active as far as (ii) and (iv) allow, for instance by
+dropping messages or by impersonating a party after epoch $e$, and it may be unbounded
+afterwards.
 \end{theorem}
 
 \begin{proof}
-By $\neg T(x)$, $x\notin E$, $\Auth(x)$ holds, and at least one share $h$ of epoch
-$x$ travelled over a non-leaking channel. Let $t:=e-x\in[0,c]$. For each
+By $\neg T(x)$, $x\notin E$, $\Auth(x)$ holds, and at least one share of epoch
+$x$ travelled over a non-leaking channel. Let $h$ be the share on the non-leaking
+channel with the smallest index (on a path, the one that $A$ sent). The leak set of
+epoch $x$ is a function of the view and of the adversary's randomness, so the outcome
+that $\sigma_\delta$ produces below has the same leak set and the same $h$; the map is
+well defined although the adversary chooses adaptively what leaks. Let $t:=e-x\in[0,c]$. For each
 $\delta\in\bits{|\Khat|}$, let $\sigma_\delta$ be the map that places $\delta$ on
 the $\Khat$ coordinates and XORs it into block $t$ of $h$. If $h$ is a hub share,
 $\sigma_\delta$ also adjusts that hub's epoch-$x$ pads so that the network
@@ -696,14 +784,21 @@ interaction the whole view stays the same. In detail:
         The pads are not in the view: $\Gamma_j(x)$ is false, and
         by Definition~\ref{def:compromise}(b) a compromise before $x$ that exposed
         the pads would have made $\Gamma_j(x)$ true.
-  \item $F^x$ changes only in block $t$ and only on the $\Khat$ coordinates. By
-        Corollary~\ref{cor:disjoint} this block appears only in the key $K^e$ and
+  \item $F^x$ changes in block $t$ on the $\Khat$ coordinates and, through the
+        adjustments $d_s$ introduced below, on the $G$ coordinates of the blocks
+        $s\le t$. By Corollary~\ref{cor:disjoint} block $t$ appears only in the key $K^e$ and
         in the states $R^y$ with $x\le y<e$; for $e'\ne e$, $\Khat^{e'}$ does not
         change, so the secret parts revealed through application use stay the
-        same. Confirmation values: if $y<x$ or $y>e$, no input of $C^y$
-        changes. For $y=x+s$ ($0\le s\le t$), $G^y$ contains the $G$ coordinates
+        same. Confirmation values: if $y<x$ or $y>e$, no input of a confirmation value
+        of epoch $y$ changes, whoever computes it and however often. For $y=x+s$ ($0\le s\le t$), $G^y$ contains the $G$ coordinates
         of block $s$ of $h$ (Lemma~\ref{lem:expand}). $\sigma_\delta$ adds to these
-        coordinates an adjustment $d_s$ that keeps $C^y$ fixed. $C^{x+s}$ depends
+        coordinates an adjustment $d_s$ that keeps $C^y$ fixed. By (iv) both parties
+        compute this value from the same shares and the same state, before and after
+        the map, and the log holds no other confirmation value for epoch $y$; so one
+        adjustment keeps every confirmation value of the epoch fixed. Hypothesis (iv)
+        is about equalities between the parties and about which exchanges took place;
+        the map changes a share that both parties hold and nothing that the adversary
+        sees, so (iv) holds for the new outcome too. $C^{x+s}$ depends
         only on block $s$ and (through the state) on blocks with larger index, so
         the adjustments are computed in the order $s=t,t-1,\dots,0$ and each $d_s$
         depends only on adjustments with larger index. The system is triangular,
@@ -712,14 +807,16 @@ interaction the whole view stays the same. In detail:
         adjustments appear nowhere else.
   \item States exposed for $y\in E$: by (iii) either $y<x$ or $y>e$. If $y<x$, what
         is exposed depends only on epochs before $x$. If $y>e$, then $y-1\ge x+t$,
-        and by Lemma~\ref{lem:expand} the states $R^{y-1}$ and $R^{y}$ contain only
-        blocks of $F^x$ with index larger than $t$: neither the shifted block $t$ nor
-        the adjusted $G$ coordinates of the blocks $s\le t$ occur in them. The pads and ephemeral keys of epoch $x$ were erased
+        and by Lemma~\ref{lem:expand} the states $R^{y-1}$ and $R^{y}$ and the key
+        $K^y$ contain only blocks of $F^x$ with index larger than $t$: neither the
+        shifted block $t$ nor the adjusted $G$ coordinates of the blocks $s\le t$ occur
+        in them, and the shares of epoch $y$ are fresh. The pads and ephemeral keys of epoch $x$ were erased
         (Requirement~\ref{req:erase}).
-  \item By $\Auth(x)$ there is no impersonation in epoch $x$. Even if the adversary
-        impersonates a party in other epochs, the honest party's messages (fresh
-        shares, tags, confirmation values) either do not depend on the shifted
-        coordinates of $h$ or stay unchanged through the adjustment above.
+  \item By $\Auth(x)$ there is no impersonation in epoch $x$, and by (iv) none that
+        reaches a confirmation value in the epochs up to $e$. In the epochs after $e$
+        the adversary may impersonate a party: what an honest party then sends (fresh
+        shares, tags, confirmation values) depends on $F^x$ only through blocks with
+        index larger than $t$, which the map does not change.
 \end{itemize}
 
 \emph{(b) The key shifts by exactly $\delta$.} $P$'s chain update is linear. Values
@@ -756,9 +853,11 @@ A necessary condition for any information about $\Khat^e_P$ is
   \item \textbf{Forward secrecy.} Compromises after $e$ do not expose $\Khat^e$.
   \item \textbf{Post-compromise recovery.} From the first $x$ after $y\in E$ with
         $\neg T(x)$, and absent a new compromise, every key with $x\le e\le x+c$ is
-        secret. By Definition~\ref{def:compromise} this $x$ requires $\Auth(x)$ (the
-        stolen signing key has been revoked, or the adversary stayed passive in
-        that epoch), and until pads are re-established the witness must come from
+        secret as long as the epochs from $x$ to $e$ are agreed
+        (Definition~\ref{def:agreed}). By Definition~\ref{def:compromise} this $x$
+        requires $\Auth(x)$, and agreement requires that the adversary impersonates no
+        party up to $e$ (the stolen signing key has been revoked, or the adversary
+        stays passive in these epochs), and until pads are re-established the witness must come from
         a path.
   \item \textbf{Hubs alone are not enough.} If a single path does not leak in an
         epoch, collusion of all hubs does not make it a full-leak epoch.
@@ -789,6 +888,30 @@ chains with $c=1$ and two epochs (one hidden share in epoch~1, a full leak in
 epoch~2): with $\Khat^1$ in the view the posterior of $\Khat^2$ is uniform in all
 215\,040 views, and with the whole key $K^1=(\Khat^1,G^1)$ in the view it is not
 uniform in 336\,528 of 389\,440 views (Correction~12).
+\end{remark}
+
+\begin{remark}[Why the epochs must be agreed]\label{rem:agreed}\status{Tested}
+Hypothesis (iv) cannot be dropped. The pad of a confirmation value comes from the
+state: $G^y$ consists of the $G$ coordinates of the fresh block $0$ plus those of
+$R^{y-1}_1$. If two confirmation values are computed from the same state $R^{y-1}$ but
+from different fresh material that the adversary knows, their XOR is free of the pad:
+it is a known string plus the XOR of two hashes, each of an input that differs from
+the unknown secret part and state by known amounts. An unbounded adversary can test
+candidates for the hidden blocks against this value, so $\Khat^e$ is no longer
+independent of the view. This happens in two ways. (1)~An adversary that holds a
+signing key stolen before $x$ takes the place of each party towards the other in an
+epoch $y$ with $x<y\le e$, and both parties write a confirmation value. (2)~A party
+writes its confirmation value, the exchange then fails, for instance because the
+adversary drops the messages of the other party, and the epoch is repeated with the
+old state, as the state machine of §\ref{sec:protocol} prescribes; if the fresh
+material of both attempts leaks, the two values have this form. In both cases what
+leaks is a hash relation. It says nothing to a bounded adversary in the random oracle
+model, but the statement of the theorem is information-theoretic and does not hold.
+\texttt{check/view\_scope.py} enumerates the toy chain with two confirmation values in
+the target epoch: with the same fresh material the target key is uniform in all
+3\,200 views; with different material it is not uniform in 301\,056 of 345\,984 views.
+Version 0.5.1 and the versions before it stated the theorem without (iv)
+(Correction~17).
 \end{remark}
 
 % =====================================================================
@@ -989,14 +1112,22 @@ channels leak in epoch $x$''. If every channel is authenticated on its own, so t
 delivered share is accepted or rejected without the help of any other channel, as
 Theorem~\ref{thm:tradeoff} assumes, the protocol tolerates the loss of $N-t$ channels.
 Construction~\ref{con:shareauth} does not authenticate the hub shares in this way: once
-a path is lost, no hub tag can be verified.
+a path is lost, no hub tag can be verified. Both parties share over every channel, so
+the variant also needs channels that carry shares in both directions; a hub of
+Construction~\ref{con:chain} relays from $A$ to $B$ only, and a relay in the other
+direction is not specified.
 \end{corollary}
 \begin{proof}
 In the proof of Theorem~\ref{thm:main} take the shared component $U$ instead of
-$h$. For the set $S$ of leaking channels, $|S|\le t-1$. There is a polynomial
-$\Delta$ of degree at most $t-1$ with $\Delta(0)=\delta$ and $\Delta|_S=0$
-(interpolation). Shifting the sharing polynomial by $\Delta$ preserves the measure,
-leaves the shares in $S$ unchanged and shifts $U$ by $\delta$. The changed shares
+$h$. For the set $S$ of leaking channels, $|S|\le t-1$. For every value $v$ there is a polynomial
+$\Delta$ of degree at most $t-1$ with $\Delta(0)=v$ and $\Delta|_S=0$ (interpolation).
+Shifting the sharing polynomial by $\Delta$ preserves the measure, leaves the shares in
+$S$ unchanged and shifts $U$ by $v$. Take for $v$ the whole change that $\sigma_\delta$
+makes in Theorem~\ref{thm:main}: $\delta$ on the $\Khat$ coordinates of block $t$ and
+the adjustments $d_s$ on the $G$ coordinates of the blocks $s\le t$; this is the proof
+of Corollary~\ref{cor:ramp}(b) with $u=1$ and $r=t$. The set $S$ may depend on adaptive
+choices of the adversary; the shifted outcome has the same view and therefore the same
+$S$, so the map is well defined. The changed shares
 are on non-leaking channels; at hubs the pads are adjusted. The rest is unchanged.
 Loss tolerance: any $t$ delivered and accepted shares determine the component by
 interpolation, as in the sufficiency part of Theorem~\ref{thm:tradeoff}. In
@@ -1092,8 +1223,9 @@ view, without the confirmation values, in 3\,600 random adversary structures wit
 five epochs, $c\le3$ and $N\le6$ (6\,677 cases in which the condition holds). It checks the detection claim of (a)
 exhaustively over $\mathrm{GF}(4)$ and $\mathrm{GF}(8)$ (9 parameter sets): all
 354\,165 modifications of at least one and at most $k-r$ of $k$ delivered shares,
-several shares at once included, are detected, and for each of the 684 sets of $k-r+1$
-delivered shares exactly $q-1$ modifications are accepted, so the bound $k-r$ is
+several shares at once included, are detected, and for each of the 684 choices of
+$k-r+1$ modified shares among $k$ delivered ones exactly $q-1$ modifications are
+accepted, so the bound $k-r$ is
 tight. On the implementation over $\mathrm{GF}(2^8)$, 1\,572 of 1\,572 such
 modifications are rejected and 28 modifications of $k-r+1$ shares are accepted. It
 checks the step from one sharing to $F^x$ in (c) exhaustively over $\mathrm{GF}(4)$
@@ -1106,10 +1238,12 @@ abstract authenticated channels.
 \begin{remark}[Rate of the chain]\label{rem:rate}
 \status{Proved: the comparison; Known: the bound and its one-sender construction \cite{HNDL01}}
 Measure key lengths and the traffic $w$ of a channel per epoch in the same unit; $w$
-counts everything the channel carries in the epoch, in both directions. Call an epoch
+counts everything a channel carries in the epoch, in both directions; if channels carry
+different amounts, $w$ is the largest of them. Call an epoch
 \emph{within design} if at most $\lambda$ channels leak in it. Theorem~5.4(i) of
-\cite{HNDL01} proves: if at most $\delta$ channels are silenced and every key of
-$\ell_s$ bits must be uniform given the view and all other keys whenever one of the
+\cite{HNDL01} proves, for schemes without a secret shared before the first epoch: if
+the parties must agree on every key whenever at most $\delta$ channels are silenced,
+and every key of $\ell_s$ bits must be uniform given the view and all other keys whenever one of the
 epochs $\max(1,e-c),\dots,e$ is within design, then
 \[
   \ell_s\,(c+1)\;\le\;w\cdot\max(0,\,N-\delta-\lambda).
@@ -1129,10 +1263,10 @@ $F^x$. A channel carries one share, $w=(c+1)\ell/u$, and the bound reads
 $\ell_s\le\ell$. Without a confirmation value this is the construction of
 \cite[Theorem~5.4(ii)]{HNDL01}, stated there for one symbol per channel, and it meets
 the bound with equality. With the confirmation value, the proof of
-Corollary~\ref{cor:ramp}(b) applies to one sender unchanged; $|G|$ of the $\ell$ bits
+Corollary~\ref{cor:ramp}(b) applies to one sender unchanged, since it shifts the
+component of one party only and one sender needs no extensions or tags; $|G|$ of the $\ell$ bits
 of every block are spent on the pad and the chain delivers $\ell_s=\ell-|G|$, the
-fraction $(\ell-|G|)/\ell$ of the bound: $0.8$ for the 64 and 16 bytes of the reference
-implementation. In this form the shift register costs nothing beyond the bound but the
+fraction $(\ell-|G|)/\ell$ of the bound: $0.8$ for $\ell=80$ and $|G|=16$ bytes, the values of the reference implementation. In this form the shift register costs nothing beyond the bound but the
 confirmation pad, and tolerating $c$ lost epochs costs the factor $c+1$, which by the
 bound no scheme avoids. The threshold variant ($u=1$) meets the bound in this sense
 only at $\lambda=N-\delta-1$, and the XOR design only at $\delta=0$, $\lambda=N-1$.
@@ -1150,9 +1284,10 @@ extensions and tags of Construction~\ref{con:shareauth} lower the fraction furth
 With $m$ hubs every path share of $A$ carries $m|\kappa|$ more bits, where $|\kappa|$ is
 the length of one MAC key (32 bytes in the reference implementation), and every hub
 message carries a tag (16 bytes). On a path $w\ge2(c+1)\ell/u+m|\kappa|$, and the
-fraction is at most $(c+1)(\ell-|G|)\,/\,(2(c+1)\ell+u\,m\,|\kappa|)$. So the
-construction of this paper is not optimal in rate; version 0.5 said that it was
-(Correction~15).
+fraction is at most $(c+1)(\ell-|G|)\,/\,(2(c+1)\ell+u\,m\,|\kappa|)$. A hub carries one share and a tag,
+less than a path; the comparison here is with the bound for the largest traffic $w$,
+which is coarse for the hub layer. So the construction of this paper is not optimal in
+rate; version 0.5 said that it was (Correction~15).
 \end{remark}
 
 % =====================================================================
@@ -1351,8 +1486,8 @@ Apply Theorem~\ref{thm:everlasting} to the pair $(A,j)$.
 
 Leviathan's Proof of Gradient \cite{Leviathan} combines bonds, random replay audits
 and slashing. Transferred to the hub layer it solves identity multiplication (each
-identity needs a bond) and faulty relaying (a binary fraud proof); it does not solve
-covert collusion.
+identity needs a bond) and, as far as the audit of Construction~\ref{con:audit}
+detects it, faulty relaying; it does not solve covert collusion.
 
 \begin{construction}[Delivery audit]\label{con:audit}
 A hub posts a bond $\mathsf{B}$ and, for each relay, writes to the log a digest of the
@@ -1364,14 +1499,22 @@ from the share $u^x_j$: the ciphertext is on the network and already in the view
 (Definition~\ref{def:view}), so its digest adds nothing to the view, whereas a
 deterministic digest of the share in the log would let an unbounded adversary test
 candidate shares, as with the commitments of Remark~\ref{rem:betrayal-limits}(3), and
-an honest hub could no longer be an information-theoretic witness.
+an honest hub could no longer be an information-theoretic witness. The audit detects
+one fault only: a hub whose commitment differs from what it delivered, or that
+delivered nothing. A hub that modifies the share before it commits passes the audit;
+it is caught by the tag at the receiver (Theorem~\ref{thm:integrity}), which convinces
+the receiver and no one else. The receipt is not authenticated: the receiver, or the
+network between hub and receiver, can produce a mismatch, so a mismatch is not a proof
+against the hub. A receipt signed by the hub would make it one; this is not specified.
 \end{construction}
 
 \begin{proposition}[Break-even bond]\label{prop:bond}\status{Proved; Tested}
 With reward $r$ per round, independent audit probability $p$ and the whole bond
-slashed on detection, a persistently cheating hub has non-positive expected profit
-if and only if $\mathsf{B}\ge r(1-p)/p$. If cheating has external value $V$,
-replace $r$ by $r+V$.
+slashed on detection, a hub that in every round commits to one ciphertext and delivers
+another, or nothing, has non-positive expected profit if and only if
+$\mathsf{B}\ge r(1-p)/p$. If cheating has external value $V$, replace $r$ by $r+V$. The
+proposition does not cover faults that the audit does not detect
+(Construction~\ref{con:audit}).
 \end{proposition}
 \begin{proof}
 The number of rounds before detection is geometric with mean $(1-p)/p$. The
@@ -1594,7 +1737,7 @@ MAC key known, hub honest & No tag on the network; candidate share cannot be tes
 Passive state theft & One unrecorded path defeats the guess; if all leak, the guess is right \\
 Active impersonation & Log alarm and counter mismatch at the next exchange \\
 Threshold revocation (2 votes) & One vote is not enough; the second triggers withholding \\
-Delivery audit & The commitment is the digest of the ciphertext the receiver got; a mismatch slashes the bond \\
+Delivery audit & The commitment is the digest of the ciphertext the receiver got; a mismatch slashes the bond; a hub that modifies the share before committing passes the audit and is caught by the tag \\
 Recovery with $c=2$ & Open in the full-leak epoch; closed in the next \\
 Bit flip on a signed path & Signature rejects, state preserved \\
 Malformed signature (empty, truncated, wrong shape) & Verification rejects (Correction 8) \\
@@ -1687,6 +1830,16 @@ cannot be closed in principle or are outside this work.
         proved, and the joint-liability mechanism makes collusion costly under
         assumption (iv) (Theorem~\ref{thm:betrayal}). Open against multiparty
         collusion that outputs plaintext without revealing the key. \status{Open}
+  \item \textbf{Two confirmation values.} Theorem~\ref{thm:main} needs agreed epochs
+        (Definition~\ref{def:agreed}). An adversary that impersonates a party between
+        the witness epoch and the target, or that makes a party repeat an exchange
+        after it has written its confirmation value, obtains a hash relation on the
+        state (Remark~\ref{rem:agreed}). A rule that closes the chain after such a
+        failure would restore the statement at the price of availability; it is not
+        specified. \status{Open}
+  \item \textbf{Delivery audit.} The audit does not detect a hub that modifies a
+        share, and a mismatch is not a proof against the hub; a receipt signed by the
+        hub would be needed (Construction~\ref{con:audit}). \status{Open}
   \item \textbf{Real KEM.} Five path families of the reference implementation are
         real KEMs: ML-KEM, validated against official vectors, and FrodoKEM,
         sntrup761, HQC and Classic McEliece through liboqs. None of them is
@@ -1741,7 +1894,7 @@ applications. \emph{CRYPTO}, 2021.
 sharing. \emph{CRYPTO}, 1995.
 
 \bibitem{HNDL01} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity
-under a recording budget and families that break over time. Version 0.2.2, 2026.
+under a recording budget and families that break over time. Version 0.2.3, 2026.
 
 \bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
 one-way functions. \emph{STOC}, 1989.

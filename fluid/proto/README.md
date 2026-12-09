@@ -1,4 +1,4 @@
-# Reference protocol (v0.5.1)
+# Reference protocol (v0.5.2)
 
 This is research code and is not for production use (it is not constant time and has no side-channel protection).
 
@@ -51,7 +51,8 @@ Adversary of the simulation: `recorded_paths`, `broken_families`, `hubs`, `tampe
 public key of a real path is replaced in transit). In the ramp harness
 (`run_epoch_ramp`) the `tamper` argument modifies shares in the A to B direction only.
 The delivery audit commits to the ciphertext a hub sends on, never to the share
-(Correction 13 of the paper), and `h` encodes every part with a type byte and its
+(Correction 13 of the paper); it does not detect a hub that modifies the share, which
+the tag catches (Correction 18), and `h` encodes every part with a type byte and its
 length (Correction 16).
 
 `run_epoch` returns the whole keys, confirmation pad included, and the fresh material,
