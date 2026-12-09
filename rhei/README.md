@@ -1,4 +1,4 @@
-# Rhei v0.3: a dialectic KEM with an adaptive threshold
+# Rhei v0.3.1: a dialectic KEM with an adaptive threshold
 
 RESEARCH CODE; not for production use (not constant time, no side-channel protection).
 
@@ -6,12 +6,15 @@ Version 0.3 adds optional share weights (a family may carry several shares or no
 the weighted threshold rule, and the conditions under which the authority board yields
 unique and existing bulletins. With the default unit weights the ciphertexts and keys
 are those of version 0.2, byte for byte.
-It also gives what can be said in the quantum random oracle model: a bound for the
-chosen-ciphertext variant with a fixed decoder, derived from a published theorem, which
-covers the decoder as specified only when no component can fail to decapsulate. The
-general case is open, and the bound is too weak to give a security level: with a
-192-bit shared secret among the unbroken components it is already empty at about 2^20
-queries of each kind.
+Version 0.3.1 extends what the paper says in the quantum random oracle model. There are
+two bounds for the chosen-ciphertext variant with a fixed decoder, derived from
+published theorems, and a bound for the decoder as specified that also holds when
+components can fail to decapsulate. All of them are for a finite set of contexts fixed
+in advance and for unit weights. With the mask function modelled as a random oracle the
+first term of the bounds is empty at realistic query counts; with the mask assumed to be
+pseudorandom the bounds give a security level (the paper's example: about
+2^-94 + 2^68.4 delta at 2^28 oracle queries of each kind and 2^20 decapsulation
+queries). The file names keep `v0_3`.
 
 | File | Contents |
 |---|---|
@@ -25,7 +28,7 @@ queries of each kind.
 | `check/weighted_rules.py` | Exhaustive check of the weighted threshold rule, the decoder over families, and byte identity of unit weights with v0.2 |
 | `check/cca_simulator.py` | Randomised check that CCA decapsulation can be simulated without secret keys |
 | `check/board_rules.py` | Exhaustive check of the board arithmetic (unique and existing bulletins, N >= 3f + 1) |
-| `check/qrom_decoder.py` | Compares the specified CCA decoder (every set of skipped components) with the fixed decoder of the quantum random oracle statement, with and without a failing component; evaluates the size of the bound |
+| `check/qrom_decoder.py` | Compares the specified CCA decoder (every set of skipped components) with the fixed decoder of the quantum random oracle statement, with and without a failing component; checks that a search with the secret keys opens every ciphertext on which the decoders differ, and that the shares determine the coefficients of the sharing; evaluates the size of the bounds |
 | `check/kat/` | Vector digests and their sources (`SOURCES.md`) |
 | `mlkem.py`, `hashsig.py` | Real ML-KEM (FIPS 203) and hash-based signatures |
 
