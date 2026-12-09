@@ -13,9 +13,11 @@ Numbers of definitions, constructions and results refer to the paper of the same
   channel in both modes.
 - Path messages are signed with the stateful hash-based signatures of hashsig.py when
   both parties have a signer; otherwise authentication (Definition 3.4) is assumed.
-  The signature covers (epoch, path, direction) and the plaintext share with its
-  extension, not the ephemeral public key and the ciphertext as messages M1 and M2 of
-  the paper do (Correction 10); signatures do not enter the adversary's view.
+  On a real path the receiver signs the ephemeral public key (message M1) and the
+  sender signs the ciphertext with the masked share (message M2), each bound to the
+  epoch, the path, the direction and the session identifier; on an ideal path the
+  sender signs the content of the channel. Signatures do not enter the adversary's
+  view (Correction 10).
   Hub shares carry the one-time MAC of Construction 5.4. The log (Assumption 3.5) is a
   local list.
 - The threshold and ramp variants (Corollaries 9.3 and 9.4) share the fresh material
@@ -119,18 +121,27 @@ class PathChannel:
         return hashlib.shake_256(b"path-mask" + K + epoch.to_bytes(8, "big")
                                  + idx.to_bytes(4, "big")).digest(n)
 
-    def send(self, epoch, payload):
+    def send(self, epoch, payload, signers=None, direction="", sid=""):
         fam = self.family_of(self.idx, epoch)
         recorded = (self.idx, epoch) in self.adv.recorded_paths
+        sender, receiver = signers or (None, None)
+        context = h("path", epoch, self.idx, direction, sid)
+        refusal = f"path {self.idx} signature invalid (epoch {epoch}, {direction})"
         kem = real_kem(fam)
         if kem is not None:
             ek, dk = kem.keygen()                               # receiver, fresh
+            if signers and not hashsig.verify(receiver.root, b"M1" + context + ek,
+                                              receiver.sign(b"M1" + context + ek)):
+                raise Abort(refusal)
             K, c = kem.encaps(ek)                               # sender
             wire = c + xor(payload, self._mask(K, epoch, self.idx, len(payload)))
+            proof = sender.sign(b"M2" + context + wire) if signers else None
             if (self.idx, epoch) in self.adv.modify:            # active adversary
                 wire = wire[:-1] + bytes([wire[-1] ^ 1])
             if recorded:
                 self.adv.view.append(("wire", self.idx, epoch, wire))
+            if signers and not hashsig.verify(sender.root, b"M2" + context + wire, proof):
+                raise Abort(refusal)
             clen = len(c)
             K2 = kem.decaps(dk, wire[:clen])                    # receiver
             del dk                                              # Requirement 3.6
@@ -138,8 +149,11 @@ class PathChannel:
             KEM_STATS["real"] += 1
         else:
             out = payload
+            proof = sender.sign(b"M2" + context + payload) if signers else None
             if (self.idx, epoch) in self.adv.modify:
                 out = bytes([out[0] ^ 1]) + out[1:]
+            if signers and not hashsig.verify(sender.root, b"M2" + context + out, proof):
+                raise Abort(refusal)
             KEM_STATS["ideal"] += 1
         if recorded and fam in self.adv.broken_families:
             self.adv.view.append(("path", self.idx, epoch, payload))
@@ -255,10 +269,7 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     signed = A.signer is not None and B.signer is not None
     for i, (ch, a, b, e) in enumerate(zip(paths, sA, sB, eks)):
         for sender, receiver, payload, d in ((A, B, a + e, "AB"), (B, A, b, "BA")):
-            sig = sender.signer.sign(h("path", x, i, d) + payload) if signed else None
-            got = ch.send(x, payload)
-            if signed and not hashsig.verify(sender.signer.root, h("path", x, i, d) + got, sig):
-                raise Abort(f"path {i} signature invalid (epoch {x}, {d})")
+            got = ch.send(x, payload, (sender.signer, receiver.signer) if signed else None, d, sid)
             if d == "AB":
                 got_sA.append(got[:width]); got_ek.append(got[width:])
             else:
@@ -357,17 +368,7 @@ def shamir_split(secret: bytes, t: int, n: int):
 
 def shamir_recover(pts: dict, t: int):
     """pts: {x: share}; recovers the value at x = 0 from any t points."""
-    xs = list(pts)[:t]
-    if len(xs) < t:
-        raise Abort(f"insufficient shares: {len(pts)} < {t}")
-    L = len(pts[xs[0]]); out = bytearray(L)
-    for xi in xs:
-        num = den = 1
-        for xj in xs:
-            if xj != xi: num = _gmul(num, xj); den = _gmul(den, xi ^ xj)
-        lam = _gmul(num, _ginv(den))
-        for k in range(L): out[k] ^= _gmul(pts[xi][k], lam)
-    return bytes(out)
+    return ramp_recover(pts, t, 1)[0]
 
 def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
     """N authenticated channels; each party shares its own component t-of-N.

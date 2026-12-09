@@ -14,7 +14,7 @@ RHEI_KILL_SETS = {"ML-KEM-768": {"generic-lattice", "module/cyclic-structure"},
 
 def setup(n=3, m=2, c=2, epochs=40):
     adv, log = Adversary(), Log()
-    fam = lambda i, x: FAMS[(i + x) % len(FAMS)]           # rotation (Definition 3.2)
+    fam = lambda i, x: FAMS[(i + x) % len(FAMS)]           # rotation (Definition 3.1)
     paths = [PathChannel(i, adv, fam) for i in range(n)]
     width = (c + 1) * ELL
     hubs = []
@@ -295,7 +295,7 @@ def t_real_liboqs():
     import hashsig
     before = dict(fp.KEM_STATS)
     A, B, paths, hubs, adv, log, _ = setup(n=len(LIBOQS_FAMILIES), m=1)
-    A.signer, B.signer = hashsig.Signer(4), hashsig.Signer(4)
+    A.signer, B.signer = hashsig.Signer(5), hashsig.Signer(5)
     for ch in paths:
         ch.family_of = lambda i, x: LIBOQS_FAMILIES[i]
     adv.recorded_paths |= {(i, x) for i in range(len(paths)) for x in range(1, 4)}
