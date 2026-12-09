@@ -478,6 +478,27 @@ def part_chain():
           f"of them; of the {tally['fails']} other cases {tally['dependent']} have a dependent key")
 
 
+def part_mac_key():
+    pairs = free = fixed = 0
+    for n in range(1, 9):
+        rows = {i: [gpow(i, j) for j in range(n)] for i in range(1, n + 1)}
+        for threshold in range(1, n + 1):
+            pairs += 1
+            unit = [1] + [0] * (threshold - 1)
+            for known in itertools.combinations(range(1, n + 1), threshold - 1):
+                assert rank([rows[i][:threshold] for i in known] + [unit], threshold) == threshold
+                free += 1
+            for known in itertools.combinations(range(1, n + 1), threshold):
+                assert rank([rows[i][:threshold] for i in known], threshold) == threshold
+                fixed += 1
+    example = len(list(itertools.combinations(range(5), 2)))
+    assert (pairs, free, fixed, example) == (36, 502, 502, 10)
+    print(f"MAC key shared over the paths (Proposition 9.6): {pairs} pairs (n, t_kappa) with n <= 8; in all "
+          f"{free} sets of t_kappa - 1 extensions the key byte is free (the unit vector is outside their "
+          f"span), in all {fixed} sets of t_kappa extensions it is determined; for n = 5 and t_kappa = 3 "
+          f"none of the {example} pairs of extensions determines the key")
+
+
 if __name__ == "__main__":
     assert all(MUL[a][b] == fp._gmul(a, b) for a in range(256) for b in range(256))
     print("field: GF(2^8) tables agree with fluid_proto._gmul on all 65536 pairs")
@@ -488,4 +509,5 @@ if __name__ == "__main__":
     part_detection()
     part_two_sharings()
     part_chain()
+    part_mac_key()
     print("RAMP CHECKS PASSED")

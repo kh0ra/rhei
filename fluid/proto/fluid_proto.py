@@ -418,6 +418,13 @@ def shamir_recover(pts: dict, t: int):
     """pts: {x: share}; recovers the value at x = 0 from any t points."""
     return ramp_recover(pts, t, 1)[0]
 
+def share_mac_key(kappa: bytes, threshold: int, n: int):
+    _ramp_parameters(n, threshold, 1)
+    return shamir_split(kappa, threshold, n)
+
+def recover_mac_key(extensions: dict, threshold: int):
+    return shamir_recover(extensions, threshold)
+
 def _channels(N, *chosen):
     if any(type(j) is not int or not 0 <= j < N for indices in chosen for j in indices):
         raise ValueError(f"channel indices must be integers from 0 to {N - 1}")

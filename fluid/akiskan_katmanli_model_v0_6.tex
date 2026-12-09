@@ -84,7 +84,9 @@ tarafın kendi anahtarından ve durumundan hesaplanmamış bir onay değerini ka
 olasılığıyla sınırlıdır ve bu, sonradan gelen hiçbir hesap gücüyle bozulamaz. Sürüm
 0.6'dan beri her taraf onay değerini kendi maskesiyle maskeler; bir onay değeri
 yazıldıktan sonra başarısız olan değişim güvenceye değil epoka mal olur: epok kaybedilir
-ve zincir ilerler. Sürüm 0.2'de v0.1'de taslak olarak bırakılan bütün
+ve zincir ilerler. Düğüm paylarını doğrulayan MAC anahtarları yollar üzerinde eşikli
+olarak paylaşılabilir; böylece etiketler yolların kaybına dayanır
+(Önerme~\ref{prop:kappa}). Sürüm 0.2'de v0.1'de taslak olarak bırakılan bütün
 önermeler kanıtlanmıştır: hesaplamalı gerçekleme ve kalıcılık (§\ref{sec:realize}),
 pay bütünlüğü ve uzlaşma (§\ref{sec:integrity}), dayanıklılık ile gizlilik arasındaki
 sıkı sınır (§\ref{sec:tradeoff}), iki kaynaklı rastgelelik çıkarımı
@@ -107,7 +109,7 @@ kanıtlanamayan her şey §\ref{sec:limits}'te ayrıca listelenmiştir.
 \subsection*{v0.5.2 $\to$ v0.6}
 
 Bu sürüm, §\ref{sec:limits} içinde açık olarak listelenen maddeleri mekanizmalara
-çevirir. İlki burada anlatılır.
+çevirir. İlk ikisi burada anlatılır.
 
 \paragraph{Yeni: taraf başına bir onay maskesi ve kayıp epoklar.}
 Anahtar bloğu artık iki maske, $G_A$ ve $G_B$, içerir ve $P$ tarafı günlüğe
@@ -141,8 +143,25 @@ Not~\ref{rem:rate} kesirleri $2/3$ ve $1/3$ olur ($0{,}8$ ve $0{,}4$ idi) ve
 Teorem~\ref{thm:integrity} etiketi 19 yerine 22 dilimi kapsar. Elde edilmeyen: her taraf
 bir epokun sonucuna kendi karşılaştırmasından karar verir ve iki karşılaştırma
 ayrışabilir (Önerme~\ref{prop:confirm}(c)); bu, §\ref{sec:limits} içinde listelenir.
-Referans uygulamanın 27 senaryosu vardır; hepsi gerçek bileşenlerle de ideal bileşenlerle
+Referans uygulamanın 28 senaryosu vardır; hepsi gerçek bileşenlerle de ideal bileşenlerle
 de geçer.
+
+\paragraph{Yeni: yolların kaybına dayanan düğüm etiketleri.}
+Yapı~\ref{con:shareauth} içinde bir düğümün MAC anahtarı, $n$ yolun hepsinde taşınan
+eklerin XOR'udur; bu yüzden tek bir yolun kaybı her düğüm etiketini doğrulanamaz kılar
+(Düzeltme~14). Yapı~\ref{con:kappa} bunun yerine anahtarı yollar üzerinde
+$t_\kappa$-de-$n$ paylaştırır ve, eşikli ve rampa varyantlarının gerektirdiği gibi,
+düğümlerin iki yönde aktarmasını sağlar. Önerme~\ref{prop:kappa} şunları kanıtlar: en çok
+$n-t_\kappa$ yol kaybolduğunda $B$ düğüm paylarını doğrular; $t_\kappa$'dan az ek bilen
+bir düğüm en çok $\varepsilon_{\mathrm{mac}}$ olasılıkla sahtecilik yapar; susturulan
+$\delta_p$ ve okunan $\lambda_p$ yola karşı ikisi birlikte tam olarak
+$\lambda_p<t_\kappa\le n-\delta_p$ iken geçerlidir. Sonuç~\ref{cor:threshold} ve
+Sonuç~\ref{cor:ramp}(a) artık kayıp toleranslarını bu yapı için ifade eder; öteki yöndeki
+aktarımın tanımlanmadığını söylüyorlardı. \texttt{check/ramp\_rank.py}, kanıtın iki rank
+ifadesini $n\le8$ olan 36 $(n,t_\kappa)$ çifti için sınar (her biri için 502 ek kümesi)
+ve bir senaryo bir anahtarı 3-de-5 paylaştırır. Referans uygulama anahtar
+paylaştırmasını kendi başına sınar; iki varyantı hâlâ soyut, kimlik doğrulamalı kanallar
+üzerinde çalıştırır. Bedeli yapıda yazılıdır: iki yöndeki şeritler ve iki tarafın ekleri.
 
 \paragraph{Düzeltme 19 (kesme kümesi sonucunda anlaşma koşulu yoktu).}
 Düzeltme~17, Teorem~\ref{thm:main} ifadesine üzerinde anlaşılmış epoklar koşulunu ekledi
@@ -824,7 +843,9 @@ $\kappa^x_j=(a_j,b_j)\in\mathbb{F}_p^2$, $p=2^{127}-1$. $A$, düğüm $j$ üzeri
 \]
 gönderir; $\mu_1,\dots,\mu_L$, $(j,x,u^x_j)$ iletisinin $120$ bitlik dilimleridir.
 Düğüm, şeridiyle açıp $B$'nin şeridiyle yeniden şifreler. \emph{Etiket şeridin
-içindedir}; ağda görünmez. $B$, etiketi doğrulamadan payı kullanmaz.
+içindedir}; ağda görünmez. $B$, etiketi doğrulamadan payı kullanmaz. Bir anahtarı
+hesaplamak için $n$ ekin hepsi gerekir; Yapı~\ref{con:kappa} bunun gerekmediği bir
+varyanttır.
 \end{construction}
 
 \begin{remark}[XOR biçimlendirilebilir]\label{rem:malleable}
@@ -832,6 +853,26 @@ Bir payı değiştirebilen taraf, anahtarı öğrenmeden onu bildiği bir farkla
 kaydırabilir. Bu yüzden gizlilik için gerekmese de bütünlük için her düğüm payı
 uçtan uca doğrulanır (§\ref{sec:integrity}).
 \end{remark}
+
+\begin{construction}[Yolların kaybına dayanan pay doğrulama]\label{con:kappa}
+Eşikli ve rampa varyantları içindir (Sonuç~\ref{cor:threshold} ve
+Sonuç~\ref{cor:ramp}). $1\le t_\kappa\le n$ olsun. Her $j$ düğümü için $A$, $\kappa^x_j$
+MAC anahtarını tekdüze seçer ve Shamir paylaşımıyla \cite{Shamir79}, bayt bayt
+$\mathrm{GF}(2^8)$ üzerinde $t_\kappa$-de-$n$ paylaştırır. $i$ yolunun payı $e^x_{i,j}$
+ekidir: $i$ yolunun imzalı iletisinde, $A$'nın payının yanında gider ve $F^x$'e girmez.
+$B$, $\kappa^x_j$ anahtarını ulaşan herhangi $t_\kappa$ yol iletisinin eklerinden geri
+kazanır ve $j$ düğümünün etiketini Yapı~\ref{con:shareauth} içindeki gibi doğrular;
+$t_\kappa$'dan çok ek ulaşırsa $B$ ayrıca bunların derecesi $t_\kappa$'dan küçük tek bir
+polinom üzerinde olduğunu denetler. Etiket şeridin içinde kalır.
+Yapı~\ref{con:shareauth}, paylaştırmanın yerine XOR konulan $t_\kappa=n$ durumudur.
+
+\emph{İki yönde aktarım.} Bu varyantlarda iki taraf da her kanal üzerinden paylaştırır;
+bu yüzden her düğüm iki yönde aktarır. $B\to j\to A$ yönü için düğüm ayrı şeritler
+kullanır, $B$ kendi $\bar\kappa^x_j$ anahtarlarını seçip yollar üzerinde aynı biçimde
+paylaştırır ve $A$ doğrular. Düğüm ve epok başına bedel, iki yönün şeritleridir (yalnızca
+$A$'dan $B$'ye aktarımın şerit bitlerinin iki katı) ve her yolda iki tarafın ekleridir:
+$m|\kappa|$ yerine $2m|\kappa|$ bit.
+\end{construction}
 
 % =====================================================================
 \section{Ana teorem}\label{sec:main}
@@ -1378,14 +1419,14 @@ Taze malzeme $N=n+m$ kanal üzerinden $t$-de-$N$ Shamir ile paylaşılırsa
 Teorem~\ref{thm:main}, $T(x)$'in son teriminin ``epok $x$'te en az $t$ kanal
 sızdırıyor'' ile değiştirilmesiyle ve tanık payın yerine bir tarafın bileşeni alınarak
 geçerlidir: (ii) o zaman bu bileşenin sızdırmayan kanallardaki paylarının
-gönderildikleri gibi kabul edilmesini ister. Her kanalın kimliği kendi başına
-doğrulanıyorsa, yani ulaşan bir pay başka hiçbir kanalın yardımı olmadan kabul ya da
-reddediliyorsa (Teorem~\ref{thm:tradeoff} bunu varsayar), protokol $N-t$ kanal kaybını
-tolere eder. Yapı~\ref{con:shareauth} düğüm paylarını bu biçimde doğrulamaz: bir yol
-kaybolunca hiçbir düğüm etiketi doğrulanamaz. İki taraf da her kanal üzerinden
-paylaştırır; bu yüzden varyant, iki yönde pay taşıyan kanallar da ister.
-Yapı~\ref{con:chain} içindeki bir düğüm yalnızca $A$'dan $B$'ye aktarır ve öteki
-yöndeki aktarım tanımlanmamıştır.
+gönderildikleri gibi kabul edilmesini ister. İki taraf da her kanal üzerinden paylaştırır; bu yüzden düğümler iki yönde aktarır ve
+düğüm payları Yapı~\ref{con:kappa} içindeki gibi doğrulanır. O zaman protokol, en çok
+$n-t_\kappa$ tanesi yol olan $N-t$ kanalın kaybını tolere eder
+(Önerme~\ref{prop:kappa}). Her kanalın kimliği kendi başına doğrulanıyorsa, yani ulaşan
+bir pay başka hiçbir kanalın yardımı olmadan kabul ya da reddediliyorsa
+(Teorem~\ref{thm:tradeoff} bunu varsayar), herhangi $N-t$ kanalın kaybını tolere eder.
+$t_\kappa=n$ durumu olan Yapı~\ref{con:shareauth} ile bir yol kaybolunca hiçbir düğüm
+etiketi doğrulanamaz.
 \end{corollary}
 \begin{proof}
 Teorem~\ref{thm:main}'in kanıtında $h$ yerine paylaşılan bileşen $U$ alınır.
@@ -1400,7 +1441,11 @@ kümesi saldırganın uyarlanarak yaptığı seçimlere bağlı olabilir; kaydı
 görüşü, dolayısıyla $S$ kümesi aynıdır ve eşleme iyi tanımlıdır. Değişen paylar sızdırmayan
 kanallardadır; düğümlerde şerit düzeltmesi yapılır. Gerisi aynıdır. Kayıp toleransı:
 ulaşan ve kabul edilen herhangi $t$ pay, Teorem~\ref{thm:tradeoff} kanıtının yeterlilik
-kısmındaki gibi, bileşeni interpolasyonla belirler. Yapı~\ref{con:shareauth} içinde her
+kısmındaki gibi, bileşeni interpolasyonla belirler. Bir yol payı imzasıyla kabul edilir.
+Bir düğüm payı etiketiyle kabul edilir ve Önerme~\ref{prop:kappa}(a) gereği alıcı,
+$t_\kappa$ yol ulaştığı sürece etiketleri iki yönde de doğrulayabilir. Dolayısıyla en çok
+$N-t$ kanal kaybolursa ve bunların en çok $n-t_\kappa$ tanesi yolsa her taraf ötekinin
+kabul edilmiş $t$ payını tutar. Yapı~\ref{con:shareauth} içinde her
 düğüm payının etiketi, $n$ yolun hepsinde taşınan eklerin XOR'undan türetilen bir
 anahtarla hesaplanır; bir yol kaybolunca alıcı bu anahtarların hiçbirini hesaplayamaz,
 hiçbir düğüm etiketi doğrulanamaz ve epok iptal edilir (§\ref{sec:protocol}). Yol
@@ -1417,9 +1462,11 @@ katsayısıdır, öteki $r-u$ katsayı tekdüzedir ve $i$ kanalı $\alpha_i$ nok
 değeri taşır; $\alpha_1,\dots,\alpha_N$ sıfırdan ve birbirinden farklıdır. $p=r-u$
 olsun. O hâlde:
 \begin{enumerate}[label=(\alph*)]
-  \item Ulaşan herhangi $r$ pay bileşeni belirler. Dolayısıyla,
-        Sonuç~\ref{cor:threshold} içindeki gibi kimliği kendi başına doğrulanan
-        kanallar üzerinde protokol $N-r$ kanal kaybını tolere eder;
+  \item Ulaşan herhangi $r$ pay bileşeni belirler. Dolayısıyla, iki yönde aktaran
+        düğümler ve Yapı~\ref{con:kappa} içindeki gibi doğrulanan düğüm paylarıyla
+        protokol, en çok $n-t_\kappa$ tanesi yol olan $N-r$ kanalın kaybını
+        (Önerme~\ref{prop:kappa}), her kanalın kimliği kendi başına doğrulandığında ise
+        herhangi $N-r$ kanalın kaybını tolere eder;
         Yapı~\ref{con:shareauth} düğüm etiketleri bir yolun kaybına dayanmaz. $k>r$
         pay ulaşırsa, bunlardan en az birini ve en çok $k-r$ tanesini değiştiren her
         değişiklik fark edilir.
@@ -1435,7 +1482,10 @@ Her pay $(c+1)\ell/u$ bittir; Sonuç~\ref{cor:threshold}, $u=1$, $r=t$ durumudur
 \begin{proof}
 (a) Her bayt konumunda herhangi $r$ kanalın $r\times r$ boyutlu $(\alpha_i^{\,j})$
 matrisi, birbirinden farklı noktaların Vandermonde matrisidir ve tersinirdir;
-dolayısıyla paylar bütün katsayıları, bu arada parçaları da verir. $k>r$ pay ulaşsın
+dolayısıyla paylar bütün katsayıları, bu arada parçaları da verir. Hangi payların kabul
+edildiği Sonuç~\ref{cor:threshold} içindeki gibi belirlenir: yol payları imzalarıyla,
+düğüm payları ise anahtarlarını alıcının ulaşan herhangi $t_\kappa$ yoldan geri kazandığı
+etiketlerle (Önerme~\ref{prop:kappa}(a)). $k>r$ pay ulaşsın
 ve bunlardan bir $D$ kümesi, $1\le|D|\le k-r$, bir bayt konumunda değiştirilmiş
 olsun. O konumda ulaşan değerler derecesi $r$'den küçük tek bir $Q$ polinomu üzerinde
 olsaydı, $Q$ ile paylaştırma polinomu değiştirilmemiş $k-|D|\ge r$ payda uyuşur,
@@ -1503,6 +1553,9 @@ sızıntı kümesinde (9 parametre kümesi), iki tarafın sızan payları verild
 parçaları, her görüş için aynı olan $u-j$ boyutlu tek bir alt uzayın bir yan kümesi
 üzerinde tekdüzedir. §\ref{sec:protocol} senaryoları uzlaşmayı, kayıp toleransını ve
 değişikliğin fark edilmesini soyut, kimlik doğrulamalı kanallar üzerinde sınar.
+Yapı~\ref{con:kappa} içindeki MAC anahtarı paylaştırması kendi başına sınanır
+(Önerme~\ref{prop:kappa}); referans uygulama varyantları yollar ve düğümler üzerinde
+çalıştırmaz.
 
 \begin{remark}[Zincirin hızı]\label{rem:rate}
 \status{Kanıtlı: karşılaştırma; Bilinen: sınır ve tek gönderenli yapısı \cite{HNDL01}}
@@ -1522,8 +1575,8 @@ $\ell_s=|\Khat|=\ell-2|G|$: görüş öteki anahtarların gizli kısımlarını 
 çıktı olarak verilmez (Tanım~\ref{def:view}). Düğümler sınıra kanal olarak girer ve
 $N$ içinde sayılır. Şeritleri her epokta, taşınan her bit için bir şerit biti olmak
 üzere tüketilir; dolayısıyla sağ yana sabit bir terim ekleyecek, bir kez paylaşılmış
-bir sır değildirler \cite[Not~5.5]{HNDL01}. Susturmaya, kimliği kendi başına doğrulanan
-kanallar üzerinde dayanılır (Sonuç~\ref{cor:ramp}(a)).
+bir sır değildirler \cite[Not~5.5]{HNDL01}. Susturmaya, Sonuç~\ref{cor:ramp}(a) içinde
+yazıldığı ölçüde dayanılır.
 
 \emph{Tek gönderen.} $F^x$'i yalnızca bir taraf, Sonuç~\ref{cor:ramp} içindeki gibi
 $r=N-\delta$ ve $u=N-\delta-\lambda$ ile (yani $p=\lambda$), Yapı~\ref{con:shareauth}
@@ -1555,11 +1608,66 @@ etiketleri kesri daha da düşürür. $m$ düğümle $A$'nın her yol payı $m|\
 taşır; burada $|\kappa|$ bir MAC anahtarının uzunluğudur (referans uygulamada 32 bayt)
 ve her düğüm iletisi bir etiket taşır (16 bayt). Bir yolda
 $w\ge2(c+1)\ell/u+m|\kappa|$ olur ve kesir en çok
-$(c+1)(\ell-2|G|)\,/\,(2(c+1)\ell+u\,m\,|\kappa|)$ olur. Bir düğüm tek bir pay
+$(c+1)(\ell-2|G|)\,/\,(2(c+1)\ell+u\,m\,|\kappa|)$ olur. Yapı~\ref{con:kappa} içindeki
+iki yönde aktarımla $B$'nin payları da ek taşır: bir yol $2m|\kappa|$ ek biti taşır,
+paydanın son terimi iki katına çıkar ve bir düğüm iki pay ve iki etiket taşır. Bunun
+dışında bir düğüm tek bir pay
 ve bir etiket taşır, bir yoldan azını; buradaki karşılaştırma en büyük trafik $w$ için
 yazılan sınırladır ve düğüm katmanı için kabadır. Dolayısıyla bu belgenin yapısı hızda
 en iyi değildir; sürüm 0.5 öyle olduğunu söylüyordu (Düzeltme~15).
 \end{remark}
+
+\begin{proposition}[Kayıp yollar altında düğüm etiketleri]\label{prop:kappa}\status{Kanıtlı; Sınandı}
+Yapı~\ref{con:kappa} içinde $\Auth(x)$ doğru olsun.
+\begin{enumerate}[label=(\alph*)]
+  \item En çok $n-t_\kappa$ yol kaybolursa ve ulaşan yol iletileri sahihse $B$ her
+        düğümün anahtarını geri kazanır ve gönderildiği gibi ulaşan her düğüm payını
+        doğrular.
+  \item Suç ortaklarıyla birlikte $e^x_{1,j},\dots,e^x_{n,j}$ eklerinin en çok
+        $t_\kappa-1$ tanesini bilen kötü niyetli bir $j$ düğümü, $B$'ye $u'\ne u$ olan
+        bir payı en çok $\varepsilon_{\mathrm{mac}}$ olasılıkla, yani
+        Teorem~\ref{thm:integrity} sınırıyla kabul ettirir.
+  \item $\delta_p$ yolu susturan ve $\lambda_p$ yolu okuyan bir saldırgana karşı (a) ve
+        (b) birlikte ancak ve ancak $\lambda_p<t_\kappa\le n-\delta_p$ ise geçerlidir.
+        Böyle bir $t_\kappa$ ancak ve ancak $\lambda_p+\delta_p<n$ ise vardır; bu, yol
+        katmanı için Teorem~\ref{thm:tradeoff} koşuludur.
+\end{enumerate}
+Aynısı $B$'den $A$'ya yönde, $\bar\kappa^x_j$ anahtarlarıyla geçerlidir.
+\end{proposition}
+\begin{proof}
+Her bayt konumunda anahtar baytı, $t_\kappa$ katsayılı bir polinomun sabit katsayısıdır,
+öteki katsayılar tekdüzedir ve $i$ yolu bir $\alpha_i$ noktasındaki değeri taşır;
+noktalar sıfırdan ve birbirinden farklıdır.
+
+(a) Herhangi $t_\kappa$ yolun $(\alpha_i^{\,k})_{0\le k<t_\kappa}$ matrisi birbirinden
+farklı noktaların Vandermonde matrisidir ve tersinirdir; dolayısıyla $t_\kappa$ ek bütün
+katsayıları, onlarla birlikte anahtarı belirler. Sahih yol iletileri $A$'nın gönderdiği
+ekleri taşır. Dolayısıyla $B$, $A$'nın kullandığı anahtarı hesaplar ve $A$'nın bir pay
+için hesapladığı etiket, pay gönderildiği gibi ulaştığında doğrulanır.
+
+(b) $S$, eklerini düğümün ve suç ortaklarının bildiği yolların kümesi olsun;
+$|S|\le t_\kappa-1$. $S$'nin satırları ile sabit katsayının birim vektörü, birbirinden
+farklı $0$ ve $\alpha_i$ ($i\in S$) noktalarının Vandermonde matrisinin satırlarıdır,
+dolayısıyla doğrusal bağımsızdır. Öyleyse anahtar baytının her değeri için bilinen
+eklerle uyuşan polinomların sayısı aynıdır: anahtar tekdüzedir ve düğümün
+bildiklerinden, $u$ payı dahil, bağımsızdır. Teorem~\ref{thm:integrity} kanıtının MAC
+anahtarı hakkında kullandığı tek özellik budur (orada Önsav~\ref{lem:xor} ile gelir); o
+kanıtın gerisi değişmeden uygulanır.
+
+(c) $t_\kappa>n-\delta_p$ ise saldırgan $\delta_p$ yolu susturur, $t_\kappa$'dan az ek
+ulaşır ve (b) içindeki gerekçeyle her anahtar $B$ için eşit olasılıklıdır; $B$ hiçbir
+düğüm payını doğrulayamaz: (a) geçersizdir. $\lambda_p\ge t_\kappa$ ise saldırgan
+$t_\kappa$ eki okur, anahtarı (a) içindeki gibi ve herhangi bir pay için geçerli bir
+etiketi hesaplar: (b) geçersizdir. $\lambda_p<t_\kappa\le n-\delta_p$ ise (a) ve (b)
+uygulanır. $\lambda_p<t_\kappa\le n-\delta_p$ sağlayan bir $t_\kappa$ tam sayısı tam
+olarak $\lambda_p+1\le n-\delta_p$ iken vardır.
+\end{proof}
+\status{Sınandı}: \texttt{check/ramp\_rank.py}, bu kanıtın iki rank ifadesini $n\le8$
+olan 36 $(n,t_\kappa)$ çiftinin hepsi için sınar: $t_\kappa-1$ ekten oluşan 502 kümenin
+hepsinde anahtar baytı serbesttir, $t_\kappa$ ekten oluşan 502 kümenin hepsinde
+belirlidir; $n=5$ ve $t_\kappa=3$ için 10 ek çiftinin hiçbiri anahtarı belirlemez.
+§\ref{sec:protocol} içindeki bir senaryo, referans uygulamanın koduyla bir anahtarı
+3-de-5 paylaştırır.
 
 % =====================================================================
 \section{Rastgelelik alt sistemi}\label{sec:rng}
@@ -1742,9 +1850,9 @@ Teorem~\ref{thm:tradeoff}'teki gerilimin yönetişimdeki karşılığıdır.
 
 \paragraph{Üç özellik.} Gizlilik: Sonuç~\ref{cor:props}(c) gereği düğümlerin tamamı
 iş birliği yapsa bile tek başına anahtar açılmaz. Bütünlük:
-Teorem~\ref{thm:integrity}. Erişilebilirlik: kimliği kendi başına doğrulanan kanallar
-üzerinde Sonuç~\ref{cor:threshold} ve Sonuç~\ref{cor:ramp}; sınırı
-Teorem~\ref{thm:tradeoff}.
+Teorem~\ref{thm:integrity}. Erişilebilirlik: düğüm payları Yapı~\ref{con:kappa} içindeki gibi
+doğrulanarak Sonuç~\ref{cor:threshold} ve Sonuç~\ref{cor:ramp}
+(Önerme~\ref{prop:kappa}); sınırı Teorem~\ref{thm:tradeoff}.
 
 \begin{proposition}[Şeritlerin yeniden kurulması]\label{prop:reprov}\status{Kanıtlı}
 $A$ ile düğüm $j$ arasındaki şerit, $(A,j)$ çifti arasında aynı zincir protokolü
@@ -2002,12 +2110,14 @@ Yol, yön ve epok başına
 geçici açık anahtar ve şifreli metin FrodoKEM-976-SHAKE için 15\,632 ve 15\,792,
 sntrup761 için 1\,158 ve 1\,039, HQC-3 için 4\,514 ve 8\,978, Classic-McEliece-460896
 için 524\,160 ve 156 bayttır; sonuncusunun anahtar üretimi sınama makinesinde yaklaşık
-0,8~s sürdü; 27 senaryonun gerçek bileşenlerle bir çalıştırması aynı makinede, makinede
-başka işler de çalışırken 279~s sürdü. Benzetimde iki taraf tek bir işlev çağrısı içinde
+0,8~s sürdü; 28 senaryonun gerçek bileşenlerle bir çalıştırması aynı makinede, makinede
+başka işler de çalışırken 248~s sürdü. Benzetimde iki taraf tek bir işlev çağrısı içinde
 davranır: bir onay uyuşmazlığında her taraf kendi karşılaştırmasının verdiği adımı atar
 ve çağrı kayıp epoku bildirir; bir değişime katılmamış bir taraf günlüğü okuduğunda kayıp
 epok adımını atar. Eşikli ve rampa varyantları soyut, kimlik doğrulamalı kanallar üzerinde çalışır;
-rampa düzeneğinde paylar yalnızca $A$'dan $B$'ye yönde değiştirilir.
+rampa düzeneğinde paylar yalnızca $A$'dan $B$'ye yönde değiştirilir. MAC anahtarlarının
+yollar üzerinde paylaştırılması (Yapı~\ref{con:kappa}) kendi başına sınanır; varyantlar
+yollar ve düğümler üzerinde çalıştırılmaz.
 
 \begin{longtable}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
 \toprule
@@ -2036,6 +2146,7 @@ Gerçek liboqs yolları, aile başına bir & Anahtarlar eşit; kayıtlı ama kı
 Rampa, $N=7$, $r=5$, $u=3$, kayıplar & En çok 2 kayıplı 29 kümenin hepsi geri alınıyor; 3 kayıpta iptal; eksik pay, eşit olmayan uzunluk ve sıfır noktası reddediliyor \\
 Rampa, değiştirilmiş pay & Fazladan bir pay varken tutarlılık denetimi reddediyor, durum korunuyor; yoksa onay değerleri farklı ve epok kaybediliyor \\
 Rampa zinciri, $c=2$, 8 epok, her birinde 2 kayıp ve 2 sızıntı & Anahtarlar eşit; Önsav~\ref{lem:expand} ile aynı; paylar 288 yerine 96 bayt; hız sınırının $2/3$'ü (tek gönderen) ve $1/3$'ü (iki gönderen) \\
+Bir düğümün MAC anahtarı yollar üzerinde 3-de-5 paylaştırılıyor (Yapı~\ref{con:kappa}) & İki yol kaybolduğunda anahtar geri kazanılıyor ve etiket doğrulanıyor; değiştirilmiş pay reddediliyor; 3 ekten oluşan 10 kümenin hepsi anahtarı veriyor; 2 ek reddediliyor; değiştirilmiş bir ek, dördüncü bir ek varken fark ediliyor \\
 \cite{HNDL01} dağıtımı, Rhei portföyü, 6 yol (2'si izojeni yuvasında) & En kötü tek keşif 2 yol okuyor, yani kapsamı kadar; aile başına bir yolda 3 \\
 Prototipin hash girdileri & (epok 1, yol 23) ile (epok 12, yol 3) bağlamları farklı; biri için atılan yol imzası öteki için reddediliyor (Düzeltme 16) \\
 Geçici açık anahtar yolda değiştiriliyor & İmzalıyken: kapsüllemeden önce reddediliyor, durum korunuyor. İmzasızken: saldırgan payı okuyor, epok MAC ile iptal ediliyor ya da onay değerleriyle kaybediliyor \\
@@ -2094,14 +2205,17 @@ kapanamaz ya da bu çalışmanın dışındadır.
   \item \textbf{Erişilebilirliğin sınırı.} Teorem~\ref{thm:tradeoff} gereği
         $\lambda+\delta\ge N$ bölgesinde hiçbir protokol hem gizli hem dayanıklı
         olamaz. Bu bir eksik değil, kanıtlanmış bir imkânsızlıktır.
-  \item \textbf{Düğüm paylarının kayba dayanıklı doğrulanması.}
-        Yapı~\ref{con:shareauth} düğüm etiketlerinin anahtarı bütün yolların
-        eklerinden türetilir; bu yüzden tek bir yolun kaybı her düğüm etiketini
-        doğrulanamaz kılar ve epok iptal edilir. Sonuç~\ref{cor:threshold} ve
-        Sonuç~\ref{cor:ramp}(a) içindeki kayıp toleransı yalnızca kimliği kendi başına
-        doğrulanan kanallar üzerinde kanıtlanmış ve sınanmıştır. Yolların kaybına
-        dayanan ve etiketi görüşün dışında tutan bir düğüm payı doğrulaması burada
-        verilmemiştir. \status{Açık}
+  \item \textbf{Düğüm paylarının kayba dayanıklı doğrulanması.} Yapı~\ref{con:kappa}
+        her düğümün MAC anahtarını yollar üzerinde bir $t_\kappa$ eşiğiyle paylaştırır ve
+        Önerme~\ref{prop:kappa}, düğüm etiketlerinin o zaman $n-t_\kappa$ yolun kaybına
+        dayandığını ve $t_\kappa$'dan az ek bilen bir düğüme direndiğini kanıtlar; etiket
+        görüşün dışında kalır. Bu, sürüm 0.5.2'deki maddeyi yanıtlar (Düzeltme~14).
+        Kalan: anahtarlar yalnızca yollardan gider; bu yüzden yapı, düğümler de kanal
+        olduğu hâlde, yalnızca yol katmanında $\lambda_p+\delta_p<n$ ister; MAC
+        anahtarlarının öteki düğümler üzerinden de paylaştırılması tanımlanmamıştır.
+        Referans uygulama anahtar paylaştırmasını kendi başına sınar ve eşikli ile rampa
+        varyantlarını hâlâ soyut, kimlik doğrulamalı kanallar üzerinde çalıştırır.
+        \status{Açık}
   \item \textbf{Etkin, sürekli taklit.} Çalınan imza anahtarıyla her epokta araya
         giren saldırgana karşı iyileşme imkânsızdır \cite{CCG16}; yanıt tespit ve
         iptaldir.

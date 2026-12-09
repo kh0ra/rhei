@@ -74,7 +74,9 @@ the probability that a party accepts a confirmation value that was not computed 
 own key and state; no later computing power can undo this. Since version 0.6 every party
 masks its confirmation value with a pad of its own, and an exchange that fails after a
 confirmation value was written costs the epoch instead of the guarantee: the epoch is
-lost and the chain moves on. Version 0.2 proved every statement left as a
+lost and the chain moves on. The MAC keys that authenticate the hub shares can be shared
+over the paths with a threshold, so that the tags survive the loss of paths
+(Proposition~\ref{prop:kappa}). Version 0.2 proved every statement left as a
 sketch in v0.1: computational realisation and everlasting secrecy
 (§\ref{sec:realize}), share integrity and agreement (§\ref{sec:integrity}), a
 tight bound between robustness and secrecy (§\ref{sec:tradeoff}), two-source
@@ -98,7 +100,7 @@ listed separately in §\ref{sec:limits}.
 \subsection*{v0.5.2 $\to$ v0.6}
 
 This version turns items that §\ref{sec:limits} listed as open into mechanisms. The
-first is described here.
+first two are described here.
 
 \paragraph{New: one confirmation pad per party, and lost epochs.}
 The key block now holds two pads, $G_A$ and $G_B$, and party $P$ writes
@@ -133,8 +135,26 @@ Remark~\ref{rem:rate} become $2/3$ and $1/3$ (they were $0.8$ and $0.4$), and th
 Theorem~\ref{thm:integrity} covers 22 chunks instead of 19. Not achieved: each party
 decides the outcome of an epoch from its own comparison, and the two comparisons can
 differ (Proposition~\ref{prop:confirm}(c)); this is listed in §\ref{sec:limits}. The
-reference implementation has 27 scenarios; they pass with real components and with ideal
+reference implementation has 28 scenarios; they pass with real components and with ideal
 ones.
+
+\paragraph{New: hub tags that survive lost paths.}
+In Construction~\ref{con:shareauth} the MAC key of a hub is the XOR of extensions carried
+on all $n$ paths, so one lost path makes every hub tag unverifiable (Correction~14).
+Construction~\ref{con:kappa} shares the key $t_\kappa$-of-$n$ over the paths instead, and
+lets the hubs relay in both directions, as the threshold and ramp variants need.
+Proposition~\ref{prop:kappa} proves that $B$ then verifies the hub shares when at most
+$n-t_\kappa$ paths are lost, that a hub which knows fewer than $t_\kappa$ extensions
+forges with probability at most $\varepsilon_{\mathrm{mac}}$, and that against $\delta_p$
+silenced and $\lambda_p$ read paths both hold exactly when
+$\lambda_p<t_\kappa\le n-\delta_p$. Corollaries~\ref{cor:threshold}
+and~\ref{cor:ramp}(a) now state their loss tolerance for this construction; they said
+that a relay in the other direction was not specified. \texttt{check/ramp\_rank.py}
+checks the two rank statements of the proof for the 36 pairs $(n,t_\kappa)$ with
+$n\le8$ (502 sets of extensions each), and a scenario shares a key 3-of-5. The reference
+implementation tests the key sharing on its own; it still runs the two variants over
+abstract authenticated channels. The cost is stated in the construction: pads in both
+directions and extensions from both parties.
 
 \paragraph{Correction 19 (the cut-set corollary lacked the agreement hypothesis).}
 Correction~17 added the hypothesis of agreed epochs to Theorem~\ref{thm:main} and listed
@@ -837,7 +857,8 @@ sends
 where $\mu_1,\dots,\mu_L$ are the 120-bit chunks of the message $(j,x,u^x_j)$. The
 hub decrypts with its pad and re-encrypts with $B$'s pad. \emph{The tag is inside
 the pad}; it never appears on the network. $B$ does not use the share without
-verifying the tag.
+verifying the tag. All $n$ extensions are needed to compute a key;
+Construction~\ref{con:kappa} is a variant in which they are not.
 \end{construction}
 
 \begin{remark}[XOR is malleable]\label{rem:malleable}
@@ -845,6 +866,27 @@ Whoever can modify a share can shift the key by a known difference without learn
 it. So, although secrecy does not need it, every hub share is authenticated end to
 end for integrity (§\ref{sec:integrity}).
 \end{remark}
+
+\begin{construction}[Share authentication that tolerates lost paths]\label{con:kappa}
+For the threshold and ramp variants (Corollaries~\ref{cor:threshold}
+and~\ref{cor:ramp}). Let $1\le t_\kappa\le n$. For every hub $j$, $A$ draws the MAC key
+$\kappa^x_j$ uniformly and shares it $t_\kappa$-of-$n$ with Shamir sharing
+\cite{Shamir79}, byte by byte over $\mathrm{GF}(2^8)$. The share for path $i$ is the
+extension $e^x_{i,j}$: it travels in the signed message of path $i$, next to the share
+of $A$, and does not enter $F^x$. $B$ recovers $\kappa^x_j$ from the extensions of any
+$t_\kappa$ delivered path messages and verifies the tag of hub $j$ as in
+Construction~\ref{con:shareauth}; if more than $t_\kappa$ are delivered, $B$ also checks
+that they lie on one polynomial of degree below $t_\kappa$. The tag stays inside the pad.
+Construction~\ref{con:shareauth} is the case $t_\kappa=n$, with the XOR in place of the
+sharing.
+
+\emph{Relay in both directions.} In these variants both parties share over every channel,
+so every hub relays in both directions. For the direction $B\to j\to A$ the hub uses pads
+of its own, $B$ draws keys $\bar\kappa^x_j$ and shares them over the paths in the same
+way, and $A$ verifies. The cost per hub and epoch is the pads of both directions, twice
+the pad bits of a relay from $A$ to $B$ only, and on every path the extensions of both
+parties, $2m|\kappa|$ bits instead of $m|\kappa|$.
+\end{construction}
 
 % =====================================================================
 \section{Main theorem}\label{sec:main}
@@ -1396,14 +1438,14 @@ If fresh material is shared $t$-of-$N$ over $N=n+m$ channels with Shamir sharing
 Theorem~\ref{thm:main} holds with the last term of $T(x)$ replaced by ``at least $t$
 channels leak in epoch $x$'' and with the component of a party in place of the witness
 share: (ii) then asks that the shares of this component on the channels that do not leak
-are accepted as they were sent. If every channel is authenticated on its own, so that a
+are accepted as they were sent. Both parties share over every channel, so the hubs relay in both directions, and the
+hub shares are authenticated as in Construction~\ref{con:kappa}. Then the protocol
+tolerates the loss of $N-t$ channels of which at most $n-t_\kappa$ are paths
+(Proposition~\ref{prop:kappa}). If every channel is authenticated on its own, so that a
 delivered share is accepted or rejected without the help of any other channel, as
-Theorem~\ref{thm:tradeoff} assumes, the protocol tolerates the loss of $N-t$ channels.
-Construction~\ref{con:shareauth} does not authenticate the hub shares in this way: once
-a path is lost, no hub tag can be verified. Both parties share over every channel, so
-the variant also needs channels that carry shares in both directions; a hub of
-Construction~\ref{con:chain} relays from $A$ to $B$ only, and a relay in the other
-direction is not specified.
+Theorem~\ref{thm:tradeoff} assumes, it tolerates the loss of any $N-t$ channels. With
+Construction~\ref{con:shareauth}, the case $t_\kappa=n$, no hub tag can be verified once
+a path is lost.
 \end{corollary}
 \begin{proof}
 In the proof of Theorem~\ref{thm:main} take the shared component $U$ instead of
@@ -1418,7 +1460,11 @@ choices of the adversary; the shifted outcome has the same view and therefore th
 $S$, so the map is well defined. The changed shares
 are on non-leaking channels; at hubs the pads are adjusted. The rest is unchanged.
 Loss tolerance: any $t$ delivered and accepted shares determine the component by
-interpolation, as in the sufficiency part of Theorem~\ref{thm:tradeoff}. In
+interpolation, as in the sufficiency part of Theorem~\ref{thm:tradeoff}. A path share is
+accepted on its signature. A hub share is accepted on its tag, and by
+Proposition~\ref{prop:kappa}(a) the receiver can verify the tags as long as $t_\kappa$
+paths are delivered, in both directions. So if at most $N-t$ channels are lost and at
+most $n-t_\kappa$ of them are paths, each party holds $t$ accepted shares of the other. In
 Construction~\ref{con:shareauth} the tag of every hub share is keyed by the XOR of the
 extensions carried on all $n$ paths; when a path is lost the receiver cannot compute
 any of these keys, every hub tag is unverifiable and the epoch aborts
@@ -1436,9 +1482,11 @@ coefficients of a polynomial with $r$ coefficients, the other $r-u$ coefficients
 uniform, and channel $i$ carries the value at $\alpha_i$, where
 $\alpha_1,\dots,\alpha_N$ are distinct and nonzero. Let $p=r-u$. Then:
 \begin{enumerate}[label=(\alph*)]
-  \item Any $r$ delivered shares determine the component. So, over channels that are
-        authenticated on their own as in Corollary~\ref{cor:threshold}, the protocol
-        tolerates the loss of $N-r$ channels; the hub tags of
+  \item Any $r$ delivered shares determine the component. So, with hubs that relay in
+        both directions and hub shares authenticated as in Construction~\ref{con:kappa},
+        the protocol tolerates the loss of $N-r$ channels of which at most $n-t_\kappa$
+        are paths (Proposition~\ref{prop:kappa}), and the loss of any $N-r$ channels when
+        every channel is authenticated on its own; the hub tags of
         Construction~\ref{con:shareauth} do not survive the loss of a path. If $k>r$
         shares are delivered, every modification of at least one and at most $k-r$ of
         them is detected.
@@ -1455,7 +1503,10 @@ $r=t$.
 \begin{proof}
 (a) At every byte position the $r\times r$ matrix $(\alpha_i^{\,j})$ of any $r$
 channels is a Vandermonde matrix of distinct points and is invertible, so the shares
-give all coefficients, among them the pieces. Let $k>r$ shares be delivered and let a
+give all coefficients, among them the pieces. Which shares are accepted is settled as in
+Corollary~\ref{cor:threshold}: path shares by their signatures, hub shares by tags whose
+keys the receiver recovers from any $t_\kappa$ delivered paths
+(Proposition~\ref{prop:kappa}(a)). Let $k>r$ shares be delivered and let a
 set $D$ of them, $1\le|D|\le k-r$, be modified at some byte position. If the delivered
 values at that position lay on one polynomial $Q$ of degree below $r$, then $Q$ and the
 sharing polynomial would agree on the $k-|D|\ge r$ unmodified shares, hence be equal,
@@ -1522,7 +1573,9 @@ and $\mathrm{GF}(8)$: in 84 leak sets of $p+j$ channels (9 parameter sets), give
 leaked shares of both parties, the pieces of $F^x$ are uniform on a coset of one
 subspace of dimension $u-j$, the same for every view. The
 scenarios of §\ref{sec:protocol} test agreement, loss tolerance and detection over
-abstract authenticated channels.
+abstract authenticated channels. The sharing of the MAC keys of
+Construction~\ref{con:kappa} is tested on its own (Proposition~\ref{prop:kappa}); the
+reference implementation does not run the variants over paths and hubs.
 
 \begin{remark}[Rate of the chain]\label{rem:rate}
 \status{Proved: the comparison; Known: the bound and its one-sender construction \cite{HNDL01}}
@@ -1542,8 +1595,8 @@ the view holds the secret parts of the other keys, and the two pads are not outp
 (Definition~\ref{def:view}). Hubs enter the bound as channels and are counted in $N$.
 Their pads are consumed in every epoch, one pad bit for every bit carried, so they are
 not a secret shared once, which would add a constant to the right-hand side
-\cite[Remark~5.5]{HNDL01}. Silencing is tolerated over channels that are authenticated
-on their own (Corollary~\ref{cor:ramp}(a)).
+\cite[Remark~5.5]{HNDL01}. Silencing is tolerated as stated in
+Corollary~\ref{cor:ramp}(a).
 
 \emph{One sender.} Let one party alone share $F^x$ as in Corollary~\ref{cor:ramp}, with
 $r=N-\delta$ and $u=N-\delta-\lambda$, so that $p=\lambda$, without the extensions and
@@ -1577,11 +1630,66 @@ extensions and tags of Construction~\ref{con:shareauth} lower the fraction furth
 With $m$ hubs every path share of $A$ carries $m|\kappa|$ more bits, where $|\kappa|$ is
 the length of one MAC key (32 bytes in the reference implementation), and every hub
 message carries a tag (16 bytes). On a path $w\ge2(c+1)\ell/u+m|\kappa|$, and the
-fraction is at most $(c+1)(\ell-2|G|)\,/\,(2(c+1)\ell+u\,m\,|\kappa|)$. A hub carries one share and a tag,
+fraction is at most $(c+1)(\ell-2|G|)\,/\,(2(c+1)\ell+u\,m\,|\kappa|)$. With the relay in
+both directions of Construction~\ref{con:kappa} the shares of $B$ carry extensions as
+well: a path carries $2m|\kappa|$ extension bits, the last term of the denominator
+doubles, and a hub carries two shares and two tags. Otherwise a hub carries one share and a tag,
 less than a path; the comparison here is with the bound for the largest traffic $w$,
 which is coarse for the hub layer. So the construction of this paper is not optimal in
 rate; version 0.5 said that it was (Correction~15).
 \end{remark}
+
+\begin{proposition}[Hub tags under lost paths]\label{prop:kappa}\status{Proved; Tested}
+In Construction~\ref{con:kappa} let $\Auth(x)$ hold.
+\begin{enumerate}[label=(\alph*)]
+  \item If at most $n-t_\kappa$ paths are lost and the delivered path messages are
+        authentic, $B$ recovers the key of every hub and verifies every hub share that
+        is delivered as it was sent.
+  \item A malicious hub $j$ that, together with its accomplices, knows at most
+        $t_\kappa-1$ of the extensions $e^x_{1,j},\dots,e^x_{n,j}$ makes $B$ accept a
+        share $u'\ne u$ with probability at most $\varepsilon_{\mathrm{mac}}$, the bound
+        of Theorem~\ref{thm:integrity}.
+  \item Against an adversary that silences $\delta_p$ paths and reads $\lambda_p$ paths,
+        (a) and (b) both hold if and only if $\lambda_p<t_\kappa\le n-\delta_p$. Such a
+        $t_\kappa$ exists if and only if $\lambda_p+\delta_p<n$, which is the condition
+        of Theorem~\ref{thm:tradeoff} for the path layer.
+\end{enumerate}
+The same holds in the direction from $B$ to $A$, with the keys $\bar\kappa^x_j$.
+\end{proposition}
+\begin{proof}
+At every byte position the key byte is the constant coefficient of a polynomial with
+$t_\kappa$ coefficients, the other coefficients are uniform, and path $i$ carries the
+value at a point $\alpha_i$; the points are distinct and nonzero.
+
+(a) The matrix $(\alpha_i^{\,k})_{0\le k<t_\kappa}$ of any $t_\kappa$ paths is a
+Vandermonde matrix of distinct points and is invertible, so $t_\kappa$ extensions
+determine all coefficients and with them the key. Authentic path messages carry the
+extensions that $A$ sent. So $B$ computes the key that $A$ used, and the tag that $A$
+computed for a share verifies when the share arrives as it was sent.
+
+(b) Let $S$ be the set of paths whose extensions the hub and its accomplices know,
+$|S|\le t_\kappa-1$. The rows of $S$ and the unit vector of the constant coefficient are
+rows of a Vandermonde matrix of the distinct points $0$ and $\alpha_i$, $i\in S$, hence
+linearly independent. So for every value of the key byte the same number of polynomials
+agrees with the known extensions: the key is uniform and independent of what the hub
+knows, the share $u$ included. This is the only property of the MAC key that the proof of
+Theorem~\ref{thm:integrity} uses (there it comes from Lemma~\ref{lem:xor}); the rest of
+that proof applies unchanged.
+
+(c) If $t_\kappa>n-\delta_p$, the adversary silences $\delta_p$ paths, fewer than
+$t_\kappa$ extensions arrive, and by the argument of (b) every key is equally likely for
+$B$, who cannot verify any hub share: (a) fails. If $\lambda_p\ge t_\kappa$, the
+adversary reads $t_\kappa$ extensions, computes the key as in (a) and a valid tag for any
+share: (b) fails. If $\lambda_p<t_\kappa\le n-\delta_p$, both (a) and (b) apply. An
+integer $t_\kappa$ with $\lambda_p<t_\kappa\le n-\delta_p$ exists exactly when
+$\lambda_p+1\le n-\delta_p$.
+\end{proof}
+\status{Tested}: \texttt{check/ramp\_rank.py} checks the two rank statements of this
+proof for all 36 pairs $(n,t_\kappa)$ with $n\le8$: in all 502 sets of $t_\kappa-1$
+extensions the key byte is free, and in all 502 sets of $t_\kappa$ extensions it is
+determined; for $n=5$ and $t_\kappa=3$ none of the 10 pairs of extensions determines the
+key. A scenario of §\ref{sec:protocol} shares a key 3-of-5 with the code of the reference
+implementation.
 
 % =====================================================================
 \section{Randomness subsystem}\label{sec:rng}
@@ -1771,8 +1879,8 @@ the governance counterpart of the tension in Theorem~\ref{thm:tradeoff}.
 \paragraph{Three properties.} Secrecy: by Corollary~\ref{cor:props}(c), even if
 all hubs collude they cannot open a key on their own. Integrity:
 Theorem~\ref{thm:integrity}. Availability: Corollaries~\ref{cor:threshold}
-and~\ref{cor:ramp}, over channels that are authenticated on their own, with the limit
-given by Theorem~\ref{thm:tradeoff}.
+and~\ref{cor:ramp}, with the hub shares authenticated as in Construction~\ref{con:kappa}
+(Proposition~\ref{prop:kappa}), with the limit given by Theorem~\ref{thm:tradeoff}.
 
 \begin{proposition}[Re-establishing pads]\label{prop:reprov}\status{Proved}
 Pads between $A$ and hub $j$ are refreshed by running the same chain protocol
@@ -2032,13 +2140,15 @@ Per path, direction and epoch the ephemeral public key and the ciphertext
 take 15\,632 and 15\,792 bytes for FrodoKEM-976-SHAKE, 1\,158 and 1\,039 for
 sntrup761, 4\,514 and 8\,978 for HQC-3, and 524\,160 and 156 for
 Classic-McEliece-460896, whose key generation took about 0.8~s on the test machine;
-there one run of the 27 scenarios with real components took 279~s, with other jobs
+there one run of the 28 scenarios with real components took 248~s, with other jobs
 running on the machine. In the simulation both parties act inside one function call: on
 a confirmation mismatch each party takes the step that its own comparison gives and the
 call reports the lost epoch; a party that did not take part in an exchange takes the
 lost-epoch step when it reads the log. The
 threshold and ramp variants run over abstract authenticated channels; in the ramp
-harness shares are modified in the direction from $A$ to $B$ only.
+harness shares are modified in the direction from $A$ to $B$ only. The sharing of MAC
+keys over the paths (Construction~\ref{con:kappa}) is tested on its own; the variants are
+not run over paths and hubs.
 
 \begin{longtable}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
 \toprule
@@ -2067,6 +2177,7 @@ Real liboqs paths, one per family & Keys equal; recorded but unbroken paths yiel
 Ramp, $N=7$, $r=5$, $u=3$, losses & All 29 sets of at most 2 losses recovered; 3 losses abort; too few shares, unequal lengths and a zero point rejected \\
 Ramp, modified share & With an extra share the consistency check rejects, state preserved; without one the confirmation values differ and the epoch is lost \\
 Ramp chain, $c=2$, 8 epochs, 2 losses and 2 leaks each & Keys equal; match Lemma~\ref{lem:expand}; shares of 96 bytes instead of 288; $2/3$ (one sender) and $1/3$ (two senders) of the rate bound \\
+MAC key of a hub shared 3-of-5 over the paths (Construction~\ref{con:kappa}) & With two paths lost the key is recovered and the tag verifies; a modified share is rejected; all 10 sets of 3 extensions give the key; 2 extensions are refused; a modified extension is noticed when a fourth is present \\
 Allocation of \cite{HNDL01}, portfolio of Rhei, 6 paths (2 on the isogeny slot) & Worst single discovery reads 2 paths, the coverage; one path per family: 3 \\
 Hash inputs of the prototype & Contexts of (epoch 1, path 23) and (epoch 12, path 3) differ; a path signature for one is rejected for the other (Correction 16) \\
 Ephemeral public key replaced in transit & With signatures: refused before encapsulation, state preserved. Without: the adversary reads the share and the epoch aborts through the MAC or is lost through the confirmation values \\
@@ -2125,13 +2236,17 @@ cannot be closed in principle or are outside this work.
   \item \textbf{Limit of availability.} By Theorem~\ref{thm:tradeoff}, no protocol
         can be both secret and robust in the region $\lambda+\delta\ge N$. This is
         a proved impossibility, not a gap.
-  \item \textbf{Loss-tolerant authentication of hub shares.} The hub tags of
-        Construction~\ref{con:shareauth} are keyed by the extensions of all paths, so
-        one lost path makes every hub tag unverifiable and the epoch aborts. The loss
-        tolerance of Corollaries~\ref{cor:threshold} and~\ref{cor:ramp}(a) is proved,
-        and tested, only over channels that are authenticated on their own. An
-        authentication of hub shares that survives the loss of paths and keeps the
-        tag out of the view is not given here. \status{Open}
+  \item \textbf{Loss-tolerant authentication of hub shares.}
+        Construction~\ref{con:kappa} shares the MAC key of every hub over the paths with
+        a threshold $t_\kappa$, and Proposition~\ref{prop:kappa} proves that the hub tags
+        then survive the loss of $n-t_\kappa$ paths and resist a hub that knows fewer
+        than $t_\kappa$ extensions; the tag stays out of the view. This answers the item
+        of version 0.5.2 (Correction~14). What remains: the keys travel over paths only,
+        so the construction needs $\lambda_p+\delta_p<n$ on the path layer alone,
+        although hubs are channels too; a sharing of the MAC keys over the other hubs as
+        well is not specified. The reference implementation tests the key sharing on its
+        own and still runs the threshold and ramp variants over abstract authenticated
+        channels. \status{Open}
   \item \textbf{Active, persistent impersonation.} Recovery against an adversary
         that sits in the middle in every epoch with a stolen signing key is
         impossible \cite{CCG16}; the answer is detection and revocation.

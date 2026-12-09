@@ -442,6 +442,31 @@ def t_ramp_chain():
             f"part is {Fraction(secret, room)} of the rate bound for one sender and "
             f"{Fraction(secret, 2 * room)} for the two senders of this run (Remark 9.5)")
 
+def t_shared_mac_key():
+    n, threshold, hub, x = 5, 3, 0, 1
+    width = 3 * ELL
+    kappa, u = secrets.token_bytes(EK), secrets.token_bytes(width)
+    extensions = share_mac_key(kappa, threshold, n)
+    tag = mac(kappa, h(hub, x) + u)
+    delivered = {i + 1: extensions[i] for i in range(n) if i not in {1, 3}}
+    key_at_B = recover_mac_key(delivered, threshold)
+    assert len(delivered) == threshold and key_at_B == kappa and mac(key_at_B, h(hub, x) + u) == tag
+    assert mac(key_at_B, h(hub, x) + xor(u, bytes([1]) + bytes(width - 1))) != tag
+    triples = list(itertools.combinations(range(n), threshold))
+    assert all(recover_mac_key({i + 1: extensions[i] for i in kept}, threshold) == kappa for kept in triples)
+    too_few = _expect_abort(lambda: recover_mac_key({1: extensions[0], 5: extensions[4]}, threshold))
+    changed = bytes([extensions[0][0] ^ 1]) + extensions[0][1:]
+    wrong_key = recover_mac_key({1: changed, 3: extensions[2], 5: extensions[4]}, threshold)
+    assert wrong_key != kappa and mac(wrong_key, h(hub, x) + u) != tag
+    noticed = _expect_abort(lambda: recover_mac_key({1: changed, 2: extensions[1], 3: extensions[2],
+                                                     5: extensions[4]}, threshold))
+    refused = _expect_value_error(lambda: share_mac_key(kappa, n + 1, n))
+    return (f"MAC key of a hub shared {threshold}-of-{n} over the paths: with two paths lost B recovers "
+            f"the key and the tag verifies; a modified hub share is rejected; all {len(triples)} sets of "
+            f"{threshold} extensions give the key; two extensions: {too_few}; a modified extension gives a "
+            f"wrong key and the tag fails, and with a fourth extension it is noticed ({noticed}); "
+            f"t_kappa above n: {refused}")
+
 def t_allocation():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "hndl"))
     import hndl
@@ -607,6 +632,6 @@ if __name__ == "__main__":
               t_threshold_drop,
               t_threshold_secrecy,
               t_future_block, t_real_mlkem, t_real_liboqs, t_ramp_drop, t_ramp_tamper,
-              t_ramp_chain, t_allocation, t_hash_encoding,
+              t_ramp_chain, t_shared_mac_key, t_allocation, t_hash_encoding,
               t_key_replacement, t_signer_exhaustion, t_rejected_inputs]:
         print(f"[PASS] {t.__name__}: {t()}")
