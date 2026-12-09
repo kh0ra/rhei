@@ -51,7 +51,7 @@
 
 \title{The dual-ring core\\[4pt]\large One secret in two opposed rings: definition and first observations}
 \author{Baturalp Güvenç}
-\date{Version 0.1.2, 10 December 2026\\[2pt]
+\date{Version 0.1.3, 10 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use. Licensed under CC BY 4.0.}
 
 \begin{document}
@@ -72,10 +72,10 @@ coefficients, each projection alone is as hard as the plain problem of its ring;
 the two projections of a small secret are dependent, because both show the secret
 modulo the ideal that the two moduli generate over the integers, whose quotient ring
 always has more than one element; that after one ring has fallen the other is left
-with a problem whose secret has low entropy; and that in a mixed form, where one ring
-is a code ring and the other a lattice ring, whoever solves the code side learns where
-the errors are, after which the lattice secret follows by linear algebra as soon as
-the error-free equations have full rank. We prove no absolute hardness statement, only
+with the problem of its ring for a secret and errors of reduced entropy; and that in a
+mixed form, where one ring is a code ring and the other a lattice ring, whoever solves
+the code side learns where the errors are, after which linear algebra gives the
+lattice secret, at worst up to the signs of one sparse error. We prove no absolute hardness statement, only
 the relative one just named, and propose no parameters. Whether a glued secret
 survives the fall of one ring is open. For the purpose of the project, protection
 against the fall of one algebraic structure, the glued core can at best do what a
@@ -83,6 +83,39 @@ combiner with independent keys already does without a new assumption.
 \end{abstract}
 
 \section*{Release notes}
+
+\subsection*{v0.1.2 $\to$ v0.1.3}
+
+A third independent review found two false sentences among those that version 0.1.2
+had added. Every statement that is new in this version is asserted by the check
+program.
+
+\paragraph{Correction 7 (one sample in the mixed ring).}
+Proposition~\ref{prop:mixed}(d) of version 0.1.2 said that with independent sides one
+sample does not determine the lattice side unless its error is zero, and Correction 5
+gave this as its reason. The sentence was false. It counted the error-free
+coordinates only; the others carry an error of $\pm1$ at places that the code side has
+revealed. So one sample leaves at most $2^{|\mathrm{supp}(e)|}$ candidates, one for
+each choice of signs, and for a lattice secret with coefficients in $\{-1,0,1\}$
+usually a single one: in the toy ring in 198 of 200 trials. The claim of version
+0.1.1 was right in substance for sparse errors; the proposition now says exactly what
+one sample gives.
+
+\paragraph{Correction 8 (what is known after one ring has fallen).}
+Proposition~\ref{prop:fallen} of version 0.1.2 concluded that the second ring is left
+with the problem of its ring for the secret $g$. Whoever knows $s_1$ also knows the
+first projection of every error, $b_1-a_1s_1$. The problem that is left has the errors
+$h$, the quotients of the errors by $x^n+1$, which have lost entropy like the secret.
+The proposition, the first open problem and the summaries are corrected, and
+``low entropy'' is replaced by ``reduced entropy'': for the exponents $(512,761)$ about
+two thirds remain.
+
+\paragraph{Other changes.} The work on secrets of reduced entropy \cite{BBPS19} is
+described as the nearest related work and no longer as a frame for the problem that is
+left. The proof of Lemma~\ref{lem:shared} shows directly that no factor of the product
+is zero, justifies the comparison of coefficients, and notes where it uses that $p$ is
+odd. The mixed ring has letters of its own ($\phi$, $\psi$, $M$). ``The check'' says
+exactly what the program asserts.
 
 \subsection*{v0.1.1 $\to$ v0.1.2}
 
@@ -96,7 +129,7 @@ independent or not. Proposition~\ref{prop:mixed}(d) gives this only when the
 error-free equations have full rank. With independent sides one sample has
 $N-|\mathrm{supp}(e)|$ such equations for $N$ unknowns, so it cannot; two samples of
 one secret can. The statements are narrowed, and the case of one sample is listed as
-open.
+open. (The reason given here was wrong; see Correction 7.)
 
 \paragraph{Correction 6 (summaries without their hypotheses).} The abstract, the
 release notes and the verdict stated Proposition~\ref{prop:marginal} without its
@@ -147,8 +180,9 @@ $n/2$ quadratic factors.
 
 \paragraph{Other changes.} Proposition~\ref{prop:glued}(c) now has probabilities, and
 the sentence that rebuilding the secret needs both projections, which was not proved,
-is gone. Proposition~\ref{prop:marginal} is new: each projection alone is as hard as
-the plain problem of its ring; this answers an open problem of version 0.1.
+is gone. Proposition~\ref{prop:marginal} is new: for independent coefficients, each
+projection alone is as hard as the plain problem of its ring; this answers an open
+problem of version 0.1.
 Proposition~\ref{prop:fibre} now counts the fibre of the second projection too. The
 definitions name distributions and the number of samples. Three open problems of
 version 0.1 were answered or ill posed and are restated. Earlier work that bears on
@@ -260,16 +294,15 @@ images $(a_i,(as+e)_i)$ in $R_i^2$ and with $s\bmod f_i$ to be found.
 \end{definition}
 
 \begin{definition}[Mixed dual ring]\label{def:mixed}
-Let $q$ be an odd prime, $g\in\mathbb F_2[x]$ and $f\in\mathbb Z_q[x]$ monic of the
-same degree $N$, and let $F\in\mathbb Z_{2q}[x]$ be the monic polynomial with
-$F\equiv g\pmod 2$ and $F\equiv f\pmod q$. The \emph{mixed dual ring} is
-$\mathbb Z_{2q}[x]/(F)$; its \emph{code side} is $\mathbb F_2[x]/(g)$ and its
-\emph{lattice side} is $\mathbb Z_q[x]/(f)$. A sample is $(a,\,as+e)$ with $a$
+Let $q$ be an odd prime, $\phi\in\mathbb F_2[x]$ and $\psi\in\mathbb Z_q[x]$ monic of
+the same degree $M$, and let $F\in\mathbb Z_{2q}[x]$ be the monic polynomial with
+$F\equiv\phi\pmod 2$ and $F\equiv\psi\pmod q$. The \emph{mixed dual ring} is
+$\mathbb Z_{2q}[x]/(F)$; its \emph{code side} is $\mathbb F_2[x]/(\phi)$ and its
+\emph{lattice side} is $\mathbb Z_q[x]/(\psi)$. A sample is $(a,\,as+e)$ with $a$
 uniform, $s$ drawn from $\chi_s$ and $e$ from $\chi_e$, which here are distributions on
-polynomials of degree less than $N$ with coefficients in $\{-1,0,1\}$, sparse in the
-intended use. The
-\emph{code-side search problem} is to find $s\bmod2$ from the samples reduced modulo
-$2$.
+polynomials of degree less than $M$ with coefficients in $\{-1,0,1\}$, sparse in the
+intended use. The \emph{code-side search problem} is to find $s\bmod2$ from the samples
+reduced modulo $2$.
 \end{definition}
 
 In the mixed ring the two sides differ in characteristic and in the notion of a small
@@ -417,7 +450,7 @@ $\ell=p-n$.
 \begin{enumerate}[label=(\alph*)]
   \item The ring $\mathbb Z[x]/I$ is finite with $|\mathrm{Res}(f_1,f_2)|$ elements,
         and $|\mathrm{Res}(f_1,f_2)|=\prod_\zeta|\zeta^{\ell}+\zeta+1|$, the product
-        over the $n$ complex roots $\zeta$ of $x^n+1$. In particular
+        over the $n$ complex roots $\zeta$ of $x^n+1$. Moreover
         $1<|\mathrm{Res}(f_1,f_2)|\le3^n$.
   \item For $s$ of degree less than $N$ with $3\|s\|<q/2$, the class of $s$ in
         $\mathbb Z[x]/I$ can be computed from $s_1$ alone and from $s_2$ alone.
@@ -432,28 +465,33 @@ $f_i$ and so lies in the class of $s$.
 $I$ in it is the image of multiplication by $f_2$. The index of that image is the
 absolute value of the determinant of the multiplication, which is the resultant,
 $\prod_\zeta f_2(\zeta)$. As $\zeta^n=-1$, $f_2(\zeta)=-(\zeta^{\ell}+\zeta+1)$, and
-each factor has absolute value at most $3$. The resultant is not zero: $f_1$ and $f_2$
-are monic, so its reduction modulo $q$ is the resultant of their reductions, which are
-coprime (Lemma~\ref{lem:opposed}).
+each factor has absolute value at most $3$. As $n$ is a power of two, $x^n+1$ is
+irreducible over the rationals; so $1,\zeta,\dots,\zeta^{n-1}$ is a basis of
+$\mathbb Z[\zeta]$, and the resultant is the norm of $u=\zeta^{\ell}+\zeta+1$ in the
+field $\mathbb Q(\zeta)$, for one root $\zeta$. In this basis $u$ is $1+2\zeta$ if
+$\ell=1$ and has the coefficient $1$ at the three places $0$, $1$ and $\ell$
+otherwise; so $u\ne0$ and the resultant is not zero.
 
-It remains to show that the resultant is not $\pm1$. As $n$ is a power of two,
-$x^n+1$ is irreducible over the rationals, and the resultant is the norm of
-$u=\zeta^{\ell}+\zeta+1$ in the field $\mathbb Q(\zeta)$, for one root $\zeta$. If
-$\ell=1$, the norm of $1+2\zeta$ is $2^n+1$. Otherwise $\ell\ge3$, because $\ell=p-n$
-is odd. Suppose that the norm is $\pm1$, so that $u$ and its complex conjugate
-$\bar u$ are units of $\mathbb Z[\zeta]$. Complex conjugation is an automorphism of
-$\mathbb Q(\zeta)$ that commutes with the others, so $u/\bar u$ is an algebraic
-integer all of whose conjugates have absolute value $1$. By a theorem of Kronecker
-\cite{Kro1857} it is a root of unity, and the roots of unity of $\mathbb Q(\zeta)$ are
-the powers of $\zeta$: $u=\zeta^t\bar u$ for some $t$, that is,
+It remains to show that the resultant is not $\pm1$. If $\ell=1$, the norm of
+$1+2\zeta$ is $2^n+1$. Otherwise $\ell\ge3$, because $\ell=p-n$ is odd. Suppose that
+the norm is $\pm1$, so that $u$ and its complex conjugate $\bar u$ are units of
+$\mathbb Z[\zeta]$. Complex conjugation is an automorphism of $\mathbb Q(\zeta)$ that
+commutes with the others, so $u/\bar u$ is an algebraic integer all of whose
+conjugates have absolute value $1$. By a theorem of Kronecker \cite{Kro1857} it is a
+root of unity, and the roots of unity of $\mathbb Q(\zeta)$ are the powers of $\zeta$:
+$u=\zeta^t\bar u$ for some $t$, that is,
 \[1+\zeta+\zeta^{\ell}=\zeta^{t}+\zeta^{t-1}+\zeta^{t-\ell}.\]
-In the basis $1,\zeta,\dots,\zeta^{n-1}$ of $\mathbb Z[\zeta]$, in which
-$\zeta^n=-1$, the left side has the coefficient $1$ at the three places $0$, $1$ and
-$\ell$. The right side is a sum of three basis elements with signs, so the exponents
-$t$, $t-1$, $t-\ell$ are congruent to $0$, $1$, $\ell$ modulo $2n$ in some order. If
-$t\equiv0$, then $t-1\equiv2n-1$, which is none of the three. If $t\equiv\ell$, then
-$\ell-1$ is $0$ or $1$, against $\ell\ge3$. If $t\equiv1$, then $t-\ell\equiv\ell$,
-that is, $2\ell\equiv1$ modulo $2n$, which is impossible.
+The left side has the coefficient $1$ at the three places $0$, $1$ and $\ell$. The
+right side is a sum of three basis elements with signs, as $\zeta^n=-1$. If two of
+them were the same basis element, the right side would have at most two nonzero
+coefficients; so they are three different basis elements with the sign $+$, and the
+exponents $t$, $t-1$, $t-\ell$ are congruent to $0$, $1$, $\ell$ modulo $2n$ in some
+order. If $t\equiv0$, then $t-1\equiv2n-1$, which is none of the three. If
+$t\equiv\ell$, then $\ell-1$ is $0$ or $1$, against $\ell\ge3$. If $t\equiv1$, then
+$t-\ell\equiv\ell$, that is, $2\ell\equiv1$ modulo $2n$, which is impossible.
+
+The proof uses that $p$ is odd. For an even $\ell$ the product can be $1$: it is for
+the exponents $n=4$ and $n+\ell=6$.
 \end{proof}
 \sezgi The two rings are glued modulo $q$, where their moduli are coprime. Over the
 integers, where smallness lives, they are not, and what they share there both shadows
@@ -466,41 +504,59 @@ shared ring is large: for $(n,p)=(512,761)$ the resultant has $240.1$ bits.
 
 \begin{proposition}[After one ring has fallen]\label{prop:fallen}\status{Proved; Tested}
 Let $3\beta<q/2$ and let $s_1$ be known. Put $\tilde s=s\bmod f_1$ and
-$g=(s-\tilde s)/f_1$.
+$g=(s-\tilde s)/f_1$, and for a sample with error $e$ put $\tilde e=e\bmod f_1$ and
+$h=(e-\tilde e)/f_1$.
 \begin{enumerate}[label=(\alph*)]
   \item $g$ is an integer polynomial of degree less than $p$ with $\|g\|\le2\beta$:
         $g_j=s_{n+j}$ for $p-n\le j<p$ and $g_j=s_{n+j}-s_{2n+j}$ for $j<p-n$. So $g$
-        and the upper $p$ coefficients of $s$ determine each other.
-  \item The map $(a_2,b_2)\mapsto(a_2f_1,\;b_2-a_2\tilde s)$ is a bijection of
-        $R_2^2$ that turns the samples of the second projected problem into samples
-        $(a',\,a'g+e_2)$ with $a'$ uniform in $R_2$, and $s=\tilde s+f_1g$.
+        and the upper $p$ coefficients of $s$ determine each other. The polynomial
+        $g+\tilde s$ has the coefficients $s_0,\dots,s_{n-1},s_{2n},\dots,s_{N-1}$, in
+        this order. The same holds for $h$, $\tilde e$ and $e$.
+  \item $\tilde e$ is known: it is the representative of $b_1-a_1s_1$ in $R_1$.
+  \item In $R_2$, $b_2-a_2\tilde s-\tilde e=f_1\,(a_2g+h)$, and $f_1$ is a unit of
+        $R_2$. So the samples of the second projected problem can be turned into the
+        samples $(a_2,\,a_2g+h)$, and $s=\tilde s+f_1g$.
 \end{enumerate}
-So finding $s$ after the first ring has fallen is the search problem of $R_2$ for the
-secret $g$, whose distribution is that of the upper coefficients of $s$ given $s_1$.
+So finding $s$ after the first ring has fallen is the search problem of $R_2$ with the
+secret $g$ and the errors $h$. The secret is determined by the upper coefficients of
+$s$ and has the distribution that these have given $s_1$; each error is determined in
+the same way by the upper coefficients of $e$, given $\tilde e$.
 \end{proposition}
 \begin{proof}
 $\tilde s$ is known from $s_1$ (Lemma~\ref{lem:expansion}), and $f_1$ divides
 $s-\tilde s$ over the integers. (a) Compare the coefficients of
 $s-\tilde s=(x^n+1)\,g$ at the places $n,\dots,N-1$, where $\tilde s$ has none: the
-coefficient at $n+j$ is $g_j+g_{n+j}$, and $g_{n+j}=0$ for $n+j\ge p$. (b) In $R_2$,
-$s_2=\tilde s+f_1g$, so $b_2-a_2\tilde s=(a_2f_1)\,g+e_2$. As $f_1$ and $f_2$ are
-coprime modulo $q$, $f_1$ is a unit of the field $R_2$; so $a_2f_1$ is uniform and the
-map is a bijection.
+coefficient at $n+j$ is $g_j+g_{n+j}$, and $g_{n+j}=0$ for $n+j\ge p$. At a place
+$j<n$ the coefficient of $(x^n+1)\,g$ is $g_j$, so $g_j+\tilde s_j=s_j$; and for
+$n\le j<p$ we have $j\ge p-n$, so $g_j=s_{n+j}$. (b) By Lemma~\ref{lem:crt},
+$b_1=a_1s_1+(e\bmod f_1)$ in $R_1$, and $\|\tilde e\|\le3\beta<q/2$. (c) In $R_2$,
+$s_2=\tilde s+f_1g$ and $e_2=\tilde e+f_1h$, so
+$b_2=a_2\tilde s+\tilde e+f_1\,(a_2g+h)$. As $f_1$ and $f_2$ are coprime modulo $q$,
+$f_1$ is a unit of the field $R_2$.
 \end{proof}
-\sezgi Once the first ring has fallen, the second is asked to hide not $s$ but the
-quotient $g$, and what is uncertain about $g$ is what the first shadow left uncertain
-about $s$: $5.15$ of $14.26$ bits on the first toy pair. Problems of a ring whose
-secret has reduced entropy have been studied. For secrets drawn from a coset of an
-ideal, which is the case of some Chinese-remainder coordinates of the secret being
-known, \cite{BBPS19} find a threshold in the size of the noise that decides whether
-the problem is tractable, and they show that high entropy of the secret alone is not
-sufficient. We have not examined on which side of such a threshold the distribution
-of $g$ falls; this is the first open problem.
+\sezgi Once the first ring has fallen, it gives away its shadow of the secret and of
+every error. The second ring is left to hide the quotients, and what is uncertain
+about them is what the first shadows left uncertain: for a uniform ternary polynomial
+$5.15$ of $14.26$ bits on the first toy pair and, by the count of
+Proposition~\ref{prop:fibre}(a), $810.8$ of $2\,017.7$ bits for the exponents
+$(512,761)$, where a uniform ternary polynomial of $R_2$ has $1\,206.2$. So the secret
+and the errors keep about two thirds of the entropy that the plain problem of $R_2$
+would give them, and by (a) they are, up to the known shifts $\tilde s$ and
+$\tilde e$, made of coefficients of $s$ and of $e$. Ring problems whose secret has
+reduced entropy have been studied \cite{BBPS19}: for secrets drawn from an ideal of
+the ring modulo $q$ or from a coset of one, a threshold in the size of the noise
+decides whether the problem is tractable, and high entropy of the secret alone is not
+sufficient. That setting is not this one. $R_2$ is a field; what is known about $s_2$
+is its class modulo an ideal of $\mathbb Z[x]/(f_2)$ whose index is prime to $q$,
+together with bounds on coefficients; and here the errors lose entropy too. We cite
+the work as the nearest we know. Whether the problem that is left is hard is the first
+open problem.
 
 \begin{proposition}[The mixed ring]\label{prop:mixed}\status{Proved; Tested}
 \begin{enumerate}[label=(\alph*)]
   \item Reduction of the coefficients modulo $2$ and modulo $q$ is an isomorphism of
-        $\mathbb Z_{2q}[x]/(F)$ onto $\mathbb F_2[x]/(g)\times\mathbb Z_q[x]/(f)$.
+        $\mathbb Z_{2q}[x]/(F)$ onto
+        $\mathbb F_2[x]/(\phi)\times\mathbb Z_q[x]/(\psi)$.
   \item For $s$ with coefficients in $\{-1,0,1\}$, $s\bmod2$ is the indicator of the
         support of $s$, and $e\bmod2$ is the indicator of the support of $e$.
   \item An algorithm that solves the code-side search problem finds the support of
@@ -509,33 +565,43 @@ of $g$ falls; this is the first open problem.
         support of $e$, the lattice side gives an exact linear equation over
         $\mathbb Z_q$, $(as)_k=b_k$, in the coefficients of $s$ on its support. When
         these equations have full rank they determine $s$.
-  \item The same holds for the variant in which the two sides of the secret are
-        independent, that is, $s\in\mathbb Z_{2q}[x]$ with $s\bmod2$ and $s\bmod q$
-        drawn independently, as long as the error is common. The error-free
-        coordinates of a sample are then $N-|\mathrm{supp}(e)|$ linear equations in the
-        $N$ coefficients of $s\bmod q$: one sample does not determine $s\bmod q$ unless
-        its error is zero, and two samples of one secret can.
+  \item \emph{Independent sides.} Consider the variant in which $s\in\mathbb Z_{2q}[x]$
+        has $s\bmod2$ and $s\bmod q$ drawn independently, and the error is common as
+        before. After the code side is solved, the coordinates outside the support of
+        $e$ give $M-|\mathrm{supp}(e)|$ exact linear equations in the $M$ coefficients
+        of $s\bmod q$, and the other coordinates give equations whose error is $\pm1$.
+        If $a\bmod q$ is a unit, one sample leaves at most $2^{|\mathrm{supp}(e)|}$
+        candidates for $s\bmod q$, namely $(a\bmod q)^{-1}(b-e')$ for the choices
+        $e'$ of the signs. If moreover the lattice side is a field and $s\bmod q$ has
+        coefficients in $\{-1,0,1\}$, a wrong choice of signs gives a candidate with
+        such coefficients with probability at most $3^M/(q^M-1)$ over $a$.
 \end{enumerate}
 \end{proposition}
 \begin{proof}
 (a) $\mathbb Z_{2q}\cong\mathbb Z_2\times\mathbb Z_q$ since $2$ and $q$ are coprime;
 the isomorphism extends to polynomials coefficient by coefficient and maps the ideal
-of $F$ onto the product of the ideals of $g$ and $f$. (b) $-1\equiv1\pmod2$. (c) By
-(a) the code side of a sample is $b\bmod2=(a\bmod2)(s\bmod2)+(e\bmod2)$; with
+of $F$ onto the product of the ideals of $\phi$ and $\psi$. (b) $-1\equiv1\pmod2$.
+(c) By (a) the code side of a sample is $b\bmod2=(a\bmod2)(s\bmod2)+(e\bmod2)$; with
 $s\bmod2$ known this gives $e\bmod2$, which is the support of $e$ by (b). The lattice
 side is $b\bmod q=(a\bmod q)(s\bmod q)+(e\bmod q)$, and a coordinate outside the
-support of $e$ has no error. (d) Nothing in (c) used that $s\bmod q$ is related to
-$s\bmod2$, except to restrict the unknowns to the support; without that restriction
-there are $N$ unknowns, more than the equations of one sample whose error is not
-zero.
+support of $e$ has no error. (d) The first part of (c) did not use any relation
+between $s\bmod q$ and $s\bmod2$. On the support of $e$ the error is $1$ or $-1$, so
+$e$ is one of the $2^{|\mathrm{supp}(e)|}$ choices $e'$, and for the right choice
+$(a\bmod q)^{-1}(b-e')=s\bmod q$. For another choice the candidate is
+$s+(a\bmod q)^{-1}(e-e')$. In a field, $a\bmod q$ is uniform among the nonzero
+elements, and so is $(a\bmod q)^{-1}(e-e')$; fewer than $3^M$ of the $q^M-1$ nonzero
+elements give a candidate with coefficients in $\{-1,0,1\}$.
 \end{proof}
 \sezgi This is the sharpest form of ``one secret in two rings with opposed algebra'':
 one equation over $\mathbb Z_{2q}$ is at once a decoding problem and a lattice
 problem. It is also the sharpest form of Proposition~\ref{prop:weakest}: whoever
-decodes learns where the equations are exact, because the error is sparse. In the toy
-ring of the program one sample gives the whole secret in 198 of 200 trials. With
-independent sides two samples give the lattice side in 200 of 200 trials, and one
-sample gives it in 49, all of them among the 50 trials whose error was zero.
+decodes learns where the equations are exact, because the error is sparse, and where
+they are not exact the error is only a sign. In the toy ring of the program one
+sample gives the whole secret in 198 of 200 trials. With independent sides two
+samples give the lattice side in 200 of 200 trials. One sample gives it from the
+error-free equations alone only when the error is zero, in 49 trials; but when the
+signs of the error are tried, exactly one candidate has coefficients in $\{-1,0,1\}$,
+and it is the secret, in 198 of 200 trials.
 
 \section{What the core can and cannot be}\label{sec:verdict}
 
@@ -559,26 +625,26 @@ fall to a discovery against generic lattices together, and to a discovery agains
 structure of one of them separately: the kill sets are $\{$generic lattice, cyclotomic
 structure$\}$ and $\{$generic lattice, structure of $x^p-x-1\}$, and the break depth of
 the pair is $1$. The glued core could at most protect against structural discoveries;
-whether it does is open. A mixed ring with a common error has depth $1$ whenever a
-secret appears in enough samples for the error-free equations to have full rank
-(Proposition~\ref{prop:mixed}(c) and (d)): with a common secret one sample usually
-suffices, with independent sides two are needed. With independent sides and one
-sample per secret, solving the code side still shows the support of the error and
-leaves $N-|\mathrm{supp}(e)|$ exact equations for the $N$ coefficients of the lattice
-secret; whether the lattice side then falls is open. With independent secrets and
-independent errors a sample is exactly a pair of independent samples, one per side
-(Proposition~\ref{prop:mixed}(a)): its depth is $2$, and it is a combiner written as
-one equation.
+whether it does is open. In a mixed ring with a common error, solving the code side
+leaves of the lattice secret at most the signs of one error, and nothing when a secret
+appears in enough samples (Proposition~\ref{prop:mixed}(c) and (d)). For errors as
+sparse as the code side needs, that is a search over the signs of
+$|\mathrm{supp}(e)|$ coordinates in place of a lattice problem of dimension $M$; we
+have not examined how hard that search is at weights of cryptographic size. With
+independent secrets and independent errors a sample is exactly a pair of independent
+samples, one per side (Proposition~\ref{prop:mixed}(a)): its depth is $2$, and it is
+a combiner written as one equation.
 \end{remark}
 
 \paragraph{The verdict.} \status{Open} A secret that is visible in two rings is never
 a hedge (Proposition~\ref{prop:weakest}), and in the mixed form a common error is
-enough for that once a secret is used in two samples (Proposition~\ref{prop:mixed}).
+enough for that, up to the signs of one sparse error
+(Proposition~\ref{prop:mixed}).
 A glued secret splits into two projections, one per ring, but unlike the shares of a
 combiner they are dependent: on the pair $(4,5)$ the first leaves $5.15$ of the
 $11.41$ bits of the second. With independent coefficients each projection alone is as
 hard as the plain problem of its ring (Proposition~\ref{prop:marginal}); after one
-ring has fallen the other faces a secret of low entropy
+ring has fallen the other faces a secret and errors of reduced entropy
 (Proposition~\ref{prop:fallen}), and whether it holds is open. Rhei already gives that
 protection with independent keys, for any number of families and any threshold,
 without a new assumption; and for a single algebraic object the middle-product
@@ -590,9 +656,10 @@ a replacement for the combiner in this project.
 \paragraph{Open problems.} \status{Open}
 \begin{enumerate}
   \item \emph{One ring fallen.} By Proposition~\ref{prop:fallen} this is the search
-        problem of $R_2$ for the secret $g$, which has the entropy that $s_1$ leaves
-        to $s$. Is it hard for the distribution of $g$? The results on secrets of
-        reduced entropy \cite{BBPS19} are where to look first.
+        problem of $R_2$ with the secret $g$ and the errors $h$, which have the
+        entropy that the first projections leave. Is it hard for these distributions?
+        The nearest work we know is on secrets of reduced entropy \cite{BBPS19}; it
+        does not cover errors of reduced entropy.
   \item \emph{Both rings standing.} Is the glued search problem as hard as the harder
         of its two projected problems? Proposition~\ref{prop:marginal} covers each
         projection alone and ignores their dependence. As $\varphi$ can be computed in
@@ -606,31 +673,48 @@ a replacement for the combiner in this project.
   \item \emph{A scheme.} Parameters and a key encapsulation along
         Remark~\ref{rem:use}, with sizes against two independent instances and
         against a scheme from the middle-product problem \cite{RSSS17}.
-  \item \emph{The mixed ring with one sample.} With independent sides, a common error
-        and one sample per secret (Remark~\ref{rem:rhei}): does the lattice side fall
-        once the code side is solved?
+  \item \emph{The signs of a sparse error.} In the mixed ring with a common error and
+        one sample per secret, the lattice secret is one of $2^{|\mathrm{supp}(e)|}$
+        candidates once the code side is solved (Proposition~\ref{prop:mixed}(d)). How
+        hard is it to find the right one at error weights of cryptographic size?
 \end{enumerate}
 
 \paragraph{The check.} \status{Tested} \texttt{check/dual\_ring.py} uses the pairs
-$(n,p,q)=(4,5,89)$ and $(4,7,641)$, where $q$ is the smallest admissible prime. It
-verifies Lemma~\ref{lem:opposed}; that the projection has full rank and respects 200
-random products; Lemma~\ref{lem:expansion} over all $19\,683$ and $177\,147$ ternary
-elements, with the value $3$ attained in both rings; the form of 100 projected
-samples; for every ternary secret, the identity $s\bmod f_i=s'+t$ on which the proof
-of Proposition~\ref{prop:marginal} rests, both counts of
-Proposition~\ref{prop:fibre}, with largest fibres $189$ and $1\,029$ in the first
-ring and $41$ in the second, the fixed coordinates of part (b), part (a) of
-Proposition~\ref{prop:fallen}, and Lemma~\ref{lem:shared}(b), with $17$ and $9$
-classes, numbers that it also obtains from the product of part (a); part (b) of
-Proposition~\ref{prop:fallen} on the 100 samples; that the product of
-Lemma~\ref{lem:shared}(a) exceeds $1$ for all 30 pairs of exponents with $n\le64$,
-with the smallest value $5$ at $(2,3)$, and has $240.1$ bits for $(512,761)$; and, for
-the mixed ring with modulus $34$ and degree $7$, Proposition~\ref{prop:mixed}(a) and
-(b) on 200 samples and (c) and (d) by solving the linear equations.
+$(n,p,q)=(4,5,89)$ and $(4,7,641)$, where $q$ is the smallest admissible prime, and
+asserts the following.
+\begin{itemize}
+  \item Lemma~\ref{lem:opposed}; that the projection has full rank and respects 200
+        random products; Lemma~\ref{lem:expansion} over all $19\,683$ and $177\,147$
+        ternary elements, with the value $3$ attained in both rings; the form of 100
+        projected samples.
+  \item For every ternary secret: the identity $s\bmod f_i=s'+t$ on which the proof
+        of Proposition~\ref{prop:marginal} rests; both counts of
+        Proposition~\ref{prop:fibre}, with largest fibres $189$ and $1\,029$ in the
+        first ring and $41$ in the second; that all members of a fibre of the second
+        projection agree in the coordinates $n+1,\dots,p-1$, which says something for
+        the pair $(4,7)$ only, as the range is empty for $(4,5)$; the formulas of
+        Proposition~\ref{prop:fallen}(a) for $g$ and for $g+\tilde s$; and
+        Lemma~\ref{lem:shared}(b), with $17$ and $9$ classes.
+  \item On the 100 samples: parts (b) and (c) of Proposition~\ref{prop:fallen}.
+  \item The index of the ideal of Lemma~\ref{lem:shared}, computed from a lattice
+        basis, equals the product formula of part (a) of that lemma, evaluated in
+        floating point and rounded, for the two toy pairs. The same product exceeds
+        $2$ for all 30 pairs of exponents with $n\le64$, with the smallest value $5$
+        at $(2,3)$; it has $240.1$ bits for $(512,761)$; and it is $1$ for the even
+        pair of exponents $(4,6)$. The entropy that the first projection leaves is
+        computed from the count of Proposition~\ref{prop:fibre}(a): it reproduces the
+        measured $5.15$ and $7.66$ bits and gives $810.8$ bits for $(512,761)$.
+  \item For the mixed ring with modulus $34$ and degree $7$:
+        Proposition~\ref{prop:mixed}(a) and (b) on 200 samples; (c) by solving the
+        error-free equations of one sample; (d) on 200 secrets with independent
+        sides, by solving the error-free equations of two samples, those of one
+        sample, and the full system of one sample for every choice of signs.
+\end{itemize}
 Proposition~\ref{prop:weakest} is exercised by a search over the ternary secrets, 60
-trials for each pair; Proposition~\ref{prop:glued} is a reduction and is tested only
-through the forms of the samples. The program is research code and checks algebra,
-not security.
+trials for each pair. Proposition~\ref{prop:glued} is a reduction and is tested only
+through the forms of the samples; the probability bound of
+Proposition~\ref{prop:mixed}(d) is proved, not tested. The program is research code
+and checks algebra, not security.
 
 \begin{thebibliography}{99}\small
 \bibitem{BBPS19} M.~Bolboceanu, Z.~Brakerski, R.~Perlman, D.~Sharma. Order-LWE and the hardness of Ring-LWE with entropic secrets. \emph{ASIACRYPT}, 2019.
