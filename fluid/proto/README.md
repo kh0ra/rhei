@@ -1,4 +1,4 @@
-# Reference protocol (v0.4)
+# Reference protocol (v0.4.1)
 
 This is research code and is not for production use (it is not constant time and has no side-channel protection).
 

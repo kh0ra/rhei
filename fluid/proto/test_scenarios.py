@@ -59,7 +59,7 @@ def t_all_paths_leak_tamper():
     forged = xor(u_seen, bytes([1]) + bytes(width - 1))
     assert len(eks) == len(paths)                        # the adversary has every part of the extension
     tag = mac(kappa0, h(0, x) + forged)                  # the forged tag that B would accept
-    return "limit confirmed: when every path leaks, the hub can produce a valid forged tag (document §10)"
+    return "limit confirmed: when every path leaks, the hub can produce a valid forged tag (Remark 7.5)"
 
 def t_tag_confidentiality():
     """v0.2 fix: even if every path leaks and the MAC key is known, the honest

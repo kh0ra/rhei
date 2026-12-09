@@ -64,7 +64,7 @@ elan default stable
 
 | Name | Counterpart | Method |
 |---|---|---|
-| `xor_cancel`, `xor_inj`, `xor_surj` | L1: the XOR group (Lemma 2.3) | `cases <;> rfl` |
+| `xor_cancel`, `xor_inj`, `xor_surj` | L1: the XOR group (Lemma 2.2) | `cases <;> rfl` |
 | `bigxor`, `bigxor_append` | Concatenation homomorphism (Lemma 2.4) | induction + `cases` |
 | `Rstate`, `Kchain` | The chain (Construction 5.1) | definition |
 | `key_inj`, `key_surj`, `key_unique_preimage` | Core of L4 (consequence of Theorem 6.1) | from L1 |

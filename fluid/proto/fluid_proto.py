@@ -1,9 +1,15 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.1)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.4.1)
 
-RESEARCH REFERENCE, NOT PRODUCTION CODE.
-- Path channels are abstracted as ideal channels (Definition 3.4); there is no real PQ KEM.
-- Authentication (Assumption 3.5) is modelled by an abstract "signature".
+RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
+Numbers of definitions, constructions and results refer to the paper of the same version.
+- Paths bound to an ML-KEM parameter set are real path channels (Construction 8.1;
+  mlkem.py, FIPS 203). Paths bound to any other family (HQC, Classic McEliece,
+  FrodoKEM) are ideal channels (Definition 3.3).
+- Path messages are signed with the stateful hash-based signatures of hashsig.py when
+  both parties have a signer; otherwise authentication (Definition 3.4) is assumed.
+  Hub shares carry the one-time MAC of Construction 5.4. The log (Assumption 3.5) is a
+  local list.
 - Purpose: to make the message flow, the epoch logic, the log and the detection and
   revocation layers runnable and testable.
 """
@@ -62,8 +68,8 @@ class PathChannel:
     channel is REAL: the receiver generates a fresh ephemeral key, the sender
     encapsulates, the share is masked with SHAKE256(K), and the receiver decapsulates
     and erases the ephemeral secret key. The other families (HQC, McEliece, FrodoKEM)
-    stay abstract here as ideal channels.
-    The leakage rule is Definition 4.2 in both cases: recorded ∧ family broken."""
+    stay abstract here as ideal channels (Definition 3.3).
+    The leakage rule is Definition 4.3 in both cases: recorded and family broken."""
     def __init__(self, idx, adv: Adversary, family_of):
         self.idx, self.adv, self.family_of = idx, adv, family_of
 
@@ -176,7 +182,7 @@ class PartyState:
 
 def split_key(K, newR=None):
     """The third item is the confirmation value written to the log.
-    v0.4: C = G ⊕ H(app ‖ mac ‖ new state)[:16]. Because G acts as a one-time pad,
+    v0.4: C = G xor H(app | mac | new state)[:16]. Because G acts as a one-time pad,
     C leaks nothing information-theoretically; it catches divergence immediately,
     in the key and in the next state alike (Correction 6)."""
     app, mk, g = K[:APP], K[APP:APP + MACK], K[APP + MACK:]
@@ -199,7 +205,7 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     sid = sid or secrets.token_hex(8)
     m = len(hubs)
 
-    # 1) path shares, bidirectional contribution (Remark 5.5) + hub verification extension
+    # 1) path shares in both directions (Construction 5.1), with the hub MAC extension (Construction 5.4)
     sA = [secrets.token_bytes(width) for _ in paths]
     sB = [secrets.token_bytes(width) for _ in paths]
     eks = [secrets.token_bytes(EK * m) for _ in paths]
@@ -220,7 +226,7 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     kappas_A = [ek_A[j * EK:(j + 1) * EK] for j in range(m)]
     kappas = [ek_B[j * EK:(j + 1) * EK] for j in range(m)]
 
-    # 2) hub shares, with MAC (Construction 5.8)
+    # 2) hub shares, with MAC (Construction 5.4)
     u_sent, u_recv = [], []
     for j, hub in enumerate(hubs):
         u = secrets.token_bytes(width)
@@ -253,7 +259,7 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     return K_A, K_B, F_A
 
 def audit_hub(hub: Hub, epoch, received_u, p_draw: float, seed: bytes, slash=200):
-    """Delivery audit (Construction 10.1): commitment ≠ receipt ⇒ slashing."""
+    """Delivery audit (Construction 12.2): a commitment that differs from the receipt is slashed."""
     if int.from_bytes(h(seed, hub.idx, epoch)[:4], "big") / 2**32 >= p_draw:
         return None
     if hub.commits.get(epoch) != h(received_u):
