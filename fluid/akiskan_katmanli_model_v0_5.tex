@@ -154,8 +154,7 @@ Sonuç~\ref{cor:ramp}(a) ifadeleri; ikisi de daraldı. Hiçbir senaryo sonucu de
 Not~\ref{rem:rate} ``Zincir hızda en iyidir'' başlığını taşıyor ve zincirin
 \cite[Teorem~5.4]{HNDL01} sınırına onay maskesi dışında ulaştığını söylüyordu; özet ve
 sürüm 0.5 notları bunu yineliyordu. \cite{HNDL01} notunda $w$ trafiği bir yolun epok
-başına iki yönde taşıdığı bütün simgeleri sayar. Bu belgede her kanalda iki taraf da
-pay gönderir, $A$'nın her yol payı doğrulama ekini de taşır ve her düğüm iletisi bir
+başına iki yönde taşıdığı bütün simgeleri sayar. Bu belgede her yolda iki taraf da pay gönderir, $A$'nın her yol payı doğrulama ekini de taşır ve her düğüm iletisi bir
 etiket taşır. Düğüm şeritleri her epokta tüketilir; yani ``bir kez eklenen sabit''
 değildirler. Not artık yalnızca doğru olanı öne sürer: eksiz tek gönderenli zincir
 sınıra onay maskesi dışında eşitlikle ulaşır; bu belgenin iki yönlü yapısı, ekler ve
@@ -187,7 +186,9 @@ olduğunu söyler.
 saldırganı artık geçici açık anahtarı yolda değiştirebilir. İmzalıyken gönderici,
 hiçbir şey kapsüllenmeden önce anahtarı reddeder ve durum değişmez. İmzasızken (o zaman
 kimlik doğrulama bu saldırganın çiğnediği bir varsayımdır) saldırgan payı okur ve epok
-iptal edilir: düğüm varsa MAC ile, yoksa onay değeriyle.
+iptal edilir: düğüm varsa MAC ile, yoksa onay değeriyle. Alıcıya yeniden kapsülleme de
+yapan bir saldırgan modellenmedi; imzasızken onu hiçbir şey yakalamaz ve kimlik
+doğrulama varsayımının dışladığı da budur.
 \emph{İmza anahtarları.} Gerçek bir yolda her taraf, yol ve epok başına iki tek
 kullanımlık imza anahtarı harcar. Tükenen bir imzalayıcı bir Python hatası veriyordu;
 artık değişimi, durum değişmeden iptal eder (§\ref{sec:protocol}).
@@ -213,6 +214,11 @@ kazanılan malzeme. Bir senaryo her birini sınar.
 paydan geri kazanan bir alıcı, hata almadan yanlış bir değer elde eder. Belge bunun
 tersini öne sürmüyordu; $N$, $r$ ve $u$, iki tarafın ortak kullanması gereken açık
 parametrelerdir.
+\emph{Yapı~\ref{con:chain} ve Teorem~\ref{thm:main} kanıtı.} Yapı, her kanalın iki
+yönde pay taşıdığını söylüyordu; bir düğüm tek bir payı $A$'dan $B$'ye aktarır (M3
+iletisi) ve yapı artık bunu söylüyor. Kanıtta, açılan durumlarla ilgili adım yalnızca
+kaydırılan bloğu anıyordu; artık önceki blokların düzeltilen $G$ koordinatlarını da
+kapsıyor.
 Referans uygulamanın artık 25 senaryosu vardır; hepsi gerçek bileşenlerle de ideal
 bileşenlerle de geçer.
 
@@ -392,7 +398,7 @@ yüzden düğüm payları bilgi-kuramsal tanık olamaz (Not~\ref{rem:betrayal-li
 \paragraph{Yeni kanıtlar.} Ana teorem, Lean'deki biçimlendirmeyle birebir örtüşen
 kaydırma argümanıyla yeniden kanıtlandı (Önsav~\ref{lem:shift}). Kalıcılık açık
 sorusu oyun tabanlı modelde kapatıldı (Teorem~\ref{thm:everlasting}).
-Dayanıklılık--gizlilik sınırı (Teorem~\ref{thm:tradeoff}), iki kaynaklı çıkarım
+Dayanıklılık ile gizlilik arasındaki sınır (Teorem~\ref{thm:tradeoff}), iki kaynaklı çıkarım
 (Teorem~\ref{thm:multibit}), çatal tespiti (Teorem~\ref{thm:fork}), iptal
 (Teorem~\ref{thm:revoke}) ve aile rotasyonunun etkisi (Önerme~\ref{prop:rotation})
 eklendi.
@@ -485,7 +491,7 @@ $\SD(Z,\U{m})\le\tfrac12\bigl(\sum_{c\neq0}\beta_c^2\bigr)^{1/2}
 \begin{proof}
 $P$, $Z$'nin dağılımı olsun. Fourier açılımı
 $P(z)-2^{-m}=2^{-m}\sum_{c\ne0}\beta_c(-1)^{\ip{c}{z}}$ verir ve Parseval
-eşitliğiyle $\|P-U\|_2^2=2^{-m}\sum_{c\ne0}\beta_c^2$ olur. Cauchy--Schwarz ile
+eşitliğiyle $\|P-U\|_2^2=2^{-m}\sum_{c\ne0}\beta_c^2$ olur. Cauchy-Schwarz eşitsizliği ile
 $\SD=\tfrac12\|P-U\|_1\le\tfrac12\,2^{m/2}\|P-U\|_2$.
 \end{proof}
 
@@ -584,8 +590,9 @@ noktalardan hiç çıkmaz: yalnızca $C^{e'}$ içinde kullanılır ve uygulamaya
 \section{Yapı}\label{sec:construction}
 
 \begin{construction}[Kaydırmalı zincir]\label{con:chain}
-Blok uzunluğu $\ell$, derinlik $c\ge0$. Epok $x$'te her kanal, iki yönde de, taze
-ve tekdüze $(c+1)\ell$ bitlik paylar taşır. $F^x$ epokun bütün paylarının
+Blok uzunluğu $\ell$, derinlik $c\ge0$. Epok $x$'te her yol, her yönde taze
+ve tekdüze $(c+1)\ell$ bitlik bir pay taşır; her düğüm de böyle bir payı $A$'dan
+$B$'ye aktarır (M3 iletisi). $F^x$ epokun bütün paylarının
 XOR'udur, $F^x=(F^x_0,\dots,F^x_c)$. Durum $R^{x-1}=(R^{x-1}_1,\dots,R^{x-1}_c)$ ve
 $R^0=0$:
 \[
@@ -624,7 +631,7 @@ alması için gerek ve yeter koşul $x\le y<x+t$'dir.
 değiştiği'' biçiminde ifade eder.
 \end{proof}
 
-\begin{construction}[Pay doğrulama, v0.2]\label{con:shareauth}
+\begin{construction}[Pay doğrulama]\label{con:shareauth}
 Her yol payına $A$, $F^x$'e girmeyen bir ek $e^x_i$ ekler. Eklerin XOR'u düğüm başına
 bir tek kullanımlık MAC anahtarına bölünür:
 $\kappa^x_j=(a_j,b_j)\in\mathbb{F}_p^2$, $p=2^{127}-1$. $A$, düğüm $j$ üzerinden
@@ -701,7 +708,9 @@ boyunca görüşün aynı kaldığı çıkar. Tek tek bakalım:
         (Tanım~\ref{def:view}) bu düzeltmeler başka hiçbir yerde görünmez.
   \item $y\in E$ için açılan durumlar: (iii) gereği $y<x$ ya da $y>e$. $y<x$ ise
         açılanlar $x$'ten önceki epoklara bağlıdır. $y>e$ ise $y-1\ge x+t$ olur ve
-        Sonuç~\ref{cor:disjoint} gereği blok ne $R^{y-1}$'de ne $R^{y}$'de yer alır.
+        Önsav~\ref{lem:expand} gereği $R^{y-1}$ ile $R^{y}$ durumları $F^x$'in yalnızca
+        indisi $t$'den büyük bloklarını içerir: ne kaydırılan $t$ bloğu ne de $s\le t$
+        bloklarının düzeltilen $G$ koordinatları bu durumlarda yer alır.
         Epok $x$'in şeritleri ve geçici anahtarları silinmiştir
         (Gereklilik~\ref{req:erase}).
   \item $\Auth(x)$ gereği epok $x$'te taklit yoktur. Diğer epoklarda saldırgan
@@ -1116,8 +1125,8 @@ bedeli $c+1$ çarpanıdır ve sınır gereği hiçbir şema bundan kaçınamaz. 
 ($u=1$) sınıra bu anlamda yalnızca $\lambda=N-\delta-1$ iken, XOR tasarımı ise yalnızca
 $\delta=0$, $\lambda=N-1$ iken ulaşır.
 
-\emph{Bu belgenin yapısı.} Yapı~\ref{con:chain} ve Sonuç~\ref{cor:ramp} içinde her
-kanalda iki taraf da pay gönderir. O zaman $w\ge2(c+1)\ell/u$ olur ve sınırın sağ yanı
+\emph{Bu belgenin yapısı.} Yapı~\ref{con:chain} içinde her yolda,
+Sonuç~\ref{cor:ramp} içinde her kanalda iki taraf da pay gönderir. O zaman $w\ge2(c+1)\ell/u$ olur ve sınırın sağ yanı
 en az $2(c+1)\ell$'dir; zincir ise yine $\ell_s=\ell-|G|$ verir: sınırın en çok
 \[
   \frac{\ell-|G|}{2\ell}
@@ -1308,13 +1317,13 @@ Teorem~\ref{thm:integrity}. Erişilebilirlik: kimliği kendi başına doğrulana
 Teorem~\ref{thm:tradeoff}.
 
 \begin{proposition}[Şeritlerin yeniden kurulması]\label{prop:reprov}\status{Kanıtlı}
-$A$ ile düğüm $j$ arasındaki şerit, $A$--$j$ çifti arasında aynı zincir protokolü
-yollar üzerinden yürütülerek yenilenir. Ele geçirme $y$'den sonra, $A$--$j$
+$A$ ile düğüm $j$ arasındaki şerit, $(A,j)$ çifti arasında aynı zincir protokolü
+yollar üzerinden yürütülerek yenilenir. Ele geçirme $y$'den sonra, $(A,j)$
 zincirinde bilgi-kuramsal tanığı olan ve taklit içermeyen ilk değişim epoku
 $\rho_j$ ise, $\rho_j$'den itibaren üretilen şeritler saldırgandan gizlidir.
 \end{proposition}
 \begin{proof}
-Teorem~\ref{thm:everlasting}, $A$--$j$ çiftine uygulanır.
+Teorem~\ref{thm:everlasting}, $(A,j)$ çiftine uygulanır.
 \end{proof}
 
 \subsection{Gradyan Kanıtı ve bağımsızlık}
@@ -1690,7 +1699,7 @@ security. \emph{IEEE CSF}, 2016.
 
 \bibitem{CG88} B.~Chor, O.~Goldreich. Unbiased bits from sources of weak
 randomness and probabilistic communication complexity. \emph{SIAM J.\ Comput.}
-17(2):230--261, 1988.
+17(2):230-261, 1988.
 
 \bibitem{DDWY93} D.~Dolev, C.~Dwork, O.~Waarts, M.~Yung. Perfectly secure message
 transmission. \emph{J.\ ACM} 40(1), 1993.
@@ -1711,7 +1720,7 @@ applications. \emph{CRYPTO}, 2021.
 sharing. \emph{CRYPTO}, 1995.
 
 \bibitem{HNDL01} B.~Güvenç. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler
-altında kalıcı anahtar kapasitesi. Sürüm 0.2.1, 2026.
+altında kalıcı anahtar kapasitesi. Sürüm 0.2.2, 2026.
 
 \bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
 one-way functions. \emph{STOC}, 1989.
@@ -1723,7 +1732,7 @@ model. \texttt{github.com/wienerlabs/leviathan}, 2026.
 randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
 
 \bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal
-composability. \emph{J.\ Cryptology} 23(4):594--671, 2010.
+composability. \emph{J.\ Cryptology} 23(4):594-671, 2010.
 
 \bibitem{OY91} R.~Ostrovsky, M.~Yung. How to withstand mobile virus attacks.
 \emph{PODC}, 1991.
@@ -1733,7 +1742,7 @@ composability. \emph{J.\ Cryptology} 23(4):594--671, 2010.
 
 \bibitem{Vaz87} U.~Vazirani. Strong communication complexity or generating
 quasi-random sequences from two communicating semi-random sources.
-\emph{Combinatorica} 7(4):375--392, 1987.
+\emph{Combinatorica} 7(4):375-392, 1987.
 
 \bibitem{VCVio26} D.~Tuma, Q.~Dao, J.~Waters, A.~Hicks, N.~Hopper. VCVio: verified
 cryptography in Lean via oracle effects and handlers. IACR ePrint 2026/899.

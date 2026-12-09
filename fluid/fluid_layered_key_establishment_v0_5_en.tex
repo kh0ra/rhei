@@ -145,8 +145,7 @@ No scenario result changed.
 Remark~\ref{rem:rate} was titled ``The chain is optimal in rate'' and said that the
 chain reaches the bound of \cite[Theorem~5.4]{HNDL01} up to the confirmation pad; the
 abstract and the notes of version 0.5 repeated it. In \cite{HNDL01} the traffic $w$
-counts all symbols a path carries per epoch, in both directions. In this paper both
-parties send a share on every channel, every path share of $A$ also carries the
+counts all symbols a path carries per epoch, in both directions. In this paper both parties send a share on every path, every path share of $A$ also carries the
 authentication extension and every hub message carries a tag. The hub pads are consumed
 in every epoch, so they are not ``a constant once''. The remark now claims only what is
 true: the one-sender chain without extensions meets the bound with equality apart from
@@ -178,7 +177,9 @@ the reference implementation can now replace the ephemeral public key in transit
 signatures the sender refuses the key before anything is encapsulated, and the state is
 unchanged. Without signatures, where authentication is an assumption that this
 adversary violates, the adversary reads the share and the epoch aborts, through the MAC
-when there is a hub and through the confirmation value otherwise.
+when there is a hub and through the confirmation value otherwise. An adversary that
+also encapsulates to the receiver again is not modelled; without signatures nothing
+would detect it, and that is what the authentication assumption excludes.
 \emph{Signing keys.} On a real path each party spends two one-time signing keys per
 path and epoch. An exhausted signer raised a Python error; it now aborts the exchange
 with the state unchanged (§\ref{sec:protocol}).
@@ -204,6 +205,11 @@ of the wrong length. A scenario asserts each of them.
 used, from exactly that many shares, obtains a wrong value and no error. The paper did
 not claim otherwise; $N$, $r$ and $u$ are public parameters that both parties must
 share.
+\emph{Construction~\ref{con:chain} and the proof of Theorem~\ref{thm:main}.} The
+construction said that every channel carries shares in both directions; a hub relays
+one share, from $A$ to $B$ (message M3), and the construction now says so. In the
+proof, the step on exposed states named only the shifted block; it now also covers the
+adjusted $G$ coordinates of the earlier blocks.
 The reference implementation now has 25 scenarios; they pass with real components and
 with ideal ones.
 
@@ -391,7 +397,7 @@ witnesses (Remark~\ref{rem:betrayal-limits}).
 \paragraph{New proofs.} The main theorem was re-proved by a shift argument that
 matches the Lean formalisation one-to-one (Lemma~\ref{lem:shift}). The everlasting
 secrecy question was closed in the game-based model
-(Theorem~\ref{thm:everlasting}). Added: the robustness--secrecy bound
+(Theorem~\ref{thm:everlasting}). Added: the bound between robustness and secrecy
 (Theorem~\ref{thm:tradeoff}), two-source extraction (Theorem~\ref{thm:multibit}),
 fork detection (Theorem~\ref{thm:fork}), revocation (Theorem~\ref{thm:revoke}) and
 the effect of family rotation (Proposition~\ref{prop:rotation}).
@@ -487,7 +493,7 @@ Let $P$ be the distribution of $Z$. Fourier expansion gives
   P(z)-2^{-m}=2^{-m}\textstyle\sum_{c\ne0}\beta_c(-1)^{\ip{c}{z}},
 \]
 and Parseval gives
-$\|P-U\|_2^2=2^{-m}\sum_{c\ne0}\beta_c^2$. By Cauchy--Schwarz,
+$\|P-U\|_2^2=2^{-m}\sum_{c\ne0}\beta_c^2$. By the Cauchy-Schwarz inequality,
 $\SD=\tfrac12\|P-U\|_1\le\tfrac12\,2^{m/2}\|P-U\|_2$.
 \end{proof}
 
@@ -587,8 +593,9 @@ endpoints: it is used only inside $C^{e'}$ and is not handed to the application.
 \section{Construction}\label{sec:construction}
 
 \begin{construction}[Shift-register chain]\label{con:chain}
-Block length $\ell$, depth $c\ge0$. In epoch $x$ every channel carries, in both
-directions, fresh uniform shares of $(c+1)\ell$ bits. $F^x$ is the XOR of all
+Block length $\ell$, depth $c\ge0$. In epoch $x$ every path carries a
+fresh uniform share of $(c+1)\ell$ bits in each direction, and every hub relays one
+such share from $A$ to $B$ (message M3). $F^x$ is the XOR of all
 shares of the epoch, $F^x=(F^x_0,\dots,F^x_c)$. With state
 $R^{x-1}=(R^{x-1}_1,\dots,R^{x-1}_c)$ and $R^0=0$:
 \[
@@ -704,9 +711,10 @@ interaction the whole view stays the same. In detail:
         revealed through application use (Definition~\ref{def:view}), so these
         adjustments appear nowhere else.
   \item States exposed for $y\in E$: by (iii) either $y<x$ or $y>e$. If $y<x$, what
-        is exposed depends only on epochs before $x$. If $y>e$, then $y-1\ge x+t$
-        and by Corollary~\ref{cor:disjoint} the block is in neither $R^{y-1}$ nor
-        $R^{y}$. The pads and ephemeral keys of epoch $x$ were erased
+        is exposed depends only on epochs before $x$. If $y>e$, then $y-1\ge x+t$,
+        and by Lemma~\ref{lem:expand} the states $R^{y-1}$ and $R^{y}$ contain only
+        blocks of $F^x$ with index larger than $t$: neither the shifted block $t$ nor
+        the adjusted $G$ coordinates of the blocks $s\le t$ occur in them. The pads and ephemeral keys of epoch $x$ were erased
         (Requirement~\ref{req:erase}).
   \item By $\Auth(x)$ there is no impersonation in epoch $x$. Even if the adversary
         impersonates a party in other epochs, the honest party's messages (fresh
@@ -1129,8 +1137,8 @@ confirmation pad, and tolerating $c$ lost epochs costs the factor $c+1$, which b
 bound no scheme avoids. The threshold variant ($u=1$) meets the bound in this sense
 only at $\lambda=N-\delta-1$, and the XOR design only at $\delta=0$, $\lambda=N-1$.
 
-\emph{The construction of this paper.} In Construction~\ref{con:chain} and
-Corollary~\ref{cor:ramp} both parties send a share on every channel. Then
+\emph{The construction of this paper.} In Construction~\ref{con:chain} both parties
+send a share on every path, and in Corollary~\ref{cor:ramp} on every channel. Then
 $w\ge2(c+1)\ell/u$ and the right-hand side of the bound is at least $2(c+1)\ell$, while
 the chain still delivers $\ell_s=\ell-|G|$: at most the fraction
 \[
@@ -1331,12 +1339,12 @@ given by Theorem~\ref{thm:tradeoff}.
 
 \begin{proposition}[Re-establishing pads]\label{prop:reprov}\status{Proved}
 Pads between $A$ and hub $j$ are refreshed by running the same chain protocol
-between the pair $A$--$j$ over paths. After a compromise at $y$, if $\rho_j$ is the
-first exchange epoch in the $A$--$j$ chain with an information-theoretic witness
+between the pair $(A,j)$ over paths. After a compromise at $y$, if $\rho_j$ is the
+first exchange epoch in the $(A,j)$ chain with an information-theoretic witness
 and no impersonation, pads produced from $\rho_j$ on are hidden from the adversary.
 \end{proposition}
 \begin{proof}
-Apply Theorem~\ref{thm:everlasting} to the pair $A$--$j$.
+Apply Theorem~\ref{thm:everlasting} to the pair $(A,j)$.
 \end{proof}
 
 \subsection{Proof of Gradient and independence}
@@ -1712,7 +1720,7 @@ security. \emph{IEEE CSF}, 2016.
 
 \bibitem{CG88} B.~Chor, O.~Goldreich. Unbiased bits from sources of weak
 randomness and probabilistic communication complexity. \emph{SIAM J.\ Comput.}
-17(2):230--261, 1988.
+17(2):230-261, 1988.
 
 \bibitem{DDWY93} D.~Dolev, C.~Dwork, O.~Waarts, M.~Yung. Perfectly secure message
 transmission. \emph{J.\ ACM} 40(1), 1993.
@@ -1733,7 +1741,7 @@ applications. \emph{CRYPTO}, 2021.
 sharing. \emph{CRYPTO}, 1995.
 
 \bibitem{HNDL01} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity
-under a recording budget and families that break over time. Version 0.2.1, 2026.
+under a recording budget and families that break over time. Version 0.2.2, 2026.
 
 \bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
 one-way functions. \emph{STOC}, 1989.
@@ -1745,7 +1753,7 @@ model. \texttt{github.com/wienerlabs/leviathan}, 2026.
 randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
 
 \bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal
-composability. \emph{J.\ Cryptology} 23(4):594--671, 2010.
+composability. \emph{J.\ Cryptology} 23(4):594-671, 2010.
 
 \bibitem{OY91} R.~Ostrovsky, M.~Yung. How to withstand mobile virus attacks.
 \emph{PODC}, 1991.
@@ -1755,7 +1763,7 @@ composability. \emph{J.\ Cryptology} 23(4):594--671, 2010.
 
 \bibitem{Vaz87} U.~Vazirani. Strong communication complexity or generating
 quasi-random sequences from two communicating semi-random sources.
-\emph{Combinatorica} 7(4):375--392, 1987.
+\emph{Combinatorica} 7(4):375-392, 1987.
 
 \bibitem{VCVio26} D.~Tuma, Q.~Dao, J.~Waters, A.~Hicks, N.~Hopper. VCVio: verified
 cryptography in Lean via oracle effects and handlers. IACR ePrint 2026/899.

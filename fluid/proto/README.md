@@ -54,6 +54,10 @@ The delivery audit commits to the ciphertext a hub sends on, never to the share
 (Correction 13 of the paper), and `h` encodes every part with a type byte and its
 length (Correction 16).
 
+`run_epoch` returns the whole keys, confirmation pad included, and the fresh material,
+because the scenarios compare them. An application would be given only the secret part
+of a key (Definition 4.5 of the paper).
+
 Real components: ML-KEM path channels (`mlkem.py`); FrodoKEM-976-SHAKE, sntrup761,
 HQC-3 and Classic-McEliece-460896 path channels (liboqs 0.16.0); hash-based
 signatures, MAC, Shamir and ramp sharing.
