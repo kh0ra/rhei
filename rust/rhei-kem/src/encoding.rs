@@ -115,13 +115,26 @@ mod tests {
                     .map(|digit| index / pool.len().pow(digit) % pool.len())
                     .collect();
                 let items: Vec<Item> = choice.iter().map(|&c| pool[c].clone()).collect();
-                assert_eq!(*seen.entry(encode(&items)).or_insert(choice.clone()), choice);
+                assert_eq!(
+                    *seen.entry(encode(&items)).or_insert(choice.clone()),
+                    choice
+                );
             }
         }
         assert_eq!(seen.len(), 11 + 121 + 1331);
         let swapped = |a, b| {
             let mut out = [0u8; 32];
-            shake(&[Bytes(b"rhei-share"), Int(a), Int(b), Int(4), Int(6), Bytes(&[0; 32])], &mut out);
+            shake(
+                &[
+                    Bytes(b"rhei-share"),
+                    Int(a),
+                    Int(b),
+                    Int(4),
+                    Int(6),
+                    Bytes(&[0; 32]),
+                ],
+                &mut out,
+            );
             out
         };
         assert_ne!(swapped(1, 11), swapped(11, 1));

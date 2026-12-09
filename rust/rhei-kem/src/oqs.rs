@@ -1,6 +1,7 @@
 use std::cell::Cell;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::ptr::{self, NonNull};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, Once};
 
 use subtle::{Choice, ConstantTimeEq};
@@ -31,14 +32,11 @@ struct OqsKem {
     length_shared_secret: usize,
     length_keypair_seed: usize,
     length_encaps_seed: usize,
-    keypair_derand: Option<unsafe extern "C" fn(*mut u8, *mut u8, *const u8) -> c_int>,
-    keypair: Option<unsafe extern "C" fn(*mut u8, *mut u8) -> c_int>,
-    encaps_derand: Option<unsafe extern "C" fn(*mut u8, *mut u8, *const u8, *const u8) -> c_int>,
-    encaps: Option<unsafe extern "C" fn(*mut u8, *mut u8, *const u8) -> c_int>,
-    decaps: Option<unsafe extern "C" fn(*mut u8, *const u8, *const u8) -> c_int>,
+    reserved: [*const c_void; 5],
 }
 
 const OQS_SUCCESS: c_int = 0;
+const SUPPORTED_VERSION: &[u8] = b"0.16.0";
 const SYSTEM_RANDOM: &CStr = c"system";
 
 #[link(name = "oqs")]
@@ -67,6 +65,7 @@ unsafe extern "C" {
 
 static LIBOQS: Mutex<()> = Mutex::new(());
 static INIT: Once = Once::new();
+static SUPPORTED: AtomicBool = AtomicBool::new(false);
 
 type Reader<'a> = &'a mut dyn FnMut(&mut [u8]);
 
@@ -75,8 +74,20 @@ thread_local! {
 }
 
 fn liboqs() -> MutexGuard<'static, ()> {
-    let guard = LIBOQS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    INIT.call_once(|| unsafe { OQS_init() });
+    assert!(
+        READER.with(Cell::get).is_null(),
+        "liboqs entered from an encaps_derand reader"
+    );
+    let guard = LIBOQS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    INIT.call_once(|| unsafe {
+        OQS_init();
+        SUPPORTED.store(
+            CStr::from_ptr(OQS_version()).to_bytes() == SUPPORTED_VERSION,
+            Ordering::Relaxed,
+        );
+    });
     guard
 }
 
@@ -91,9 +102,24 @@ extern "C" fn read_from_installed_reader(buffer: *mut u8, length: usize) {
     unsafe { (*reader)(std::slice::from_raw_parts_mut(buffer, length)) }
 }
 
+fn remove_installed_reader() -> c_int {
+    READER.with(|slot| slot.set(ptr::null_mut()));
+    unsafe { OQS_randombytes_switch_algorithm(SYSTEM_RANDOM.as_ptr()) }
+}
+
+struct InstalledReader;
+
+impl Drop for InstalledReader {
+    fn drop(&mut self) {
+        remove_installed_reader();
+    }
+}
+
 pub fn liboqs_version() -> String {
     let _guard = liboqs();
-    unsafe { CStr::from_ptr(OQS_version()) }.to_string_lossy().into_owned()
+    unsafe { CStr::from_ptr(OQS_version()) }
+        .to_string_lossy()
+        .into_owned()
 }
 
 pub(crate) fn random_bytes(out: &mut [u8]) {
@@ -102,7 +128,11 @@ pub(crate) fn random_bytes(out: &mut [u8]) {
 }
 
 fn succeeded(status: c_int) -> Result<(), Error> {
-    if status == OQS_SUCCESS { Ok(()) } else { Err(Error::Liboqs) }
+    if status == OQS_SUCCESS {
+        Ok(())
+    } else {
+        Err(Error::Liboqs)
+    }
 }
 
 pub struct Component {
@@ -118,10 +148,16 @@ impl Component {
         let c_name = CString::new(name).map_err(|_| Error::UnknownComponent)?;
         let kem = {
             let _guard = liboqs();
+            if !SUPPORTED.load(Ordering::Relaxed) {
+                return Err(Error::UnsupportedLiboqs);
+            }
             unsafe { OQS_KEM_new(c_name.as_ptr()) }
         };
         let kem = NonNull::new(kem).ok_or(Error::UnknownComponent)?;
-        Ok(Component { kem, name: name.to_owned() })
+        let name = unsafe { CStr::from_ptr(kem.as_ref().method_name) }
+            .to_string_lossy()
+            .into_owned();
+        Ok(Component { kem, name })
     }
 
     fn raw(&self) -> &OqsKem {
@@ -153,7 +189,13 @@ impl Component {
         let mut secret_key = Zeroizing::new(vec![0u8; self.secret_key_len()]);
         let status = {
             let _guard = liboqs();
-            unsafe { OQS_KEM_keypair(self.kem.as_ptr(), public_key.as_mut_ptr(), secret_key.as_mut_ptr()) }
+            unsafe {
+                OQS_KEM_keypair(
+                    self.kem.as_ptr(),
+                    public_key.as_mut_ptr(),
+                    secret_key.as_mut_ptr(),
+                )
+            }
         };
         succeeded(status)?;
         Ok((public_key, secret_key))
@@ -175,10 +217,10 @@ impl Component {
         let _guard = liboqs();
         READER.with(|slot| slot.set((&raw mut reader).cast()));
         unsafe { OQS_randombytes_custom_algorithm(read_from_installed_reader) };
+        let installed = InstalledReader;
         let result = self.encaps_locked(public_key);
-        READER.with(|slot| slot.set(ptr::null_mut()));
-        let restored = unsafe { OQS_randombytes_switch_algorithm(SYSTEM_RANDOM.as_ptr()) };
-        if restored != OQS_SUCCESS {
+        std::mem::forget(installed);
+        if remove_installed_reader() != OQS_SUCCESS {
             return Err(Error::RandomSource);
         }
         result
@@ -186,7 +228,11 @@ impl Component {
 
     pub fn decaps(&self, secret_key: &[u8], ciphertext: &[u8]) -> Result<SharedSecret, Error> {
         let (shared, ok) = self.decaps_with_status(secret_key, ciphertext)?;
-        if bool::from(ok) { Ok(shared) } else { Err(Error::Liboqs) }
+        if bool::from(ok) {
+            Ok(shared)
+        } else {
+            Err(Error::Liboqs)
+        }
     }
 
     pub(crate) fn decaps_with_status(
@@ -201,21 +247,35 @@ impl Component {
         let status = {
             let _guard = liboqs();
             unsafe {
-                OQS_KEM_decaps(self.kem.as_ptr(), shared.as_mut_ptr(), ciphertext.as_ptr(), secret_key.as_ptr())
+                OQS_KEM_decaps(
+                    self.kem.as_ptr(),
+                    shared.as_mut_ptr(),
+                    ciphertext.as_ptr(),
+                    secret_key.as_ptr(),
+                )
             }
         };
         Ok((shared, status.ct_eq(&OQS_SUCCESS)))
     }
 
     fn check_public_key(&self, public_key: &[u8]) -> Result<(), Error> {
-        if public_key.len() == self.public_key_len() { Ok(()) } else { Err(Error::InvalidLength) }
+        if public_key.len() == self.public_key_len() {
+            Ok(())
+        } else {
+            Err(Error::InvalidLength)
+        }
     }
 
     fn encaps_locked(&self, public_key: &[u8]) -> Result<(SharedSecret, Vec<u8>), Error> {
         let mut shared = Zeroizing::new(vec![0u8; self.shared_secret_len()]);
         let mut ciphertext = vec![0u8; self.ciphertext_len()];
         let status = unsafe {
-            OQS_KEM_encaps(self.kem.as_ptr(), ciphertext.as_mut_ptr(), shared.as_mut_ptr(), public_key.as_ptr())
+            OQS_KEM_encaps(
+                self.kem.as_ptr(),
+                ciphertext.as_mut_ptr(),
+                shared.as_mut_ptr(),
+                public_key.as_ptr(),
+            )
         };
         succeeded(status)?;
         Ok((shared, ciphertext))
@@ -263,29 +323,64 @@ mod tests {
     }
 
     #[test]
+    fn the_linked_liboqs_is_the_supported_version() {
+        assert_eq!(liboqs_version().as_bytes(), SUPPORTED_VERSION);
+        assert!(SUPPORTED.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn entering_liboqs_with_a_reader_installed_panics_instead_of_deadlocking() {
+        let entered = std::thread::spawn(|| {
+            READER.with(|slot| slot.set(NonNull::<c_void>::dangling().as_ptr()));
+            let _guard = liboqs();
+        })
+        .join();
+        let message = entered.expect_err("liboqs was entered while a reader was installed");
+        assert_eq!(
+            message.downcast_ref::<&str>(),
+            Some(&"liboqs entered from an encaps_derand reader")
+        );
+    }
+
+    #[test]
     fn struct_layout_reads_the_known_sizes() {
         assert_eq!(liboqs_version(), "0.16.0");
         assert_eq!(std::mem::size_of::<OqsKem>(), 112);
         for (name, pk, sk, ct, ss) in SIZES {
             let comp = Component::new(name).unwrap();
             let raw = comp.raw();
-            assert_eq!(unsafe { CStr::from_ptr(raw.method_name) }.to_str(), Ok(name));
-            let lengths = (raw.length_public_key, raw.length_secret_key, raw.length_ciphertext, raw.length_shared_secret);
+            assert_eq!(
+                unsafe { CStr::from_ptr(raw.method_name) }.to_str(),
+                Ok(name)
+            );
+            let lengths = (
+                raw.length_public_key,
+                raw.length_secret_key,
+                raw.length_ciphertext,
+                raw.length_shared_secret,
+            );
             assert_eq!(lengths, (pk, sk, ct, ss), "{name}");
-            let seeds = if name == "ML-KEM-768" { (64, 32) } else { (0, 0) };
-            assert_eq!((raw.length_keypair_seed, raw.length_encaps_seed), seeds, "{name}");
-            assert_eq!(raw.claimed_nist_level, if name == "sntrup761" { 2 } else { 3 }, "{name}");
+            let seeds = if name == "ML-KEM-768" {
+                (64, 32)
+            } else {
+                (0, 0)
+            };
+            assert_eq!(
+                (raw.length_keypair_seed, raw.length_encaps_seed),
+                seeds,
+                "{name}"
+            );
+            assert_eq!(
+                raw.claimed_nist_level,
+                if name == "sntrup761" { 2 } else { 3 },
+                "{name}"
+            );
             assert!(raw.ind_cca && !raw.alg_version.is_null(), "{name}");
-            let functions = [
-                raw.keypair_derand.is_some(),
-                raw.keypair.is_some(),
-                raw.encaps_derand.is_some(),
-                raw.encaps.is_some(),
-                raw.decaps.is_some(),
-            ];
-            assert_eq!(functions, [true; 5], "{name}");
         }
-        assert_eq!(Component::new("isogeny").err(), Some(Error::UnknownComponent));
+        assert_eq!(
+            Component::new("isogeny").err(),
+            Some(Error::UnknownComponent)
+        );
     }
 
     #[test]
@@ -297,9 +392,21 @@ mod tests {
             let mut tampered = c.clone();
             tampered[0] ^= 1;
             assert_ne!(*comp.decaps(sk, &tampered).unwrap(), *shared, "{name}");
-            assert_eq!(comp.encaps(&pk[1..]).err(), Some(Error::InvalidLength), "{name}");
-            assert_eq!(comp.decaps(sk, &c[1..]).err(), Some(Error::InvalidLength), "{name}");
-            assert_eq!(comp.decaps(&sk[1..], &c).err(), Some(Error::InvalidLength), "{name}");
+            assert_eq!(
+                comp.encaps(&pk[1..]).err(),
+                Some(Error::InvalidLength),
+                "{name}"
+            );
+            assert_eq!(
+                comp.decaps(sk, &c[1..]).err(),
+                Some(Error::InvalidLength),
+                "{name}"
+            );
+            assert_eq!(
+                comp.decaps(&sk[1..], &c).err(),
+                Some(Error::InvalidLength),
+                "{name}"
+            );
         }
     }
 
@@ -326,7 +433,10 @@ mod tests {
         bad_pk[0] = 0xff;
         bad_pk[1] |= 0x0f;
         assert_eq!(comp.encaps(&bad_pk).err(), Some(Error::Liboqs));
-        assert_eq!(comp.encaps_derand(&bad_pk, &mut stream(b"a")).err(), Some(Error::Liboqs));
+        assert_eq!(
+            comp.encaps_derand(&bad_pk, &mut stream(b"a")).err(),
+            Some(Error::Liboqs)
+        );
         let (_, c) = comp.encaps(pk).unwrap();
         let mut bad_sk = sk.clone();
         bad_sk[3 * 384 + 1184] ^= 1;
@@ -336,7 +446,9 @@ mod tests {
     #[test]
     fn concurrent_callers_never_share_the_installed_reader() {
         let (comp, pk, _) = &keys()[0];
-        let expected: Vec<Vec<u8>> = (0..64u8).map(|i| comp.encaps_derand(pk, &mut stream(&[i])).unwrap().1).collect();
+        let expected: Vec<Vec<u8>> = (0..64u8)
+            .map(|i| comp.encaps_derand(pk, &mut stream(&[i])).unwrap().1)
+            .collect();
         std::thread::scope(|scope| {
             for thread in 0..8u8 {
                 let expected = &expected;
