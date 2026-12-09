@@ -1,3 +1,4 @@
+import cmath
 import itertools
 import math
 import random
@@ -171,6 +172,35 @@ def solve_mod(rows, values, q):
     return [table[i][-1] for i in range(unknowns)]
 
 
+def log2_resultant(n, p):
+    total = 0.0
+    for j in range(n):
+        zeta = cmath.exp(1j * math.pi * (2 * j + 1) / n)
+        total += math.log2(abs(zeta ** (p - n) + zeta + 1))
+    return total
+
+
+def opposed_exponents(limit):
+    n = 2
+    while n <= limit:
+        for p in range(n + 1, 2 * n):
+            if all(p % d for d in range(2, int(p ** 0.5) + 1)):
+                yield n, p
+        n *= 2
+
+
+def exact_division(a, f):
+    a = list(a)
+    degree = len(f) - 1
+    quotient = [0] * (len(a) - degree)
+    for i in range(len(a) - 1, degree - 1, -1):
+        quotient[i - degree] = a[i]
+        for j in range(degree + 1):
+            a[i - degree + j] -= quotient[i - degree] * f[j]
+    assert not any(a)
+    return quotient
+
+
 def check_pair(n, p, rng):
     assert n < p < 2 * n
     q = first_modulus(n, p)
@@ -208,14 +238,28 @@ def check_pair(n, p, rng):
     assert largest == [3, 3]
     assert all(fibres[0][tuple(reduce_monic(s, f1))] == chain_count(n, p, s) for s in small)
     assert all(fibres[1][tuple(reduce_monic(s, f2))] == path_count(n, p, s) for s in small)
-    assert all(len({s[n + 1:p] for s in small if tuple(reduce_monic(s, f2)) == image}) == 1
-               for image in list(fibres[1])[:200])
+    middle = {}
+    for s in small:
+        assert middle.setdefault(tuple(reduce_monic(s, f2)), s[n + 1:p]) == s[n + 1:p]
+    for side, f in ((0, f1), (1, f2)):
+        degree = len(f) - 1
+        for s in small:
+            upper = [0] * degree + list(s[degree:])
+            assert reduce_monic(s, f) == [u + v for u, v in zip(s[:degree], reduce_monic(upper, f))]
+    quotients = {}
+    for s in small:
+        remainder = reduce_monic(s, f1)
+        quotient = exact_division([u - v for u, v in zip(s, remainder + [0] * p)], f1)
+        assert len(quotient) == p and max(abs(c) for c in quotient) <= 2
+        assert quotients.setdefault(s[n:], tuple(quotient)) == tuple(quotient)
+    assert len(set(quotients.values())) == len(quotients) == 3 ** p
     total_bits = size * math.log2(3)
     left = [sum(count * math.log2(count) for count in side.values()) / len(small) for side in fibres]
     mutual = total_bits - left[0] - left[1]
 
     ideal = hermite([reduce_monic([0] * i + f2, f1) for i in range(n)])
     resultant = math.prod(ideal[i][i] for i in range(n))
+    assert resultant == round(2 ** log2_resultant(n, p)) > 1
     classes = Counter()
     for s in small:
         first = residue_class(reduce_monic(s, f1), ideal)
@@ -234,6 +278,13 @@ def check_pair(n, p, rng):
                                                     reduce_monic(e, f, q))]
             assert project(b)[side] == expected
             assert max(abs(c) for c in reduce_monic(e, f)) <= 3
+        first = reduce_monic(s, f1)
+        quotient = exact_division([u - v for u, v in zip(s, first + [0] * p)], f1)
+        a2, b2 = project(a)[1], project(b)[1]
+        shifted = [(u - v) % q for u, v in zip(b2, multiply(a2, [c % q for c in first], f2, q))]
+        fresh = multiply(a2, [c % q for c in f1], f2, q)
+        assert shifted == [(u + v) % q for u, v in zip(multiply(fresh, [c % q for c in quotient], f2, q),
+                                                       reduce_monic(e, f2, q))]
         samples += 1
 
     unique = 0
@@ -310,17 +361,23 @@ def check_mixed(rng):
             if equations else None
         recovered += solution == [s[j] % q for j in support]
 
-    independent = 0
+    independent = single = single_without_error = 0
     for _ in range(200):
         bits = [int(rng.random() < 0.4) for _ in range(size)]
         small = [rng.choice(TERNARY) for _ in range(size)]
         s = [next(c for c in range(modulus) if c % 2 == u and c % q == v % q) for u, v in zip(bits, small)]
         equations = []
-        for _ in range(2):
+        for index in range(2):
             a, b, e = sample(s)
             error_support, clean = clean_equations(a, b, bits)
             assert error_support == [int(c != 0) for c in e]
             equations += clean
+            if index == 0:
+                assert len(clean) == size - sum(error_support)
+                alone = solve_mod([row for row, _ in clean], [value for _, value in clean], q) if clean else None
+                single += alone == [c % q for c in small]
+                single_without_error += not any(e)
+                assert (alone is not None) <= (not any(e))
         solution = solve_mod([row for row, _ in equations], [value for _, value in equations], q) if equations else None
         independent += solution == [c % q for c in small]
     print(f"mixed characteristic, modulus {modulus}, degree {size}: {checked} sparse ternary samples reduce modulo 2 "
@@ -329,19 +386,33 @@ def check_mixed(rng):
     print(f"  once the code side is solved, the support of the error is known and the clean coordinates are exact "
           f"linear equations: one sample gives the whole secret in {recovered}/{checked} trials; with a secret "
           f"whose two sides are independent and a common error, two samples give the lattice side in "
-          f"{independent}/200 trials")
-    return checked, recovered, independent
+          f"{independent}/200 trials, and one sample gives it in {single}/200, only when the error is zero "
+          f"({single_without_error} trials)")
+    return checked, recovered, independent, single, single_without_error
+
+
+def check_resultants():
+    values = {pair: log2_resultant(*pair) for pair in opposed_exponents(64)}
+    smallest = min(values, key=values.get)
+    assert all(value > 1 for value in values.values())
+    large = log2_resultant(512, 761)
+    assert large < 512 * math.log2(3)
+    print(f"resultants: for all {len(values)} pairs of exponents with n up to 64 the resultant exceeds 1 in absolute "
+          f"value; the smallest is {round(2 ** values[smallest])} at {smallest}; for (512, 761) it has "
+          f"{large:.1f} bits, below the bound of {512 * math.log2(3):.1f}")
+    return len(values), round(2 ** values[smallest]), smallest, round(large, 1)
 
 
 def main():
     rng = random.Random(2026)
-    observed = [check_pair(n, p, rng) for n, p in PAIRS] + [check_mixed(rng)]
+    observed = [check_pair(n, p, rng) for n, p in PAIRS] + [check_mixed(rng), check_resultants()]
     assert observed == EXPECTED, observed
     print("DUAL RING CHECKS PASSED")
 
 
 EXPECTED = [(89, 19683, 189, 41, 5.15, 2.85, 60, 6.26, 17, 4.09),
-            (641, 177147, 1029, 41, 7.66, 2.85, 60, 6.92, 9, 3.17), (200, 198, 200)]
+            (641, 177147, 1029, 41, 7.66, 2.85, 60, 6.92, 9, 3.17), (200, 198, 200, 49, 50),
+            (30, 5, (2, 3), 240.1)]
 
 if __name__ == "__main__":
     main()
