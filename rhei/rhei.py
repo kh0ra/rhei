@@ -1,8 +1,9 @@
 """
-rhei.py: Rhei, a dialectic KEM with an adaptive threshold (prototype v0.2)
+rhei.py: Rhei, a dialectic KEM with an adaptive threshold (prototype v0.3)
 
-In every epoch the session secret S is shared with k_x-of-n Shamir; each share is
-encapsulated under a structurally different KEM family. k_x is computed by a
+In every epoch the session secret S is shared with k_x-of-W Shamir; family i carries
+w_i of the W shares (one each by default) under its own, structurally different KEM
+family. k_x is computed by a
 deterministic rule from chained status bulletins signed by a board of authorities:
 the smallest usable threshold whose residual break depth is still tau*. The Hedge
 learner of v0.1 is kept as a baseline only.
@@ -94,6 +95,55 @@ def shamir_recover(pts):
         for q in range(L): out[q] ^= _gmul(pts[xi][q], lam)
     return bytes(out)
 
+def _is_plain_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+def share_weights(weights, n):
+    if weights is None:
+        return [1] * n
+    if not (isinstance(weights, (list, tuple)) and len(weights) == n
+            and all(_is_plain_int(w) and w >= 0 for w in weights) and 1 <= sum(weights) <= 255):
+        raise ValueError("weights must be n non-negative integers whose sum is between 1 and 255")
+    return list(weights)
+
+def share_points(weights):
+    points, start = [], 1
+    for w in weights:
+        points.append(list(range(start, start + w)))
+        start += w
+    return points
+
+def minimal_family_sets(weights, families, k):
+    for size in range(1, len(families) + 1):
+        for subset in itertools.combinations(families, size):
+            total = sum(weights[i] for i in subset)
+            if total >= k and all(total - weights[i] < k for i in subset):
+                yield subset
+
+def _check_threshold(k, total):
+    if not (_is_plain_int(k) and 1 <= k <= total):
+        raise ValueError(f"the threshold must be an integer from 1 to the number of shares, {total}")
+
+def _open_shares(comps, sks, parts, weights, skipped, mask):
+    shares, owned = {}, {}
+    for i, (comp, sk, points) in enumerate(zip(comps, sks, share_points(weights))):
+        if i in skipped or not points or len(parts[i][1]) != 32 * len(points):
+            continue
+        c_i, body = parts[i]
+        try:
+            K_i = comp.decaps(sk, c_i)
+        except (ValueError, RuntimeError):
+            continue
+        owned[i] = points
+        for t, p in enumerate(points):
+            shares[p] = xor(body[32 * t:32 * (t + 1)], mask(p - 1, c_i, K_i))
+    return shares, owned
+
+def _candidates(weights, owned, shares, k):
+    for family_set in minimal_family_sets(weights, sorted(owned), k):
+        points = [p for i in family_set for p in owned[i]][:k]
+        yield shamir_recover({p: shares[p] for p in points})
+
 # ------------------------------------------------------------------ component KEMs
 BREAK_LOG = []   # simulation: encapsulated keys of broken families go to the adversary
 
@@ -177,6 +227,25 @@ def margin_threshold(n, k_min, mu, broken_count, unavailable_count):
             f"no usable threshold keeps margin {mu}: {broken_count} broken, {cap} usable")
     return k
 
+def coverage(weights, kill_sets, d):
+    events = sorted(set().union(*kill_sets))
+    return max(sum(weights[i] for i in hit(kill_sets, D))
+               for D in itertools.combinations(events, min(d, len(events))))
+
+def weighted_threshold(kill_sets, weights, broken, unavailable, tau_star):
+    n = len(kill_sets)
+    weights = share_weights(weights, n)
+    broken, unavailable = set(broken), set(unavailable)
+    if not (broken | unavailable <= set(range(n)) and _is_plain_int(tau_star) and tau_star >= 1):
+        raise ValueError("broken and unavailable must be family indices, and tau_star at least 1")
+    unbroken = [0 if i in broken else w for i, w in enumerate(weights)]
+    k = sum(weights[i] for i in broken) + coverage(unbroken, kill_sets, tau_star - 1) + 1
+    usable = sum(weights) - sum(weights[i] for i in unavailable)
+    if k > usable:
+        raise NoSafeThreshold(
+            f"no usable threshold has residual depth {tau_star}: {k} shares needed, {usable} usable")
+    return k
+
 # ------------------------------------------------------------------ Rhei KEM
 @dataclass
 class RheiCiphertext:
@@ -191,42 +260,54 @@ def _bind(x, k, parts):
     search; because the c_i are bound, the component mix-and-match attack is closed."""
     return sha3(b"rhei-ct", x, k, *[p[0] for p in parts])
 
-def rhei_encaps(comps, pks, x, k):
-    n = len(comps)
+def rhei_encaps(comps, pks, x, k, weights=None):
+    weights = share_weights(weights, len(comps))
+    total = sum(weights)
+    _check_threshold(k, total)
     S = secrets.token_bytes(32)
-    shares = shamir_split(S, k, n)
+    shares = shamir_split(S, k, total)
     parts = []
-    for i, (comp, pk) in enumerate(zip(comps, pks)):
+    for comp, pk, points in zip(comps, pks, share_points(weights)):
+        if not points:
+            parts.append((b"", b""))
+            continue
         K_i, c_i = comp.encaps(pk)
         BREAK_LOG.append((x, comp.name, K_i, c_i))
-        body = xor(shares[i], shake(b"rhei-share", x, i, k, n, K_i))
+        body = b"".join(xor(shares[p - 1], shake(b"rhei-share", x, p - 1, k, total, K_i)) for p in points)
         parts.append((c_i, body))
     h = _bind(x, k, parts)
     key = shake(b"rhei-key", S, h)
     tag = sha3(b"rhei-tag", S, h)[:16]
     return key, RheiCiphertext(x, k, parts, tag)
 
-def rhei_decaps(comps, sks, ct: RheiCiphertext, unavailable=frozenset(), policy=None):
-    """Recovers the shares from the reachable components and tries k-subsets until one
-    verifies the tag (robust decoding that filters out corrupted shares)."""
+def _is_cpa_ciphertext(ct, n, total):
+    return (_is_plain_int(ct.x) and _is_plain_int(ct.k) and 1 <= ct.k <= total
+            and isinstance(ct.tag, bytes) and len(ct.tag) == 16
+            and isinstance(ct.parts, (list, tuple)) and len(ct.parts) == n
+            and all(part is None or (isinstance(part, (list, tuple)) and len(part) == 2
+                                     and all(isinstance(value, bytes) for value in part))
+                    for part in ct.parts))
+
+def rhei_decaps(comps, sks, ct: RheiCiphertext, unavailable=frozenset(), policy=None, weights=None):
+    """Recovers the shares from the reachable components and tries the minimal sets of
+    families that carry k shares until one verifies the tag (robust decoding that filters
+    out families with corrupted shares)."""
     n = len(comps)
+    weights = share_weights(weights, n)
+    total = sum(weights)
+    if not _is_cpa_ciphertext(ct, n, total):
+        raise ValueError("rejected: malformed ciphertext")
     if policy is not None and (ct.x, ct.k) != tuple(policy):
         raise ValueError("rejected: ciphertext does not match the epoch policy")
     full = [p for p in ct.parts]
     if any(p is None for p in full):
         raise ValueError("missing component ciphertext: transport error, retransmission needed")
     h = _bind(ct.x, ct.k, full)
-    shares = {}
-    for i, (comp, sk) in enumerate(zip(comps, sks)):
-        if i in unavailable:
-            continue
-        c_i, body = full[i]
-        K_i = comp.decaps(sk, c_i)
-        shares[i + 1] = xor(body, shake(b"rhei-share", ct.x, i, ct.k, n, K_i))
+    shares, owned = _open_shares(comps, sks, full, weights, set(unavailable),
+                                 lambda s, c_i, K_i: shake(b"rhei-share", ct.x, s, ct.k, total, K_i))
     if len(shares) < ct.k:
         raise ValueError(f"not enough healthy components: {len(shares)} < k={ct.k}")
-    for sub in itertools.combinations(sorted(shares), ct.k):
-        S = shamir_recover({j: shares[j] for j in sub})
+    for S in _candidates(weights, owned, shares, ct.k):
         if sha3(b"rhei-tag", S, h)[:16] == ct.tag:
             return shake(b"rhei-key", S, h)
     raise ValueError("no k-subset verified the tag")
@@ -239,70 +320,70 @@ class RheiCcaCiphertext:
     parts: list
     check: bytes
 
-def _cca_context(comps, pks, x, k):
+def _cca_context(comps, pks, x, k, weights=None):
     keys = [part for comp, pk in zip(comps, pks) for part in (comp.name, pk)]
-    return encode(b"rhei-cca", x, k, len(comps), sha3(b"rhei-cca-pk", keys))
+    weights = share_weights(weights, len(comps))
+    bound = () if weights == [1] * len(comps) else (tuple(weights),)
+    return encode(b"rhei-cca", x, k, len(comps), sha3(b"rhei-cca-pk", keys), *bound)
 
 def _cca_key(context, m, ct):
     return shake(b"rhei-cca-key", context, m, [part for pair in ct.parts for part in pair], ct.check)
 
-def rhei_cca_encrypt(comps, pks, x, k, m):
-    n = len(comps)
-    context = _cca_context(comps, pks, x, k)
+def rhei_cca_encrypt(comps, pks, x, k, m, weights=None):
+    weights = share_weights(weights, len(comps))
+    total = sum(weights)
+    _check_threshold(k, total)
+    context = _cca_context(comps, pks, x, k, weights)
     coefficients = ShakeStream(encode(b"rhei-cca-coefficients", context, m))
-    shares = shamir_split(m, k, n, [coefficients.read(len(m)) for _ in range(k - 1)])
+    shares = shamir_split(m, k, total, [coefficients.read(len(m)) for _ in range(k - 1)])
     parts = []
-    for i, (comp, pk) in enumerate(zip(comps, pks)):
+    for i, (comp, pk, points) in enumerate(zip(comps, pks, share_points(weights))):
+        if not points:
+            parts.append((b"", b""))
+            continue
         coins = ShakeStream(encode(b"rhei-cca-coins", context, m, i))
         K_i, c_i = comp.encaps_derand(pk, coins.read)
-        parts.append((c_i, xor(shares[i], shake(b"rhei-cca-share", context, i, c_i, K_i))))
+        parts.append((c_i, b"".join(xor(shares[p - 1], shake(b"rhei-cca-share", context, p - 1, c_i, K_i))
+                                    for p in points)))
     return RheiCcaCiphertext(x, k, parts, shake(b"rhei-cca-check", context, m))
 
-def rhei_cca_encaps(comps, pks, x, k):
+def rhei_cca_encaps(comps, pks, x, k, weights=None):
     m = secrets.token_bytes(32)
-    ct = rhei_cca_encrypt(comps, pks, x, k, m)
-    return _cca_key(_cca_context(comps, pks, x, k), m, ct), ct
+    ct = rhei_cca_encrypt(comps, pks, x, k, m, weights)
+    return _cca_key(_cca_context(comps, pks, x, k, weights), m, ct), ct
 
-def _is_plain_int(value):
-    return isinstance(value, int) and not isinstance(value, bool)
-
-def _is_cca_ciphertext(ct, n):
-    return (_is_plain_int(ct.x) and _is_plain_int(ct.k) and 1 <= ct.k <= n
+def _is_cca_ciphertext(ct, weights):
+    return (_is_plain_int(ct.x) and _is_plain_int(ct.k) and 1 <= ct.k <= sum(weights)
             and isinstance(ct.check, bytes) and len(ct.check) == 32
-            and isinstance(ct.parts, (list, tuple)) and len(ct.parts) == n
+            and isinstance(ct.parts, (list, tuple)) and len(ct.parts) == len(weights)
             and all(isinstance(part, (list, tuple)) and len(part) == 2
                     and isinstance(part[0], bytes) and isinstance(part[1], bytes)
-                    and len(part[1]) == 32 for part in ct.parts))
+                    and len(part[1]) == 32 * w and (w > 0 or part[0] == b"")
+                    for part, w in zip(ct.parts, weights)))
 
-def rhei_cca_decaps(comps, pks, sks, ct: RheiCcaCiphertext, unavailable=frozenset(), policy=None):
+def rhei_cca_decaps(comps, pks, sks, ct: RheiCcaCiphertext, unavailable=frozenset(), policy=None,
+                    weights=None):
     n = len(comps)
-    if not _is_cca_ciphertext(ct, n):
+    weights = share_weights(weights, n)
+    if not _is_cca_ciphertext(ct, weights):
         raise ValueError("rejected: malformed ciphertext")
     if policy is not None and (ct.x, ct.k) != tuple(policy):
         raise ValueError("rejected: ciphertext does not match the epoch policy")
     skipped = set(unavailable) & set(range(n))
-    if n - len(skipped) < ct.k:
-        raise ValueError(f"not enough healthy components: {n - len(skipped)} < k={ct.k}")
-    context = _cca_context(comps, pks, ct.x, ct.k)
-    shares = {}
-    for i, (comp, sk) in enumerate(zip(comps, sks)):
-        if i in skipped:
-            continue
-        c_i, body = ct.parts[i]
-        try:
-            K_i = comp.decaps(sk, c_i)
-        except (ValueError, RuntimeError):
-            continue
-        shares[i + 1] = xor(body, shake(b"rhei-cca-share", context, i, c_i, K_i))
+    usable = sum(weights) - sum(weights[i] for i in skipped)
+    if usable < ct.k:
+        raise ValueError(f"not enough healthy components: {usable} < k={ct.k}")
+    context = _cca_context(comps, pks, ct.x, ct.k, weights)
+    shares, owned = _open_shares(comps, sks, ct.parts, weights, skipped,
+                                 lambda s, c_i, K_i: shake(b"rhei-cca-share", context, s, c_i, K_i))
     tried = set()
-    for subset in itertools.combinations(sorted(shares), ct.k):
-        m = shamir_recover({j: shares[j] for j in subset})
+    for m in _candidates(weights, owned, shares, ct.k):
         if m in tried:
             continue
         tried.add(m)
         if shake(b"rhei-cca-check", context, m) != ct.check:
             continue
-        if rhei_cca_encrypt(comps, pks, ct.x, ct.k, m) == ct:
+        if rhei_cca_encrypt(comps, pks, ct.x, ct.k, m, weights) == ct:
             return _cca_key(context, m, ct)
     raise ValueError("rejected: no candidate re-encrypts to this ciphertext")
 

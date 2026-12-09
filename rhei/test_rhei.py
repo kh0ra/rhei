@@ -5,7 +5,8 @@ from rhei import (PORTFOLIO, tau_k, rhei_encaps, rhei_decaps, Authorities,
                   verify_signal, ThresholdLearner, shamir_recover, xor, shake, sha3,
                   GENESIS, BulletinChain, NoSafeThreshold, bulletin_digest, depth_threshold,
                   hit, margin_threshold, residual_depth, sign_bulletin,
-                  rhei_cca_decaps, rhei_cca_encaps, rhei_cca_encrypt)
+                  rhei_cca_decaps, rhei_cca_encaps, rhei_cca_encrypt,
+                  coverage, share_points, weighted_threshold)
 
 comps = [c for c, _ in PORTFOLIO]
 kills = [k for _, k in PORTFOLIO]
@@ -421,4 +422,163 @@ for candidate in pool:
         cases += 1
 print(f"  simulator without secret keys agrees with real decapsulation in {cases}/{cases} cases "
       f"({len(pool)} ciphertexts, 3 availability sets); time {time.time() - t0:.1f} s")
+
+section("8. Weighted shares: weights (1, 1, 0, 1, 1, 2) from the allocation game")
+t0 = time.time()
+WEIGHTS = [1, 1, 0, 1, 1, 2]
+TOTAL = sum(WEIGHTS)
+POINTS = share_points(WEIGHTS)
+
+def weight_of(families):
+    return sum(WEIGHTS[i] for i in families)
+
+def opened(decaps, *args, **options):
+    try:
+        return decaps(*args, **options)
+    except ValueError:
+        return None
+
+assert rhei_cca_encrypt(comps, pks, 9, 4, messages[0], weights=[1] * n) == honest[messages[0]]
+assert rhei._cca_context(comps, pks, 9, 4, WEIGHTS) != rhei._cca_context(comps, pks, 9, 4)
+every_down = [frozenset(down) for size in range(n + 1) for down in itertools.combinations(range(n), size)]
+for k in (3, 5):
+    key, ct = rhei_encaps(comps, pks, 20 + k, k, weights=WEIGHTS)
+    assert ct.parts[2] == (b"", b"") and [len(body) for _, body in ct.parts] == [32 * w for w in WEIGHTS]
+    for down in every_down:
+        expected = key if TOTAL - weight_of(down) >= k else None
+        assert opened(rhei_decaps, comps, sks, ct, unavailable=down, weights=WEIGHTS) == expected
+    key, ct = rhei_cca_encaps(comps, pks, 30 + k, k, weights=WEIGHTS)
+    assert ct.parts[2] == (b"", b"")
+    for down in every_down:
+        expected = key if TOTAL - weight_of(down) >= k else None
+        assert cca_open(ct, unavailable=down, weights=WEIGHTS) == expected
+opening = sum(TOTAL - weight_of(down) >= 5 for down in every_down)
+print(f"  {TOTAL} shares, k in {{3, 5}}, CPA and CCA: for each of the {len(every_down)} unavailable sets "
+      f"the key is recovered exactly when the remaining weight reaches k ({opening} sets for k=5)")
+
+k_w = weighted_threshold(kills, WEIGHTS, (), (), 3)
+rhei.BREAK_LOG.clear()
+key, ct = rhei_encaps(comps, pks, 40, k_w, weights=WEIGHTS)
+h = rhei._bind(ct.x, ct.k, ct.parts)
+
+def weighted_adversary_shares(ct, families):
+    got = {}
+    for (x, name, K_i, c_i) in rhei.BREAK_LOG:
+        i = names.index(name)
+        if x == ct.x and i in families and ct.parts[i][0] == c_i:
+            for t, p in enumerate(POINTS[i]):
+                mask = shake(b"rhei-share", ct.x, p - 1, ct.k, TOTAL, K_i)
+                got[p] = xor(ct.parts[i][1][32 * t:32 * (t + 1)], mask)
+    return got
+
+events = sorted(set().union(*kills))
+worst = 0
+for size in range(3):
+    for discoveries in itertools.combinations(events, size):
+        got = weighted_adversary_shares(ct, hit(kills, discoveries))
+        assert len(got) == weight_of(hit(kills, discoveries)) <= k_w - 1
+        assert not got or shake(b"rhei-key", shamir_recover(got), h) != key
+        worst = max(worst, len(got))
+groups = hit(kills, {"generic-lattice", "generic-code", "isogeny-structure"})
+got = weighted_adversary_shares(ct, groups)
+assert len(got) == TOTAL and shake(b"rhei-key", shamir_recover(dict(list(got.items())[:k_w])), h) == key
+print(f"  tau*=3 gives k={k_w}: every set of at most 2 discoveries yields at most {worst} = k-1 shares "
+      f"and misses the key; the three group discoveries yield {len(got)} shares and find it")
+
+key, ct = rhei_cca_encaps(comps, pks, 50, 3, weights=WEIGHTS)
+mutants = []
+for i, (c_i, body) in enumerate(ct.parts):
+    if not WEIGHTS[i]:
+        mutants += [with_part(ct, i, (b"\x00", b"")), with_part(ct, i, (b"", bytes(32)))]
+        continue
+    mutants.append(with_part(ct, i, (flipped(c_i), body)))
+    mutants += [with_part(ct, i, (c_i, body[:32 * t] + flipped(body[32 * t:]))) for t in range(WEIGHTS[i])]
+mutants += [dataclasses.replace(ct, check=flipped(ct.check)), dataclasses.replace(ct, x=ct.x + 1),
+            dataclasses.replace(ct, k=ct.k + 1), dataclasses.replace(ct, k=ct.k - 1)]
+_, other = rhei_cca_encaps(comps, pks, 50, 3, weights=WEIGHTS)
+mutants += [with_part(ct, i, other.parts[i]) for i in range(n) if WEIGHTS[i]]
+malformed = [dataclasses.replace(ct, k=True), dataclasses.replace(ct, x=1.5),
+             dataclasses.replace(ct, check="0" * 32), dataclasses.replace(ct, k=0),
+             dataclasses.replace(ct, k=TOTAL + 1), with_part(ct, 0, (None, ct.parts[0][1])),
+             with_part(ct, 5, (ct.parts[5][0], ct.parts[5][1][:32])),
+             with_part(ct, 5, (ct.parts[5][0], ct.parts[5][1] + bytes(32))),
+             dataclasses.replace(ct, parts=ct.parts[:-1])]
+for unavailable in (frozenset(), frozenset({0, 1}), frozenset({2}), frozenset({5})):
+    assert all(cca_open(bad, unavailable=unavailable, weights=WEIGHTS) is None for bad in mutants + malformed)
+assert cca_open(ct, weights=WEIGHTS) == key
+foreign = [[1] * n, [2, 1, 0, 1, 1, 1], [1, 1, 0, 1, 2, 1], [0, 1, 1, 1, 1, 2]]
+assert all(cca_open(ct, weights=weights) is None for weights in foreign)
+_, unit_ct = rhei_cca_encaps(comps, pks, 50, 3)
+assert cca_open(unit_ct, weights=WEIGHTS) is None
+print(f"  {len(mutants)} modified ciphertexts (every c_i, every share of every body, the empty part of "
+      f"the family without shares, check value, epoch, threshold, spliced components) and "
+      f"{len(malformed)} malformed inputs: all rejected under four availability sets; "
+      f"{len(foreign)} other weight vectors and a unit-weight ciphertext rejected")
+
+faulty = comps[:5] + [FailingDecaps(comps[5])]
+assert rhei_cca_decaps(faulty, pks, sks, ct, weights=WEIGHTS) == key
+assert opened(rhei_cca_decaps, faulty, pks, sks, ct, unavailable=frozenset({0, 1}), weights=WEIGHTS) is None
+key, ct = rhei_encaps(comps, pks, 60, 3, weights=WEIGHTS)
+c5, b5 = ct.parts[5]
+ct.parts[5] = (c5, b5[:32] + flipped(b5[32:]))
+assert rhei_decaps(comps, sks, ct, weights=WEIGHTS) == key
+print("  a failing heavy family (two shares) is absorbed by the CCA variant while the others carry k; "
+      "the CPA core absorbs one corrupted share of it")
+
+key, ct = rhei_encaps(comps, pks, 61, 4)
+assert rhei_decaps(comps, sks, with_part(ct, 3, (ct.parts[3][0], ct.parts[3][1][:31]))) == key
+bad_inputs = [dataclasses.replace(ct, parts=ct.parts[:-1]), dataclasses.replace(ct, k=0),
+              dataclasses.replace(ct, k=True), dataclasses.replace(ct, x=1.5),
+              dataclasses.replace(ct, tag="0" * 16), with_part(ct, 0, (ct.parts[0][0],))]
+assert all(opened(rhei_decaps, comps, sks, bad) is None for bad in bad_inputs)
+for k in (0, n + 1, True):
+    for encapsulate in (lambda: rhei_encaps(comps, pks, 62, k),
+                        lambda: rhei_cca_encrypt(comps, pks, 62, k, bytes(32))):
+        try:
+            encapsulate()
+            raise AssertionError("encapsulated with an invalid threshold")
+        except ValueError:
+            pass
+for bad in ([1] * (n - 1), [1, 1, 0, 1, 1, -2], [True] * n, [0] * n, [250, 6, 0, 0, 0, 0], [1.0] * n, "111111"):
+    for call in (lambda: rhei_encaps(comps, pks, 63, 1, weights=bad),
+                 lambda: weighted_threshold(kills, bad, (), (), 1)):
+        try:
+            call()
+            raise AssertionError("accepted an invalid weight vector")
+        except ValueError:
+            pass
+print(f"  unit weights (Correction 9): a short body is tolerated and {len(bad_inputs)} malformed CPA "
+      f"ciphertexts are rejected instead of raising IndexError; thresholds 0, n+1 and True and seven "
+      f"invalid weight vectors are refused")
+
+table = {}
+print("  availability for the example portfolio (one unavailable family; all 64 unavailable sets):")
+for label, weights in (("unit weights", [1] * n), ("weights (1,1,0,1,1,2)", WEIGHTS)):
+    for tau in (2, 3):
+        k = weighted_threshold(kills, weights, (), (), tau)
+        row = []
+        for i in range(n):
+            try:
+                weighted_threshold(kills, weights, (), {i}, tau)
+                row.append("start")
+            except NoSafeThreshold:
+                row.append("refuse")
+        starting = 0
+        for down in every_down:
+            try:
+                weighted_threshold(kills, weights, (), down, tau)
+                starting += 1
+            except NoSafeThreshold:
+                pass
+        table[label, tau] = (k, row, starting)
+        print(f"    {label:22s} tau*={tau}: k={k} of {sum(weights)}; " +
+              ", ".join(f"{names[i]} {row[i]}" for i in range(n)) + f"; {starting}/64 sets start")
+assert table["unit weights", 3] == (6, ["refuse"] * 6, 1)
+assert table["weights (1,1,0,1,1,2)", 3] == (5, ["start"] * 5 + ["refuse"], 10)
+assert table["unit weights", 2] == (4, ["start"] * 6, 22)
+assert table["weights (1,1,0,1,1,2)", 2] == (3, ["start"] * 6, 40)
+assert [coverage(WEIGHTS, kills, d) for d in (1, 2)] == [2, 4] and [coverage([1] * n, kills, d) for d in (1, 2)] == [3, 5]
+assert all(weighted_threshold(kills, [1] * n, broken, (), 2) == depth_threshold(kills, broken, (), 2)
+           for broken in ({0}, {4}, {0, 3}))
+print(f"  time {time.time() - t0:.1f} s")
 print("\nALL TESTS PASSED")
