@@ -174,6 +174,26 @@ def t_signed_paths():
     assert KA == KB
     return f"Lamport+Merkle signed paths: {msg}; state preserved, next epoch succeeds"
 
+def t_malformed_signatures():
+    import hashsig
+    signer = hashsig.Signer(3)
+    genuine = signer.sign(b"genuine")
+    index, lamport, public_key, path = genuine
+    one_row = [[public_key[0][0]], [public_key[1][0]]]
+    forgeries = {
+        "empty Lamport signature": (b"forged", (index, [], public_key, path)),
+        "truncated Lamport signature": (b"forged", (index, lamport[:255], public_key, path)),
+        "one-element public key": (b"forged", (index, [], one_row, path)),
+        "index outside the tree": (b"genuine", (index + 2 ** len(path), lamport, public_key, path)),
+        "short secret value": (b"genuine", (index, [s[:16] for s in lamport], public_key, path)),
+        "missing fields": (b"genuine", (index, lamport, public_key)),
+    }
+    assert hashsig.verify(signer.root, b"genuine", genuine)
+    accepted = [name for name, (message, signature) in forgeries.items()
+                if hashsig.verify(signer.root, message, signature)]
+    assert not accepted, accepted
+    return f"{len(forgeries)} malformed signatures rejected (empty, truncated, wrong shape, index out of range)"
+
 def t_commit_rule():
     A, B, paths, hubs, adv, log, _ = setup()
     for _ in range(2):
@@ -265,6 +285,7 @@ def t_real_mlkem():
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
               t_active_theft, t_revoke, t_hub_audit, t_window_recovery,
-              t_signed_paths, t_commit_rule, t_threshold_drop, t_threshold_secrecy,
+              t_signed_paths, t_malformed_signatures, t_commit_rule, t_threshold_drop,
+              t_threshold_secrecy,
               t_future_block, t_real_mlkem]:
         print(f"[PASS] {t.__name__}: {t()}")

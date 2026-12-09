@@ -22,7 +22,14 @@ def _bits(msg):
 def lamport_sign(sk, msg):
     return [sk[b][i] for i, b in enumerate(_bits(msg))]
 
+def _is_hash_list(values, length):
+    return (isinstance(values, (list, tuple)) and len(values) == length
+            and all(isinstance(v, bytes) and len(v) == N for v in values))
+
 def lamport_verify(pk, msg, sig):
+    if not (isinstance(pk, (list, tuple)) and len(pk) == 2
+            and all(_is_hash_list(row, 256) for row in pk) and _is_hash_list(sig, 256)):
+        return False
     return all(H(s) == pk[b][i] for i, (b, s) in enumerate(zip(_bits(msg), sig)))
 
 def pk_hash(pk):
@@ -51,7 +58,12 @@ class Signer:
         return (i, lamport_sign(sk, msg), pk, path)
 
 def verify(root, msg, sig):
+    if not (isinstance(sig, (list, tuple)) and len(sig) == 4):
+        return False
     i, ls, pk, path = sig
+    if not (isinstance(i, int) and not isinstance(i, bool) and isinstance(path, (list, tuple))
+            and _is_hash_list(path, len(path)) and 0 <= i < 2 ** len(path)):
+        return False
     if not lamport_verify(pk, msg, ls):
         return False
     node, idx = pk_hash(pk), i
