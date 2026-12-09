@@ -55,7 +55,7 @@
 \title{Kaydet-sonra-kır\\[4pt]\large Kayıt bütçesi ve zamanla kırılan aileler
 altında\\ kalıcı anahtar kapasitesi}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.2, 9 Aralık 2026\\[2pt]
+\date{Sürüm 0.2.1, 9 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.}
 
 \begin{document}
@@ -99,8 +99,39 @@ aritmetik çekirdek Lean~4 ile denetlenmiştir.
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
 
+\subsection*{v0.2 $\to$ v0.2.1}
+0.2 sürümünde eklenen kısımların ikinci bir bağımsız incelemesi,
+Teorem~\ref{thm:tiers} kanıtını doğruladı ve ifadesinde iki kusur buldu.
+
+\paragraph{Düzeltme 5 (farklı ömürlü anahtarlar, varsayım).} (2)~koşulu ``sızan
+herhangi $r$ yol'' diyordu. Bazı yollar hiç sızamıyorsa (öldürücü kümesi boş aileler)
+bu, kanıtın kullandığından zayıftır ve sınır çöker: böyle iki yol ve sıradan bir yol,
+$r=2$ ve $d=1$ ile, güvenli yollardaki iki simge $\Cinf=1$ olduğu halde iki simgelik
+kalıcı bir anahtar oluşturur. Koşul artık ``herhangi $r$ yoldaki simgeler'' diyor;
+teorem uzlaşma koşulunu ve $\theta$'nın alabileceği değerleri de açıkça yazıyor.
+
+\paragraph{Düzeltme 6 (tek paylaştırma içindeki bağıntılar).} Teorem, saldırganın tek
+paylaştırma içinde tuttuğu bağıntıların, getiri anahtarı öğrenilince kalıcı anahtar
+üzerinde bağıntı olduğunu söylüyordu. Bu, hangi yolların okunduğuna bağlıdır: $\F_7$
+üzerinde dört yol ve tek kalıcı simgeyle, altı yol çiftinin üçü o simgeyi tekdüze
+bırakır. Cümle artık yolların bazı seçimlerinin kalıcı anahtarın simgelerini
+belirlediğini söylüyor; bağıntı sayısı da $(E+V-\Cinf)^+$ olarak düzeltildi.
+
+\paragraph{Öteki inceleme bulguları.} Ortalama adımının Lean kanıtı doğal sayılar
+üzerindedir; durum etiketi artık bunu söylüyor. Lean teoremlerini
+Sonuç~\ref{cor:hndl} ile eşleyen liste düzeltildi; (b) kısmı ve $w$ çarpanı Lean
+dosyasına eklendi. Önerme~\ref{prop:universal} varsayımlarını yazıyor.
+Önerme~\ref{prop:hybrid} artık Teorem~\ref{thm:alloc}(e)'nin ``yazıldığı gibi''
+geçerli olduğunu ileri sürmüyor. Aile başına bir yolla fiyat $286850$ değil
+$286850{,}5$'tir. Teorem~\ref{thm:tiers} arkasındaki arama artık yol başına iki
+simgeyi de kapsıyor ve kapsamı yazıldı. 0.2 sürümünün notları kapanan üç soru
+sayıyordu; iki soru ve modele iki ek vardı. Kod artık dizgi olarak verilen öldürücü
+kümeleri, boş koşulları, yanlış uzunluktaki yük ve maliyetleri ve artı olmayan
+maliyetleri reddediyor.
+
 \subsection*{v0.1.1 $\to$ v0.2}
-Bu sürüm, 0.1.1 sürümünün açık bıraktığı üç soruyu kapatır ve modele iki parça ekler.
+Bu sürüm, 0.1.1 sürümünün açık bıraktığı iki soruyu kapatır ve öteki ikisini modelin
+parçası yapar.
 \begin{itemize}
   \item \textbf{Farklı ömürlü anahtarlar.} 0.1.1 sürümünde aralarında boşluk olan bir
         sınır ve bir yapı vardı. Teorem~\ref{thm:tiers} boşluğu kapatır: ayrı
@@ -468,21 +499,24 @@ bir kümeye sızmaz.
 \end{remark}
 
 \begin{theorem}[Farklı ömürlü anahtarlar]\label{thm:tiers}
-\status{Kanıtlı; son adım Lean'de; küçük durumlarda Sınandı}
-Yol başına $w$ simgeli bir epok, $E$ simgelik bir kalıcı anahtar ve $V$ simgelik bir
-getiri anahtarı çıkarsın; öyle ki (1)~iki anahtar birlikte, $d$ derinlikli saldırganın
-her sızıntı kümesi verildiğinde tekdüze olsun ve (2)~kalıcı anahtar, sızan herhangi
-$r$ yol \emph{ile getiri anahtarı birlikte} verildiğinde tekdüze olsun.
+\status{Kanıtlı; ortalama adımı tam sayılar için Lean'de; küçük durumlarda Sınandı}
+Tanım~\ref{def:scheme} anlamında, yol başına $w$ simgeli ve en çok $s$ yol
+susturulduğunda uzlaşan bir şema, $E$ simgelik bir kalıcı anahtar ve $V$ simgelik bir
+getiri anahtarı çıkarsın; öyle ki her susturma kümesi için (1)~iki anahtar birlikte,
+$d$ derinlikli saldırganın her sızıntı kümesi verildiğinde tekdüze olsun ve
+(2)~kalıcı anahtar, herhangi $r$ yoldaki simgeler \emph{ile getiri anahtarı birlikte}
+verildiğinde tekdüze olsun.
 $C_d=C_{r,d}(a)$ yazalım. $\Cinf>0$ ise
 \[
   \frac{E}{\Cinf}+\frac{V}{C_d}\;\le\;w ,
 \]
-$\Cinf=0$ ise $E=0$ ve $V\le w\,C_d$ olur. Sınıra, Teorem~\ref{thm:cap} şemasını
-simgelerin $\theta w$ tanesinde $L=\Cinf$ ile, öteki $(1-\theta)w$ simgede taze
+$\Cinf=0$ ise $E=0$ ve $V\le w\,C_d$ olur. $q>n$ ve
+$\theta\in\{0,1/w,\dots,1\}$ için sınıra, Teorem~\ref{thm:cap} şemasını simgelerin
+$\theta w$ tanesinde $L=\Cinf$ ile, öteki $(1-\theta)w$ simgede taze
 rastgelelikle $L=C_d$ ile çalıştırarak ulaşılır. Tek paylaştırma içinde ise $r$ yolu
-okuyan saldırgan, kullanılan simgeler arasında $E+V-\Cinf$ bağıntı tutar
-(Önerme~\ref{prop:graded}(b)); getiri anahtarı öğrenilince bunlar kalıcı anahtar
-üzerinde bağıntı olur.
+okuyan saldırgan, kullanılan simgeler arasında $(E+V-\Cinf)^+$ bağıntı tutar
+(Önerme~\ref{prop:graded}(b)); $r$ yolun bazı seçimlerinde bu bağıntılar, getiri
+anahtarıyla birlikte, kalıcı anahtarın simgelerini belirler.
 \end{theorem}
 \begin{proof}
 $r\ge n-s$ ise $\Cinf=0$ olur; Teorem~\ref{thm:cap}(i) gereği $E=0$ ve
@@ -525,8 +559,10 @@ teriminin ortalamasını aşmaz. Öyleyse
 \]
 $N-r=\Cinf$ ve $N-\lambda_d=C_d$ olduğundan iddia budur. Yapı için: iki paylaştırma
 bağımsızdır; her biri $d$ derinlikli sızıntı kümelerine karşı gizlidir ve ilki
-herhangi $r$ yola karşı gizlidir. Son adım Lean'de
-\texttt{later\_terms\_average\_less} ve \texttt{tier\_line} teoremleridir.
+herhangi $r$ yola karşı gizlidir. Doğal sayılar için ortalama adımı Lean'de
+\texttt{later\_terms\_average\_less} ve \texttt{tier\_line} teoremleridir; eşitsizlik
+türdeş olduğundan kesirli değerler paydalar temizlenerek elde edilir; gerçel değerler
+biçimselleştirilmemiştir.
 \end{proof}
 \sezgi Getiri simgesi ailelere karşı alınmış bir borçtur. Aileler düşünce borç geri
 istenir ve tek paylaştırma içinde kalıcı simgelerden ödenir. İki ayrı paylaştırma iki
@@ -680,6 +716,7 @@ $k>|B|+\max_{|D|\le\tau^{*}-1}|\hit(D)\setminus B|$ demektir.
 
 \begin{proposition}[Her derinliğe uyan dağıtım yoktur]\label{prop:universal}
 \status{Kanıtlı; Sınandı}
+Her öldürücü kümenin boş olmadığını ve $\tau\ge2$ olduğunu varsayalım;
 \[
   \upsilon(\Phi)\;=\;\max_{p}\ \min_{1\le d<\tau}\
   \frac{v_d}{\max_{|D|\le d}p(\hit(D))}
@@ -725,8 +762,9 @@ $c'\in\cK(g)$ için $c\cup c'$ kümeleridir.
 \status{Kanıtlı; Sınandı}
 Koşullarla ve $\tau(\Phi)=\min\{|D|:\hit(D)=\Phi\}$ ile Önsav~\ref{lem:leak},
 Teorem~\ref{thm:cap}, Sonuç~\ref{cor:hndl}, Önerme~\ref{prop:graded},
-Teorem~\ref{thm:tiers} ve Teorem~\ref{thm:alloc}(a), (b), (e) yazıldığı gibi
-geçerlidir; $v_d$ yine $|D|\le d$ olan en büyük $\hit(D)$ kümeleri üzerindeki bir
+Teorem~\ref{thm:tiers} ve Teorem~\ref{thm:alloc}(a), (b) yazıldığı gibi geçerlidir;
+$v_d=1$ olup olmadığına karar vermek, vurucu küme problemini içerdiği için NP-zor
+kalır; $v_d$ yine $|D|\le d$ olan en büyük $\hit(D)$ kümeleri üzerindeki bir
 doğrusal programın en iyi değeridir. Teorem~\ref{thm:alloc}(c) ve (d) ayakta kalmaz:
 hiçbir ailenin tek elemanlı koşulu yoksa $v_1=0$ olur. Her birinin tek öldürücü olayı
 olan üç gruptan alınan çiftlerin üç melezi için $(v_0,v_1,v_2,v_3)=(0,0,1/3,1)$; üç
@@ -798,7 +836,7 @@ Classic McEliece 460896 & 524160 & 156 & 524316\\
 Çizelge~\ref{tab:cost} içindeki beş aile iki grup oluşturur; öyleyse $\tau=2$. $1$
 derinliğinde fiyat, epok ve anahtar simgesi başına $\varpi_1=15689$ bayttır: bir yol
 sntrup761, bir yol HQC-3. Beş ailenin her birine bir yol, $573701$ bayta iki anahtar
-simgesi verir; simge başına $286850$: fiyatın on sekiz katı ve neredeyse tamamı, yol
+simgesi verir; simge başına $286850{,}5$: fiyatın on sekiz katı ve neredeyse tamamı, yol
 kanalının her epokta yeniden gönderdiği Classic McEliece açık anahtarı. Tek bir yolda
 sntrup761 ile HQC-3 melezi aynı $15689$ bayta mal olur ve yine $1$ derinliğinde bir
 anahtar simgesi verir: melez bayt değil yol kazandırır. $2$ derinliği bu beş aileyle
@@ -861,7 +899,7 @@ görüşü ile öteki bütün anahtarlar birlikte verildiğinde tekdüze ve bağ
 \end{definition}
 
 \begin{theorem}[Hız, patlama, susturma ve sızıntı]\label{thm:burst}
-\status{Kanıtlı; (ii) Sınandı}
+\status{Kanıtlı; (i) küçük doğrusal şemalarda Sınandı; (ii) Sınandı}
 \begin{enumerate}[label=(\roman*)]
   \item Patlama dayanımı $c$ olan her çok epoklu şema
         $\ \ell\,(c+1)\le w\cdot\max(0,\,n-s-\lambda)$ sağlar.
@@ -1031,9 +1069,11 @@ kullanılmamalıdır.
         yalnızca doğrusal şemalarda: eşikli olmayan üç küçük sızıntı yapısında
         hiçbiri Teorem~\ref{thm:cap}(i) sınırını aşmaz; iki ve üç yolla, iki epokta
         hiçbiri Teorem~\ref{thm:burst}(i) hızını aşmaz; $\F_2$ ve $\F_3$ üzerinde üç
-        ve dört yolla, yol başına tek simgeyle hiçbiri Teorem~\ref{thm:tiers}
-        doğrusunun ötesinde değildir; doğrunun üstünde ve altında noktalar ise
-        vardır. Zincir: iki epokluk bir örneğin 15625 rastgelelik seçiminin hepsi ve
+        ve dört yolla, yol başına tek simgeyle ve $\F_2$ üzerinde üç yolla, yol başına
+        iki simgeyle (bütün anahtar altuzayı çiftleri) hiçbiri Teorem~\ref{thm:tiers}
+        doğrusunun ötesinde değildir; doğrunun üstünde, biri karma olmak üzere,
+        noktalar vardır; bu aramalar bağımsız yol simgeleri, eşikli bir sızıntı yapısı
+        ve susturulmamış yollar alır. Zincir: iki epokluk bir örneğin 15625 rastgelelik seçiminin hepsi ve
         2304 parametre ile patlama örüntüsü birleşimi üzerinde rank sınaması; korunan
         anahtarlar birlikte tekdüzedir, ötekiler görüşle belirlenir
         (Teorem~\ref{thm:burst}(ii)). Akış: üreteç matrisin 211 öneki en büyük
@@ -1109,27 +1149,28 @@ python3 hndl/check/secrecy_exhaustive.py     SECRECY CHECKS PASSED
 python3 hndl/check/allocation_game.py        ALLOCATION CHECKS PASSED
 python3 hndl/test_hndl.py                    ALL TESTS PASSED
 .venv/bin/python hndl/check/sizes_oqs.py     SIZES MATCH liboqs 0.16.0
-lean hndl/lean/Hndl.lean                     11 axiom lines, no sorryAx
+lean hndl/lean/Hndl.lean                     12 axiom lines, no sorryAx
 \end{verbatim}
 
 \section{Biçimsel doğrulama (Lean 4)}\label{sec:lean}
 
 \texttt{hndl/lean/Hndl.lean} dosyası bu notun aritmetik iskeletini Lean 4.36.0 ile,
-Mathlib olmadan denetler: on bir teorem, \texttt{sorryAx} yok, \texttt{propext} ve
+Mathlib olmadan denetler: on iki teorem, \texttt{sorryAx} yok, \texttt{propext} ve
 \texttt{Quot.sound} dışında aksiyom yok.
 \begin{itemize}
-  \item \texttt{everlasting\_floor}, \texttt{dividend},
-        \texttt{no\_dividend\_when\_all\_break}: Sonuç~\ref{cor:hndl}'in üç kısmı.
+  \item \texttt{no\_dividend\_when\_all\_break}, \texttt{recording\_irrelevant},
+        \texttt{dividend}: Sonuç~\ref{cor:hndl}'in (a), (b) ve (c) kısımları;
+        \texttt{everlasting\_floor}: kalıcı kapasite kapasiteyi hiç aşmaz.
   \item \texttt{used\_symbols\_safe}, \texttt{relations\_known}:
         Önerme~\ref{prop:graded}(b) sayımları.
   \item \texttt{tight\_bound}: \cite{Fluid04} sınırı Teorem~\ref{thm:burst}(i)'den
         çıkar.
   \item \texttt{later\_terms\_average\_less}, \texttt{tier\_line}:
-        Teorem~\ref{thm:tiers}'in son adımı; kanıtındaki iki entropi eşitsizliği
-        varsayım olarak alınır.
+        Teorem~\ref{thm:tiers}'in ortalama adımı, doğal sayılar için; kanıtındaki iki
+        entropi eşitsizliği varsayım olarak alınır.
 \end{itemize}
-Rampa şemasının gizliliği, §\ref{sec:alloc} ikilik argümanları ve ters yönlerin
-entropi adımları biçimselleştirilmemiştir.
+Rampa şemasının gizliliği, §\ref{sec:alloc} ikilik argümanları, ters yönlerin entropi
+adımları ve gerçel değerler için ortalama adımı biçimselleştirilmemiştir.
 
 \section{Sınırlar ve açık problemler}\label{sec:limits}
 

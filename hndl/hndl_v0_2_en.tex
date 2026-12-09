@@ -47,7 +47,7 @@
 \title{Harvest now, decrypt later\\[4pt]\large Everlasting key capacity under a
 recording budget\\ and families that break over time}
 \author{Baturalp Güvenç}
-\date{Version 0.2, 9 December 2026\\[2pt]
+\date{Version 0.2.1, 9 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use.}
 
 \begin{document}
@@ -91,9 +91,39 @@ tested, and the arithmetic core is checked in Lean~4.
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
 
+\subsection*{v0.2 $\to$ v0.2.1}
+A second independent review, of the material added in version 0.2, confirmed the proof
+of Theorem~\ref{thm:tiers} and found two faults in its statement.
+
+\paragraph{Correction 5 (keys with different lifetimes, hypothesis).} Requirement~(2)
+read ``any $r$ leaking paths''. If some paths can never leak (families with an empty
+kill set), this is weaker than what the proof uses, and the bound fails: with two such
+paths and one ordinary path, $r=2$ and $d=1$, the two symbols on the safe paths form
+an everlasting key of two symbols although $\Cinf=1$. The requirement now reads ``the
+symbols on any $r$ paths'', and the theorem states the agreement requirement and the
+admissible values of $\theta$.
+
+\paragraph{Correction 6 (relations within one sharing).} The theorem said that the
+relations an adversary holds within one sharing become relations on the everlasting
+key once the dividend key is known. This depends on which paths are read: over $\F_7$
+with four paths and one everlasting symbol, three of the six pairs of paths leave that
+symbol uniform. The sentence now says that some choices of the paths determine
+symbols of the everlasting key, and the number of relations is $(E+V-\Cinf)^+$.
+
+\paragraph{Other review findings.} The Lean proof of the averaging step is over
+natural numbers, and the status tag now says so; the list that matches Lean theorems
+with Corollary~\ref{cor:hndl} is corrected, and part~(b) and the factor $w$ are added
+to the Lean file. Proposition~\ref{prop:universal} states its hypotheses.
+Proposition~\ref{prop:hybrid} no longer claims that Theorem~\ref{thm:alloc}(e) holds
+``as stated''. The price with one path per family is $286850.5$, not $286850$. The
+search behind Theorem~\ref{thm:tiers} now includes two symbols per path, and its scope
+is stated. The notes of version 0.2 counted three settled questions; there were two,
+and two additions to the model. The code now rejects kill sets given as strings,
+empty clauses, loads and costs of the wrong length, and costs that are not positive.
+
 \subsection*{v0.1.1 $\to$ v0.2}
-This version settles three questions that version 0.1.1 listed as open and adds two
-parts to the model.
+This version settles two questions that version 0.1.1 listed as open and makes two
+others part of the model.
 \begin{itemize}
   \item \textbf{Keys with different lifetimes.} Version 0.1.1 had a bound and a
         construction with a gap between them. Theorem~\ref{thm:tiers} closes the gap:
@@ -471,21 +501,24 @@ announced. The prefix property is a weak form of the strong security of ramp sch
 \end{remark}
 
 \begin{theorem}[Keys with different lifetimes]\label{thm:tiers}
-\status{Proved; last step in Lean; small cases Tested}
-Let an epoch with $w$ symbols per path output an everlasting key of $E$ symbols and a
-dividend key of $V$ symbols such that (1)~both keys together are uniform given any
-leak set of the adversary of depth $d$, and (2)~the everlasting key is uniform given
-any $r$ leaking paths \emph{together with the dividend key}. Write
+\status{Proved; averaging step in Lean for integers; small cases Tested}
+Let a scheme in the sense of Definition~\ref{def:scheme}, with $w$ symbols per path
+and agreement whenever at most $s$ paths are silenced, output an everlasting key of
+$E$ symbols and a dividend key of $V$ symbols such that, for every silenced set,
+(1)~both keys together are uniform given any leak set of the adversary of depth $d$,
+and (2)~the everlasting key is uniform given the symbols on any $r$ paths
+\emph{together with the dividend key}. Write
 $C_d=C_{r,d}(a)$. If $\Cinf>0$ then
 \[
   \frac{E}{\Cinf}+\frac{V}{C_d}\;\le\;w ,
 \]
-and if $\Cinf=0$ then $E=0$ and $V\le w\,C_d$. The bound is met by running the scheme
-of Theorem~\ref{thm:cap} with $L=\Cinf$ on $\theta w$ of the symbols and, with fresh
+and if $\Cinf=0$ then $E=0$ and $V\le w\,C_d$. For $q>n$ and
+$\theta\in\{0,1/w,\dots,1\}$ the bound is met by running the scheme of
+Theorem~\ref{thm:cap} with $L=\Cinf$ on $\theta w$ of the symbols and, with fresh
 randomness, with $L=C_d$ on the other $(1-\theta)w$ symbols. Within one sharing, an
-adversary that reads $r$ paths holds $E+V-\Cinf$ relations among the used symbols
-(Proposition~\ref{prop:graded}(b)); once the dividend key is known they are relations
-on the everlasting key.
+adversary that reads $r$ paths holds $(E+V-\Cinf)^+$ relations among the used symbols
+(Proposition~\ref{prop:graded}(b)); for some choices of the $r$ paths these relations,
+together with the dividend key, determine symbols of the everlasting key.
 \end{theorem}
 \begin{proof}
 If $r\ge n-s$ then $\Cinf=0$, and $E=0$ and $V\le w\,C_d$ by Theorem~\ref{thm:cap}(i).
@@ -527,8 +560,10 @@ its $N-\lambda_d$ terms. Hence
 \]
 which is the claim, because $N-r=\Cinf$ and $N-\lambda_d=C_d$. For the construction,
 the two sharings are independent; each is private against the leak sets of depth $d$,
-and the first is private against any $r$ paths. The last step is
-\texttt{later\_terms\_average\_less} and \texttt{tier\_line} in Lean.
+and the first is private against any $r$ paths. For natural numbers the
+averaging step is \texttt{later\_terms\_average\_less} and \texttt{tier\_line} in
+Lean; the inequality is homogeneous, so rational values follow by clearing
+denominators, and real values are not formalised.
 \end{proof}
 \sezgi A dividend symbol is a loan against the families. When the families fall the
 loan is called in, and within one sharing it is repaid from the everlasting symbols.
@@ -682,7 +717,7 @@ $k>|B|+\max_{|D|\le\tau^{*}-1}|\hit(D)\setminus B|$.
 
 \begin{proposition}[No allocation fits every depth]\label{prop:universal}
 \status{Proved; Tested}
-Let
+Assume that every kill set is nonempty and that $\tau\ge2$, and let
 \[
   \upsilon(\Phi)\;=\;\max_{p}\ \min_{1\le d<\tau}\
   \frac{v_d}{\max_{|D|\le d}p(\hit(D))} .
@@ -728,9 +763,9 @@ with $c\in\cK(f)$ and $c'\in\cK(g)$.
 \status{Proved; Tested}
 With clauses and $\tau(\Phi)=\min\{|D|:\hit(D)=\Phi\}$, Lemma~\ref{lem:leak},
 Theorem~\ref{thm:cap}, Corollary~\ref{cor:hndl}, Proposition~\ref{prop:graded},
-Theorem~\ref{thm:tiers} and Theorem~\ref{thm:alloc}(a), (b), (e) hold as stated, and
-$v_d$ is still the optimum of a linear program over the maximal sets $\hit(D)$,
-$|D|\le d$. Theorem~\ref{thm:alloc}(c) and (d) do not survive: $v_1=0$ as soon as no
+Theorem~\ref{thm:tiers} and Theorem~\ref{thm:alloc}(a), (b) hold as stated; deciding
+whether $v_d=1$ stays NP-hard, since it contains the hitting set problem; and $v_d$ is
+still the optimum of a linear program over the maximal sets $\hit(D)$, $|D|\le d$. Theorem~\ref{thm:alloc}(c) and (d) do not survive: $v_1=0$ as soon as no
 family has a clause with one element. For three hybrids of pairs taken from three
 groups with one kill event each, $(v_0,v_1,v_2,v_3)=(0,0,1/3,1)$, against
 $(0,1/3,2/3,1)$ for the three plain families. A hybrid of two families that share a
@@ -801,7 +836,7 @@ Classic McEliece 460896 & 524160 & 156 & 524316\\
 The five families of Table~\ref{tab:cost} form two groups, so $\tau=2$. At depth $1$
 the price is $\varpi_1=15689$ bytes per key symbol and epoch, with one path on
 sntrup761 and one on HQC-3. One path on each of the five families yields two key
-symbols for $573701$ bytes, $286850$ each: eighteen times the price, almost all of it
+symbols for $573701$ bytes, $286850.5$ each: eighteen times the price, almost all of it
 the public key of Classic McEliece, which the path channel sends afresh in every
 epoch. A hybrid of sntrup761 and HQC-3 on a single path costs the same $15689$ bytes
 and also yields one key symbol at depth $1$: the hybrid saves a path, not bytes.
@@ -867,7 +902,7 @@ $\max(1,e-c),\dots,e$ is within design.
 \end{definition}
 
 \begin{theorem}[Rate, bursts, silencing and leaks]\label{thm:burst}
-\status{Proved; (ii) Tested}
+\status{Proved; (i) Tested on small linear schemes; (ii) Tested}
 \begin{enumerate}[label=(\roman*)]
   \item Every multi-epoch scheme with burst tolerance $c$ satisfies
         $\ \ell\,(c+1)\le w\cdot\max(0,\,n-s-\lambda)$.
@@ -1034,9 +1069,12 @@ code: it is not constant time and must not be used in production.
         the number of relations. Converses, on linear schemes only: on three small
         leak structures that are not thresholds none exceeds the bound of
         Theorem~\ref{thm:cap}(i); with two and three paths and two epochs none
-        exceeds the rate of Theorem~\ref{thm:burst}(i); with three and four paths
-        over $\F_2$ and $\F_3$ and one symbol per path none lies beyond the line of
-        Theorem~\ref{thm:tiers}, while points on and below the line exist. Chain: all
+        exceeds the rate of Theorem~\ref{thm:burst}(i); with three and four paths and
+        one symbol per path over $\F_2$ and $\F_3$, and with three paths and two
+        symbols per path over $\F_2$ (all pairs of key subspaces), none lies beyond
+        the line of Theorem~\ref{thm:tiers}, while points on it exist, a mixed one
+        included; these searches take independent path symbols, a threshold leak
+        structure and no silenced path. Chain: all
         15625 coin choices of a two-epoch instance, and a rank test of 2304
         combinations of parameters and burst patterns in which the protected keys are
         jointly uniform and the others are determined by the view
@@ -1114,28 +1152,29 @@ python3 hndl/check/secrecy_exhaustive.py     SECRECY CHECKS PASSED
 python3 hndl/check/allocation_game.py        ALLOCATION CHECKS PASSED
 python3 hndl/test_hndl.py                    ALL TESTS PASSED
 .venv/bin/python hndl/check/sizes_oqs.py     SIZES MATCH liboqs 0.16.0
-lean hndl/lean/Hndl.lean                     11 axiom lines, no sorryAx
+lean hndl/lean/Hndl.lean                     12 axiom lines, no sorryAx
 \end{verbatim}
 
 \section{Formal verification (Lean 4)}\label{sec:lean}
 
 The file \texttt{hndl/lean/Hndl.lean} checks the arithmetic skeleton of this note
-with Lean 4.36.0, without Mathlib: eleven theorems, no \texttt{sorryAx}, and no axioms
+with Lean 4.36.0, without Mathlib: twelve theorems, no \texttt{sorryAx}, and no axioms
 beyond \texttt{propext} and \texttt{Quot.sound}.
 \begin{itemize}
-  \item \texttt{everlasting\_floor}, \texttt{dividend},
-        \texttt{no\_dividend\_when\_all\_break}: the three parts of
-        Corollary~\ref{cor:hndl}.
+  \item \texttt{no\_dividend\_when\_all\_break}, \texttt{recording\_irrelevant},
+        \texttt{dividend}: parts (a), (b) and (c) of Corollary~\ref{cor:hndl};
+        \texttt{everlasting\_floor}: the everlasting capacity never exceeds the
+        capacity.
   \item \texttt{used\_symbols\_safe}, \texttt{relations\_known}: the counts of
         Proposition~\ref{prop:graded}(b).
   \item \texttt{tight\_bound}: the bound of \cite{Fluid04} follows from
         Theorem~\ref{thm:burst}(i).
-  \item \texttt{later\_terms\_average\_less}, \texttt{tier\_line}: the last step of
-        Theorem~\ref{thm:tiers}, with the two entropy inequalities of its proof as
-        hypotheses.
+  \item \texttt{later\_terms\_average\_less}, \texttt{tier\_line}: the averaging step
+        of Theorem~\ref{thm:tiers} for natural numbers, with the two entropy
+        inequalities of its proof as hypotheses.
 \end{itemize}
-The secrecy of the ramp scheme, the duality arguments of §\ref{sec:alloc} and the
-entropy steps of the converses are not formalised.
+The secrecy of the ramp scheme, the duality arguments of §\ref{sec:alloc}, the entropy
+steps of the converses and the averaging step for real values are not formalised.
 
 \section{Limits and open problems}\label{sec:limits}
 

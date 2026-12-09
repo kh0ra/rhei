@@ -1,4 +1,4 @@
-# Harvest now, decrypt later v0.2: everlasting key capacity
+# Harvest now, decrypt later v0.2.1: everlasting key capacity
 
 RESEARCH CODE; not for production use (not constant time, no side-channel protection).
 
@@ -31,7 +31,7 @@ not needed).
 | `python3 hndl/check/allocation_game.py` | ALLOCATION CHECKS PASSED |
 | `python3 hndl/test_hndl.py` | ALL TESTS PASSED |
 | `.venv/bin/python hndl/check/sizes_oqs.py` | SIZES MATCH liboqs 0.16.0: 5 families (needs liboqs, see `../rhei/README.md`) |
-| `lean hndl/lean/Hndl.lean` | eleven axiom lines, no sorryAx |
+| `lean hndl/lean/Hndl.lean` | twelve axiom lines, no sorryAx |
 
 ## Main results
 
@@ -55,7 +55,7 @@ not needed).
    lifetime `L` except with probability `P[Poisson(rate * L) > d]`.
 7. Extensions: hybrid components (a family falls only when several discoveries meet),
    the price of a key symbol in bytes (15689 bytes per epoch at depth 1 with sntrup761
-   and HQC-3, against 286850 with one path per family), and an example in which no
+   and HQC-3, against 286850.5 with one path per family), and an example in which no
    allocation is optimal at every depth.
 
 ## Limits
@@ -63,5 +63,6 @@ not needed).
 The recording budget counts whole symbols, not arbitrary functions of the traffic; the
 kill sets and the arrival rate of discoveries are assumptions; `best_allocation` is a
 brute-force search meant for small portfolios. See the last section of the paper.
-Version 0.1.1 corrected four findings of an independent review of version 0.1; they
-are listed in the release notes of the paper.
+Two independent reviews led to six corrections (versions 0.1.1 and 0.2.1); they are
+listed in the release notes of the paper. Discovery names must be strings or integers:
+a tuple or set inside a kill set is read as a clause.
