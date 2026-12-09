@@ -251,6 +251,8 @@ def check_pair(n, p, rng):
         remainder = reduce_monic(s, f1)
         quotient = exact_division([u - v for u, v in zip(s, remainder + [0] * p)], f1)
         assert len(quotient) == p and max(abs(c) for c in quotient) <= 2
+        assert quotient == [s[n + j] - s[2 * n + j] if j < p - n else s[n + j] for j in range(p)]
+        assert [quotient[j] + remainder[j] for j in range(n)] == list(s[:n])
         assert quotients.setdefault(s[n:], tuple(quotient)) == tuple(quotient)
     assert len(set(quotients.values())) == len(quotients) == 3 ** p
     total_bits = size * math.log2(3)
@@ -285,6 +287,16 @@ def check_pair(n, p, rng):
         fresh = multiply(a2, [c % q for c in f1], f2, q)
         assert shifted == [(u + v) % q for u, v in zip(multiply(fresh, [c % q for c in quotient], f2, q),
                                                        reduce_monic(e, f2, q))]
+        a1, b1 = project(a)[0], project(b)[0]
+        error_first = reduce_monic(e, f1)
+        assert [c % q for c in error_first] == [(u - v) % q for u, v in
+                                                zip(b1, multiply(a1, [c % q for c in first], f1, q))]
+        error_quotient = exact_division([u - v for u, v in zip(e, error_first + [0] * p)], f1)
+        assert max(abs(c) for c in error_quotient) <= 2
+        residual = [(u + v) % q for u, v in zip(multiply(a2, [c % q for c in quotient], f2, q),
+                                                [c % q for c in error_quotient])]
+        assert [(u - v) % q for u, v in zip(shifted, [c % q for c in error_first] + [0] * (p - n))] == \
+            multiply([c % q for c in f1], residual, f2, q)
         samples += 1
 
     unique = 0
@@ -361,7 +373,7 @@ def check_mixed(rng):
             if equations else None
         recovered += solution == [s[j] % q for j in support]
 
-    independent = single = single_without_error = 0
+    independent = single = single_without_error = by_signs = 0
     for _ in range(200):
         bits = [int(rng.random() < 0.4) for _ in range(size)]
         small = [rng.choice(TERNARY) for _ in range(size)]
@@ -378,6 +390,19 @@ def check_mixed(rng):
                 single += alone == [c % q for c in small]
                 single_without_error += not any(e)
                 assert (alone is not None) <= (not any(e))
+                columns = [multiply([c % q for c in a], monomial, lattice, q) for monomial in monomials]
+                rows = [[columns[j][k] for j in range(size)] for k in range(size)]
+                places = [k for k in range(size) if error_support[k]]
+                candidates = []
+                for signs in itertools.product((1, -1), repeat=len(places)):
+                    guess = [0] * size
+                    for k, sign in zip(places, signs):
+                        guess[k] = sign
+                    found = solve_mod(rows, [(u - v) % q for u, v in zip(b, guess)], q)
+                    if found is not None and all(c in (0, 1, q - 1) for c in found):
+                        candidates.append(found)
+                assert len(candidates) <= 2 ** len(places)
+                by_signs += candidates == [[c % q for c in small]]
         solution = solve_mod([row for row, _ in equations], [value for _, value in equations], q) if equations else None
         independent += solution == [c % q for c in small]
     print(f"mixed characteristic, modulus {modulus}, degree {size}: {checked} sparse ternary samples reduce modulo 2 "
@@ -386,9 +411,18 @@ def check_mixed(rng):
     print(f"  once the code side is solved, the support of the error is known and the clean coordinates are exact "
           f"linear equations: one sample gives the whole secret in {recovered}/{checked} trials; with a secret "
           f"whose two sides are independent and a common error, two samples give the lattice side in "
-          f"{independent}/200 trials, and one sample gives it in {single}/200, only when the error is zero "
-          f"({single_without_error} trials)")
-    return checked, recovered, independent, single, single_without_error
+          f"{independent}/200 trials; one sample gives it from the error-free equations alone in {single}/200, "
+          f"only when the error is zero ({single_without_error} trials), and in {by_signs}/200 when the signs of "
+          f"the error on its known support are tried and the ternary candidate is kept")
+    return checked, recovered, independent, single, single_without_error, by_signs
+
+
+def hidden_bits(n, p):
+    pair = sum(math.log2(3 - abs(a - b)) for a in TERNARY for b in TERNARY) / 9
+    triple = sum(math.log2(sum(1 for u in range(-2, 3) for v in range(-2, 3)
+                               if a + u in TERNARY and b + u + v in TERNARY and c + v in TERNARY))
+                 for a in TERNARY for b in TERNARY for c in TERNARY) / 27
+    return (2 * n - p) * pair + (p - n) * triple
 
 
 def check_resultants():
@@ -397,10 +431,17 @@ def check_resultants():
     assert all(value > 1 for value in values.values())
     large = log2_resultant(512, 761)
     assert large < 512 * math.log2(3)
-    print(f"resultants: for all {len(values)} pairs of exponents with n up to 64 the resultant exceeds 1 in absolute "
-          f"value; the smallest is {round(2 ** values[smallest])} at {smallest}; for (512, 761) it has "
-          f"{large:.1f} bits, below the bound of {512 * math.log2(3):.1f}")
-    return len(values), round(2 ** values[smallest]), smallest, round(large, 1)
+    assert round(log2_resultant(4, 6), 6) == 0
+    hidden = hidden_bits(512, 761)
+    assert (round(hidden_bits(4, 5), 2), round(hidden_bits(4, 7), 2)) == (5.15, 7.66)
+    print(f"resultants: for all {len(values)} pairs of exponents with n up to 64 the product exceeds 2 in floating "
+          f"point; the smallest is {round(2 ** values[smallest])} at {smallest}; for (512, 761) it has "
+          f"{large:.1f} bits, below the bound of {512 * math.log2(3):.1f}; for the even exponent pair (4, 6) "
+          f"it is 1")
+    print(f"entropy left by the first projection of a uniform ternary secret, from the chain formula: "
+          f"{hidden:.1f} of {1273 * math.log2(3):.1f} bits for (512, 761); a uniform ternary polynomial of "
+          f"degree below 761 has {761 * math.log2(3):.1f}")
+    return len(values), round(2 ** values[smallest]), smallest, round(large, 1), round(hidden, 1)
 
 
 def main():
@@ -411,8 +452,8 @@ def main():
 
 
 EXPECTED = [(89, 19683, 189, 41, 5.15, 2.85, 60, 6.26, 17, 4.09),
-            (641, 177147, 1029, 41, 7.66, 2.85, 60, 6.92, 9, 3.17), (200, 198, 200, 49, 50),
-            (30, 5, (2, 3), 240.1)]
+            (641, 177147, 1029, 41, 7.66, 2.85, 60, 6.92, 9, 3.17), (200, 198, 200, 49, 50, 198),
+            (30, 5, (2, 3), 240.1, 810.8)]
 
 if __name__ == "__main__":
     main()
