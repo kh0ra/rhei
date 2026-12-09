@@ -155,6 +155,9 @@ struct Slot {
 }
 
 fn for_each_subset(len: usize, k: usize, mut visit: impl FnMut(&[usize]) -> Result<(), Error>) -> Result<(), Error> {
+    if len < k {
+        return Ok(());
+    }
     let mut subset: Vec<usize> = (0..k).collect();
     loop {
         visit(&subset)?;
@@ -209,9 +212,9 @@ pub fn encaps<P: AsRef<[u8]>>(
     let mut parts = Vec::with_capacity(comps.len());
     for (i, ((comp, pk), share)) in comps.iter().zip(pks).zip(&shares).enumerate() {
         let (shared, c) = comp.encaps(pk.as_ref())?;
-        let mut body = **share;
+        let mut body = Zeroizing::new(**share);
         mask(&mut body, &[Bytes(b"rhei-share"), Int(x), Int(i as u64), Int(k as u64), Int(n.into()), Bytes(&shared)]);
-        parts.push(Part { c, body });
+        parts.push(Part { c, body: *body });
     }
     let h = bind(x, k, &parts);
     let key = SharedKey::derive(&[Bytes(b"rhei-key"), Bytes(&*secret), Bytes(&h)]);
@@ -286,9 +289,9 @@ fn cca_ciphertext<P: AsRef<[u8]>>(
     for (i, ((comp, pk), share)) in comps.iter().zip(pks).zip(&shares).enumerate() {
         let mut coins = ShakeStream::new(&[Bytes(b"rhei-cca-coins"), Bytes(context), Bytes(m), Int(i as u64)]);
         let (shared, c) = comp.encaps_derand(pk.as_ref(), &mut |out: &mut [u8]| coins.read(out))?;
-        let mut body = **share;
+        let mut body = Zeroizing::new(**share);
         mask(&mut body, &[Bytes(b"rhei-cca-share"), Bytes(context), Int(i as u64), Bytes(&c), Bytes(&shared)]);
-        parts.push(Part { c, body });
+        parts.push(Part { c, body: *body });
     }
     let mut check = [0u8; 32];
     shake(&[Bytes(b"rhei-cca-check"), Bytes(context), Bytes(m)], &mut check);
@@ -394,6 +397,19 @@ mod tests {
             .unwrap();
             let binomial = (0..k).fold(1, |acc, i| acc * (len - i) / (i + 1));
             assert_eq!(count, binomial, "C({len}, {k})");
+        }
+    }
+
+    #[test]
+    fn no_subset_is_visited_when_there_are_fewer_indices_than_k() {
+        for (len, k) in [(0, 1), (2, 3), (4, usize::MAX)] {
+            let mut visited = 0;
+            for_each_subset(len, k, |_| {
+                visited += 1;
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(visited, 0, "C({len}, {k})");
         }
     }
 

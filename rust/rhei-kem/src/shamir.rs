@@ -24,7 +24,8 @@ pub fn gf_inv(a: u8) -> u8 {
 pub fn split(secret: &[u8; 32], coefficients: &[Share], n: u8) -> Vec<Share> {
     (1..=n)
         .map(|x| {
-            let mut share = Zeroizing::new(*secret);
+            let mut share = Zeroizing::new([0u8; 32]);
+            share.copy_from_slice(secret);
             let mut power = 1u8;
             for coefficient in coefficients {
                 power = gf_mul(power, x);
