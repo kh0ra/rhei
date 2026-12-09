@@ -54,7 +54,7 @@
 \title{Fluid Layered Key Establishment\\[4pt]
 \large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
 \author{Baturalp Güvenç}
-\date{Version 0.4 \,---\, 4 December 2026\\[2pt]
+\date{Version 0.4.1, 9 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use.}
 
 \begin{document}
@@ -85,6 +85,34 @@ listed separately in §\ref{sec:limits}.
 % =====================================================================
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.4 $\to$ v0.4.1}
+
+\paragraph{Correction 7 (Lean statements).} \texttt{Fluid.lean} was compiled for the
+first time (Lean~4.36.0) and produced 24 errors. The root cause was operator
+precedence: in Lean~4 the \texttt{\textasciicircum\textasciicircum{}} operator binds more loosely than equality.
+Ten statements written without parentheses were therefore parsed differently from
+what was intended:
+\begin{center}
+\texttt{(x \textasciicircum\textasciicircum{} y) \textasciicircum\textasciicircum{} y = x}\quad meant, to Lean,\quad \texttt{(x \textasciicircum\textasciicircum{} y) \textasciicircum\textasciicircum{} (y = x)}.
+\end{center}
+Three of them (\texttt{xor\_cancel}, \texttt{xor\_surj}, \texttt{key\_surj}) were
+proved without error under this wrong reading, so the compiled theorem did not say
+what the paper says. The ten statements were parenthesised, and the $\exists!$
+notation in \texttt{key\_unique\_preimage} (not available without Mathlib) was
+written out as explicit existence and uniqueness. The statements of the general
+theorems (\texttt{rstate\_closed}, \texttt{kchain\_closed}, \texttt{flip\_terms},
+\texttt{key\_hit}, \texttt{key\_miss}, \texttt{rstate\_flip}) were parenthesised
+from the start and did not change; no theorem or proof in this document is
+affected. Lesson: the Python mirror tests the intended statement; only the compiler
+shows the statement Lean actually parsed.
+
+\paragraph{Lean compiled.} After the correction the file compiles with no errors and
+no warnings, and the axiom report contains no \texttt{sorryAx} (§\ref{sec:lean}).
+
+\paragraph{ML-KEM cross-test.} \texttt{mlkem.py} interoperates with the independent
+implementation kyber-py~1.2.0 in both directions on all three parameter sets
+(25/25 each), and keys generated from the same seeds are byte-identical (25/25).
 
 \subsection*{v0.3 $\to$ v0.4}
 
@@ -175,7 +203,7 @@ physical assumptions (source isolation, unrecorded paths).
 \status{Proved}: a full proof is in this document.
 \status{Known}: a published result, with reference.
 \status{Tested}: checked by enumeration or simulation at small parameters.
-\status{Lean}: a Lean~4 source exists (build status in §\ref{sec:lean}).
+\status{Lean}: a Lean~4 source exists and compiles (§\ref{sec:lean}).
 \status{Assumption}: taken as given.
 \status{Open}: unsolved.
 
@@ -1179,13 +1207,16 @@ Lean & Counterpart in this document & Scope \\
 \end{tabular}
 \end{center}
 
-\paragraph{Status.} The source is written but \emph{not compiled}, because the
-environment in which this work was done did not allow running the Lean binary.
-Every statement was tested in 754\,000 cases against a Python mirror that
-reproduces Lean's truncated \texttt{Nat} subtraction exactly; the hypotheses were
-also shown to be necessary (for example, without $c<e$ the closed form fails). The
-only remaining step is building with \texttt{lean Fluid.lean}. There is no
-\texttt{sorry}.
+\paragraph{Status.} \texttt{Fluid.lean} \emph{compiles} with Lean~4.36.0
+(9~December~2026): no errors, no warnings, no \texttt{sorry}. The axiom report at
+the end of the file (\texttt{\#print axioms}) contains no \texttt{sorryAx}. The XOR,
+\texttt{bigxor} and one-bit uniformity theorems use no axioms; the general theorems
+use only Lean's three standard axioms (\texttt{propext}, \texttt{Classical.choice},
+\texttt{Quot.sound}). The first build exposed a statement error (Correction~7,
+Release notes). The statements of the general theorems were also tested in
+754\,000 cases against a Python mirror that reproduces Lean's truncated
+\texttt{Nat} subtraction exactly; the hypotheses were shown to be necessary (for
+example, without $c<e$ the closed form fails).
 
 \paragraph{Outside Lean's scope.} Measure preservation and the definition of the
 view (modelling), the physical assumptions, and the computational reductions (which
@@ -1228,8 +1259,7 @@ cannot be closed in principle or are outside this work.
         computational.
   \item \textbf{Universal composability.} Long-term UC security \cite{MQU10} is not
         proved.
-  \item The \textbf{Lean build} and \textbf{external peer review} have not yet been
-        done.
+  \item \textbf{External peer review} has not yet been done.
 \end{enumerate}
 
 % =====================================================================

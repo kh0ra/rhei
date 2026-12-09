@@ -65,7 +65,7 @@
 \title{Akışkan Katmanlı Anahtar Kurulumu\\[4pt]
 \large Ayrışımlı varsayımlar altında kalıcı gizlilik:\\ model, teoremler ve protokol}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.4 \,---\, 4 Aralık 2026\\[2pt]
+\date{Sürüm 0.4.1, 9 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.}
 
 \begin{document}
@@ -96,6 +96,32 @@ listelenmiştir.
 % =====================================================================
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.4 $\to$ v0.4.1}
+
+\paragraph{Düzeltme 7 (Lean ifadeleri).} \texttt{Fluid.lean} ilk kez derlendi
+(Lean~4.36.0) ve 24 hata verdi. Kök neden bir öncelik hatasıydı: Lean~4'te
+\texttt{\textasciicircum\textasciicircum{}} işleci eşitlik işaretinden gevşek bağlanır. Parantezsiz yazılmış on
+ifade bu yüzden amaçlanandan farklı ayrışıyordu:
+\begin{center}
+\texttt{(x \textasciicircum\textasciicircum{} y) \textasciicircum\textasciicircum{} y = x}\quad Lean için\quad \texttt{(x \textasciicircum\textasciicircum{} y) \textasciicircum\textasciicircum{} (y = x)}
+\end{center}
+demekti. Üçü (\texttt{xor\_cancel}, \texttt{xor\_surj}, \texttt{key\_surj}) bu yanlış
+anlamla hatasız kanıtlanıyordu; yani derlenen teorem kâğıttaki önermeyi söylemiyordu.
+On ifade parantezlendi; \texttt{key\_unique\_preimage} içindeki $\exists!$ gösterimi
+(Mathlib olmadan yoktur) açık ``var ve tek'' biçimine çevrildi. Genel teoremlerin
+(\texttt{rstate\_closed}, \texttt{kchain\_closed}, \texttt{flip\_terms},
+\texttt{key\_hit}, \texttt{key\_miss}, \texttt{rstate\_flip}) ifadeleri baştan
+parantezliydi ve değişmedi; bu belgedeki hiçbir teoremin ifadesi ya da kanıtı
+etkilenmedi. Ders: Python aynası amaçlanan önermeyi sınar; Lean'in gerçekte
+ayrıştırdığı önermeyi yalnızca derleyici gösterir.
+
+\paragraph{Lean derlendi.} Düzeltmeden sonra dosya hata ve uyarı vermeden derleniyor;
+aksiyom dökümünde \texttt{sorryAx} yok (§\ref{sec:lean}).
+
+\paragraph{ML-KEM çapraz sınaması.} \texttt{mlkem.py}, bağımsız bir uygulama olan
+kyber-py~1.2.0 ile üç parametre kümesinde iki yönde 25/25 uyumlu çıktı; aynı tohumdan
+üretilen anahtarlar bayt bayt aynıdır (25/25).
 
 \subsection*{v0.3 $\to$ v0.4}
 
@@ -184,7 +210,7 @@ uygulama güvenliği (yan kanallar, hatalı kod); fiziksel varsayımların doğr
 \status{Kanıtlı}: tam kanıtı bu belgededir.
 \status{Bilinen}: yayımlanmış ve kaynağı verilmiş sonuçtur.
 \status{Sınandı}: küçük parametrelerde sayarak ya da simülasyonla denetlenmiştir.
-\status{Lean}: Lean~4 kaynağı yazılmıştır (derleme durumu §\ref{sec:lean}).
+\status{Lean}: Lean~4 kaynağı vardır ve derlenmiştir (§\ref{sec:lean}).
 \status{Varsayım}: kabul edilir.
 \status{Açık}: çözülmemiştir.
 
@@ -1165,12 +1191,16 @@ Lean & Belgedeki karşılığı & Kapsam \\
 \end{tabular}
 \end{center}
 
-\paragraph{Durum.} Kaynak yazıldı, ancak bu çalışmanın yapıldığı ortam Lean
-ikilisini çalıştırmaya izin vermediği için \emph{derlenmedi}. Her ifade, Lean'in
-\texttt{Nat} kesik çıkarmasıyla birebir aynı Python aynasıyla 754\,000 durumda
-sınandı; hipotezlerin gerekli olduğu da gösterildi (örneğin $c<e$ olmadan kapalı
-form bozulur). Kalan tek adım \texttt{lean Fluid.lean} ile derlemedir.
-\texttt{sorry} yoktur.
+\paragraph{Durum.} \texttt{Fluid.lean}, Lean~4.36.0 ile \emph{derlendi}
+(9~Aralık~2026): hata ve uyarı yoktur, \texttt{sorry} yoktur. Dosyanın sonundaki
+aksiyom dökümünde (\texttt{\#print axioms}) \texttt{sorryAx} görünmez. XOR,
+\texttt{bigxor} ve tek bitlik tekdüzelik teoremleri hiçbir aksiyom kullanmaz; genel
+teoremler yalnızca Lean'in standart üç aksiyomunu kullanır (\texttt{propext},
+\texttt{Classical.choice}, \texttt{Quot.sound}). İlk derleme bir ifade hatasını
+ortaya çıkardı (Düzeltme~7, Sürüm notları). Genel teoremlerin ifadeleri ayrıca
+Lean'in \texttt{Nat} kesik çıkarmasıyla birebir aynı Python aynasıyla 754\,000
+durumda sınandı; hipotezlerin gerekli olduğu da gösterildi (örneğin $c<e$ olmadan
+kapalı form bozulur).
 
 \paragraph{Lean'in kapsamı dışında kalan.} Ölçü koruma ve görüşün tanımı (modelleme),
 fiziksel varsayımlar, hesaplamalı indirgemeler (bunlar için VCVio gibi oyun tabanlı
@@ -1212,7 +1242,7 @@ kapanamaz ya da bu çalışmanın dışındadır.
         hesaplamalıya düşer.
   \item \textbf{Evrensel bileşebilirlik.} Uzun dönem UC güvenliği \cite{MQU10}
         kanıtlanmamıştır.
-  \item \textbf{Lean derlemesi} ve \textbf{dış hakem incelemesi} henüz yapılmadı.
+  \item \textbf{Dış hakem incelemesi} henüz yapılmadı.
 \end{enumerate}
 
 % =====================================================================
