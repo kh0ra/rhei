@@ -446,7 +446,8 @@ kullanılmadan bırakılabilir. Önek özelliği, rampa şemalarının güçlü 
 bir kümeye sızmaz.
 \end{remark}
 
-\begin{proposition}[Farklı ömürlü anahtarlar]\label{prop:tiers}\status{Kanıtlı}
+\begin{proposition}[Farklı ömürlü anahtarlar]\label{prop:tiers}
+\status{Kanıtlı; küçük durumlarda Sınandı}
 Yol başına $w$ simgeli bir epok, $E$ simgelik bir kalıcı anahtar ve $V$ simgelik bir
 getiri anahtarı çıkarsın; öyle ki (1)~iki anahtar birlikte, $d$ derinlikli saldırganın
 her sızıntı kümesi verildiğinde tekdüze olsun ve (2)~kalıcı anahtar, sızan herhangi
@@ -856,7 +857,9 @@ kullanılmamalıdır.
         sınaması; korunan anahtarlar birlikte tekdüzedir, ötekiler görüşle belirlenir
         (Teorem~\ref{thm:burst}(ii)). Akış: üreteç matrisin 211 öneki en büyük
         uzaklıkla ayrılabilir ve nedenseldir; bir örnek tümüyle sayılmıştır
-        (Teorem~\ref{thm:stream}(ii)).
+        (Teorem~\ref{thm:stream}(ii)). Katmanlar: $\F_2$ ve $\F_3$ üzerinde üç ve dört
+        yolla, yol başına tek simgeli hiçbir doğrusal şema ayrı paylaştırmaların
+        ulaştığı doğrunun ötesinde değildir (Önerme~\ref{prop:tiers}).
   \item \texttt{check/allocation\_game.py}. En çok dört aileli ve üç keşifli 2837
         öldürücü küme yapılandırmasının hepsi ve 300 rastgele daha büyük
         yapılandırma. Hepsinde her doğrusal programın en iyi değeri ikilinin olurlu
@@ -868,8 +871,8 @@ kullanılmamalıdır.
   \item \texttt{test\_hndl.py}. Yedi senaryo; biri aşağıdaki zaman çizgisidir.
 \end{itemize}
 Sınanmayan, yalnızca kanıtlı olanlar: Teorem~\ref{thm:burst} ve~\ref{thm:stream} ters
-yönleri, Önerme~\ref{prop:real}, Önerme~\ref{prop:tiers} ve
-Teorem~\ref{thm:alloc}(e).
+yönleri, Önerme~\ref{prop:tiers} ters yönünün bu küçük durumların ötesi,
+Önerme~\ref{prop:real} ve Teorem~\ref{thm:alloc}(e).
 
 \paragraph{Zaman çizgisi.} On iki yol, $s=2$, $r=9$, Rhei portföyü, 600 epok. ``Modül
 ya da devirli yapı'' 150.~epokta, ``yarı devirli kod'' 420.~epokta duyurulur; saldırgan
@@ -953,6 +956,7 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
   \item \textbf{Katmanlar.} \status{Açık} Önerme~\ref{prop:tiers}, ayrı
         paylaştırmaların ulaştığı $E/\Cinf+V/C_{r,d}(a)\le w$ ile
         $E+V\le w\,C_{r,d}(a)$ sınırı arasında bir boşluk bırakır.
+        §\ref{sec:proto} küçük durumlarında hiçbir şey ilkinin ötesinde değildir.
   \item \textbf{Hesaplamalı model.} Önerme~\ref{prop:real}, \cite{Fluid04} oyun
         temelli modelini devralır; evrensel birleştirilebilirlik ya da \cite{MQU10}
         anlamında uzun dönem güvenlik iddiası yoktur.

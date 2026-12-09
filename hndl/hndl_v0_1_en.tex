@@ -449,7 +449,8 @@ announced. The prefix property is a weak form of the strong security of ramp sch
 \cite{Yam86,IY06}, in which no part of the secret leaks to an unqualified set.
 \end{remark}
 
-\begin{proposition}[Keys with different lifetimes]\label{prop:tiers}\status{Proved}
+\begin{proposition}[Keys with different lifetimes]\label{prop:tiers}
+\status{Proved; small cases Tested}
 Let an epoch with $w$ symbols per path output an everlasting key of $E$ symbols and a
 dividend key of $V$ symbols such that (1)~both keys together are uniform given any
 leak set of the adversary of depth $d$, and (2)~the everlasting key is uniform given
@@ -858,7 +859,10 @@ code: it is not constant time and must not be used in production.
         burst patterns in which the protected keys are jointly uniform and the others
         are determined by the view (Theorem~\ref{thm:burst}(ii)). Streaming: 211
         prefixes of the generator matrix are maximum distance separable and causal,
-        and one instance is enumerated in full (Theorem~\ref{thm:stream}(ii)).
+        and one instance is enumerated in full (Theorem~\ref{thm:stream}(ii)). Tiers: with
+        three and four paths over $\F_2$ and $\F_3$, no linear scheme with one symbol
+        per path lies beyond the line that separate sharings achieve
+        (Proposition~\ref{prop:tiers}).
   \item \texttt{check/allocation\_game.py}. All 2837 kill-set configurations with at
         most four families and three discoveries, and 300 random larger ones. On all
         of them the optimum of every linear program is confirmed by a feasible
@@ -870,8 +874,8 @@ code: it is not constant time and must not be used in production.
   \item \texttt{test\_hndl.py}. Seven scenarios, among them the timeline below.
 \end{itemize}
 Not tested, only proved: the converses of Theorems~\ref{thm:burst}
-and~\ref{thm:stream}, Proposition~\ref{prop:real}, Proposition~\ref{prop:tiers} and
-Theorem~\ref{thm:alloc}(e).
+and~\ref{thm:stream}, the converse of Proposition~\ref{prop:tiers} beyond those small
+cases, Proposition~\ref{prop:real} and Theorem~\ref{thm:alloc}(e).
 
 \paragraph{Timeline.} Twelve paths, $s=2$, $r=9$, the portfolio of Rhei, 600 epochs.
 ``Module or cyclic structure'' is announced at epoch 150 and ``quasi-cyclic code'' at
@@ -957,7 +961,8 @@ python3 hndl/test_hndl.py                   ALL TESTS PASSED
         allocation always exists.
   \item \textbf{Tiers.} \status{Open} Proposition~\ref{prop:tiers} leaves a gap
         between what separate sharings achieve, $E/\Cinf+V/C_{r,d}(a)\le w$, and the
-        bound $E+V\le w\,C_{r,d}(a)$.
+        bound $E+V\le w\,C_{r,d}(a)$. In the small cases of §\ref{sec:proto} nothing
+        lies beyond the first.
   \item \textbf{Computational model.} Proposition~\ref{prop:real} inherits the
         game-based model of \cite{Fluid04}; no claim is made about universal
         composability or long-term security in the sense of \cite{MQU10}.
