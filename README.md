@@ -77,3 +77,17 @@ started by hand.
 | `hndl/hndl.py`, `hndl/test_hndl.py` | Model code of the harvest note and its scenarios |
 | `hndl/check/`, `hndl/lean/` | Exhaustive secrecy and allocation checks; Lean 4 arithmetic core |
 | `rust/rhei-kem/` | The Rust crate with its tests and interoperability tools |
+
+## License
+
+Copyright 2026 Baturalp Güvenç.
+
+The code in this repository (Python, Rust, Lean, the Tamarin model and the build files)
+is licensed under the Apache License, Version 2.0; see `LICENSE`.
+
+The papers, that is the `.tex` sources and the `.pdf` files in `fluid/`, `rhei/`,
+`hndl/` and `dualring/`, are licensed under Creative Commons Attribution 4.0
+International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+
+The official test vectors under `fluid/check/acvp/` are third-party material and are
+not covered by these licenses.
