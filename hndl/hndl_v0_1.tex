@@ -1,0 +1,847 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\AtBeginDocument{%
+  \renewcommand{\contentsname}{İçindekiler}%
+  \renewcommand{\abstractname}{Özet}%
+  \renewcommand{\refname}{Kaynakça}%
+  \renewcommand{\proofname}{Kanıt}%
+  \renewcommand{\tablename}{Çizelge}%
+}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Teorem}[section]
+\newtheorem{lemma}[theorem]{Önsav}
+\newtheorem{proposition}[theorem]{Önerme}
+\newtheorem{corollary}[theorem]{Sonuç}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Tanım}
+\newtheorem{assumption}[theorem]{Varsayım}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Not}
+
+\newcommand{\status}[1]{\textsf{\small[#1]}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\hit}{\mathrm{vur}}
+\newcommand{\cov}{\mathrm{kap}}
+\newcommand{\tauf}{\tau_{\mathrm{f}}}
+\newcommand{\Cinf}{C_{\infty}}
+\newcommand{\Pois}{\mathrm{Pois}}
+\newcommand{\sezgi}{\par\smallskip\noindent\emph{Sezgi.}\ }
+
+\setlist{itemsep=2pt,topsep=4pt}
+\emergencystretch=2em
+
+\title{Kaydet-sonra-kır\\[4pt]\large Kayıt bütçesi ve zamanla kırılan aileler
+altında\\ kalıcı anahtar kapasitesi}
+\author{Baturalp Güvenç}
+\date{Sürüm 0.1, 9 Aralık 2026\\[2pt]
+\small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Bugünün anahtar değişimini kıramayan bir saldırgan onu yine de kaydedip
+bekleyebilir. Bu saldırganı, çok yollu anahtar kurulumu (Fluid) ve anahtar kapsülleme
+düzeneklerinin eşikli birleşimi (Rhei) için iki bütçeyle modelliyoruz: bir epokun $n$
+yolundan en çok $r$ tanesini kaydeder ve zaman içinde en çok $d$ kriptanaliz keşfi
+edinir; her keşif, öldürücü kümesi o keşfi içeren bütün aileleri kırar. Bir yol ancak
+hem kaydedilmiş \emph{hem de} ailesi kırılmışsa sızar. Altı sonuç veriyoruz. (1)~En
+kötü durumda sızan yol sayısı $\min(r,\cov_d(a))$ olur ve $s$ yolu susturulan bir
+epokun kusursuz gizli anahtar kapasitesi $n-s-\min(r,\cov_d(a))$ simgedir; bunun
+$n-s-r$ kadarı kalıcıdır, gerisi keşifler $d$'yi aşana kadar yaşar. (2)~Tek bir iletim
+\emph{kademeli} anahtarlar verir: her anahtar simgesinin kendi dayanma derinliği
+vardır; tasarım derinliği epokun değil simgenin özelliğidir. (3)~Yolları ailelere
+bağlamak sıfır toplamlı bir oyundur; tek keşif için değeri $1/\tauf$ olur; burada
+$\tauf$ öldürücü kümelerin kesirli vurma sayısıdır. Aile başına bir pay en iyi dağıtım
+değildir: Rhei portföyünde tek keşfe yolların üçte biri yerine yarısını kaptırır.
+(4)~Art arda $c$ kayıp epoka dayanmanın bedeli hızda $c+1$ çarpanıdır,
+$\ell(c+1)+s+\lambda\le n$; Fluid'in zinciri bu sınıra ulaşır. (5)~Toplam $M$ simgelik
+kayıt bütçesi altında, $t$ simge iletildikten sonra tam $t-M$ kalıcı anahtar simgesi
+vardır; bu, her $t$ için aynı anda, nedensel bir Reed-Solomon yapısıyla elde edilir.
+(6)~Keşifler $\rho$ hızlı bir Poisson süreci olarak gelirse, $d$ derinliğinde korunan
+bir simge $L$ ömrünü, olasılığı en çok $\Pr[\Pois(\rho L)>d]$ olan bir olay dışında
+tamamlar. Kullanılan araçlar bilinir (II.~tür dinleme kanalı, rampa şemaları, doğrusal
+programlama ikiliği); bu notun eklediği, modelin kendisi ile Fluid ve Rhei için
+sonuçlarıdır. Her ifade küçük parametrelerde tüketici ya da sayısal olarak
+sınanmıştır (§\ref{sec:proto}).
+\end{abstract}
+
+\tableofcontents
+
+\section*{Sürüm notları}
+\addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.1}
+İlk sürüm. Rhei~v0.2'nin \cite{Rhei02} ``Kaydedilen metinler'' açık problemini
+yanıtlar: kayıt bütçesi ve zamanla kırılan aileler altında uzun dönem gizliliğin
+nicel modeli.
+
+\section{Kapsam ve iddia düzeyi}\label{sec:scope}
+
+\paragraph{Ne modelleniyor.} Konu Fluid'in \cite{Fluid04} kanal katmanıdır: her epokta
+iki taraf $n$ yol üzerinden pay gönderir ve her yol bir ailenin anahtar kapsülleme
+düzeneğiyle korunur. Saldırgan ``kaydet-sonra-kır'' deyiminin anlattığı saldırgandır:
+bugün okuyamadığı trafiği kaydeder, aile düştüğünde okur. Kayıt bir bütçeyle
+sınırlıdır; kırılmalar ise \cite{Fluid04,Rhei02} öldürücü kümeleri üzerinden
+\emph{keşif} sayısıyla ölçülür.
+
+\paragraph{İddia düzeyi.} Bütün gizlilik ifadeleri \cite{Fluid04} ideal kanal
+modelinde kanıtlanır: sızmayan bir yol saldırgana yalnızca taşıdığı şeyin uzunluğunu
+gösterir. Bu modelde gizlilik kusursuzdur. Önerme~\ref{prop:real} ifadeleri
+\cite{Fluid04} indirgemeleriyle gerçek bileşenlere taşır. Her ifade bir durum etiketi
+taşır: \status{Kanıtlı}, \status{Bilinen}, \status{Sınandı}, \status{Varsayım},
+\status{Açık}.
+
+\paragraph{Ne iddia edilmiyor.}
+\begin{itemize}
+  \item Kayıt bütçesi, \cite{Fluid04} içindeki $O$ kümesi gibi, bütün (yol, epok)
+        birimlerini sayar. Trafiğin keyfi işlevlerini saklayan bir saldırgan, sınırlı
+        depolama modelindeki \cite{Maurer92,ADR02} gibi, daha güçlüdür ve kapsam
+        dışıdır (§\ref{sec:limits}).
+  \item Öldürücü kümeler ailelerin birlikte nasıl düştüğüne dair bilineni anlatır.
+        Bir bilgi modelidir, bağımsızlık kanıtı değildir.
+  \item §\ref{sec:life} içindeki keşif geliş süreci, hızı bilinmeyen bir varsayımdır.
+        Teorem bir hızı tasarım derinliğine çevirir; hızı vermez.
+  \item Uç nokta ele geçirmesi ve kimlik doğrulama \cite{Fluid04} içinde ele alınır ve
+        bu notun dışındadır.
+\end{itemize}
+
+\paragraph{Konum.} Tek epokun kapasitesi, Ozarow ve Wyner'in silinmeli II.~tür dinleme
+kanalıdır \cite{OW84} (ağ genellemeleri \cite{ERSS12} içindedir); şema bir rampa
+şemasıdır \cite{BM84,Yam86}; kısmen dinlenen ve kısmen susturulan kanallar üzerinde
+herhangi bir anahtar üzerinde uzlaşılıp uzlaşılamayacağı sorusu ise kusursuz güvenli
+ileti aktarımıdır \cite{DDWY93}. Depolaması sınırlı bir saldırgana karşı kalıcı
+gizlilik, sınırlı depolama modelinin konusudur \cite{Maurer92,ADR02}; orada sınır
+saklanan keyfi işlevlere uygulanır ve taraflar kısa bir anahtar paylaşır; burada
+sınır kaydedilen şifreli metinlere uygulanır ve taraflar hiçbir şey paylaşmaz. Uzun
+dönem gizlilik yöntemleri \cite{BBMW14} içinde derlenmiştir; Mosca'nın planlama
+eşitsizliği \cite{Mosca18} bir sırrın ömrünü kırılmanın gelişiyle ilişkilendirir.
+Literatürde bulamadığımız ve yeni olduğunu düşündüklerimiz: (1)~kayıt bütçesini
+öldürücü kümelerle birleştiren $\min(r,\cov_d(a))$ sızıntı sayısı ve kapasitenin
+kalıcı taban ile getiriye ayrılması; (2)~dağıtım oyunu ve $1/\tauf$ değeri, sonucuyla
+birlikte: aile başına bir pay en iyi değildir; (3)~\cite{Fluid04} zincirinin hızda en
+iyi olduğunu gösteren $\ell(c+1)+s+\lambda\le n$ sınırı; (4)~toplam bütçe altında
+dinleme kodunun nedensel basamak biçimi. Taramamız sınırlıdır: ``bulamadık'' ifadesi
+sistematik bir derleme değildir.
+
+\section{Model}\label{sec:model}
+
+\begin{definition}[Yollar, aileler, dağıtım]\label{def:paths}
+Sonlu bir cisim $\F=\F_q$ saptayalım. Her $x=1,2,\dots$ epokunda $A$ ve $B$ tarafları
+kimliği doğrulanmış $n$ yolla bağlıdır; değiştirilen simge reddedilir, bu yüzden
+değiştirmek, \cite{Fluid04} sıkı sınırındaki gibi, susturmakla aynı sayılır. Her yol
+epok başına $\F$'nin bir simgesini taşır; daha çok taşıyorsa aşağıdaki bütün hızlar
+doğrusal ölçeklenir. $\Phi$ açık anahtar ailelerinin portföyüdür ve $m=|\Phi|$. $x$
+epokunda $i$ yolu $\pi_x(i)\in\Phi$ ailesine bağlanır. $f$'nin \emph{yükü}
+$a^x_f=|\pi_x^{-1}(f)|$ olur; $\sum_f a^x_f=n$ sağlayan $a^x$ vektörü
+\emph{dağıtım}dır. Tek epok söz konusuyken $x$'i yazmayız.
+\end{definition}
+
+\begin{definition}[Keşifler ve öldürücü kümeler]\label{def:kill}
+$\cD$ sonlu bir \emph{keşif} (kriptanaliz olayı) kümesidir. \emph{Öldürücü küme}
+$\cK(f)\subseteq\cD$, $f$'yi kıran keşifleri listeler ve
+$\hit(D)=\{f\in\Phi:\cK(f)\cap D\neq\emptyset\}$. \emph{Kırılma derinliği}
+$\tau(\Phi)=\min\{|D|:\hit(D)=\Phi\}$ olur; bir öldürücü küme boşsa $\tau=\infty$.
+Hiçbir zaman sızamayan bir kanal (dürüst bir düğüm, kaydedilemeyen bir yol) öldürücü
+kümesi boş bir ailedir. Bunlar \cite{Fluid04,Rhei02} kavramlarıdır.
+\end{definition}
+
+\begin{definition}[Saldırgan]\label{def:adv}
+Bütçeleri $(r,d,s)$ olan saldırgan bir $\cA=(O,D,S)$ üçlüsüdür.
+\begin{itemize}
+  \item $O$ kaydedilen (yol, epok) çiftlerinin kümesidir; epok başına en çok $r$
+        çift: \emph{kayıt bütçesi}.
+  \item $D\subseteq\cD$, $|D|\le d$: saldırganın herhangi bir zamanda edindiği ve
+        epok kurulurken tasarımcıların bilmediği bütün keşifler (§\ref{sec:past} bunu
+        kesinleştirir). $d$ \emph{derinlik}tir.
+  \item $S$ susturulan (yol, epok) çiftlerinin kümesidir; epok başına en çok $s$.
+\end{itemize}
+Kayıt epok sırasında yapılır. Keşifler sonraki herhangi bir zamanda gelebilir ve
+saldırganın hesaplama gücü sınırsız olabilir.
+\end{definition}
+
+\begin{definition}[Sızıntı]\label{def:leak}
+$(i,x)\in O$ ve $\pi_x(i)\in\hit(D)$ ise $x$ epokunun $i$ yolu \emph{sızar}; bu
+\cite{Fluid04} sızıntı yüklemidir. Saldırgan sızan yollardaki simgeleri öğrenir,
+ötekiler hakkında başka hiçbir şey öğrenmez. $\Lambda_x$, $x$ epokunun sızan
+yollarının kümesidir.
+\end{definition}
+
+\begin{definition}[Kapsam]\label{def:cov}
+$\displaystyle \cov_d(a)=\max_{D\subseteq\cD,\ |D|\le d}\ \sum_{f\in\hit(D)}a_f$: $d$
+keşfin kırabileceği en büyük yük.
+\end{definition}
+
+\begin{lemma}[Sızıntı sayısı]\label{lem:leak}\status{Kanıtlı; Sınandı}
+Bütçeleri $(r,d,s)$ olan bütün saldırganlar üzerinden
+$\max|\Lambda_x|=\min\bigl(r,\cov_d(a^x)\bigr)$.
+\end{lemma}
+\begin{proof}
+Sızan yol kaydedilmiştir, öyleyse $|\Lambda_x|\le r$. Ailesi $\hit(D)$ içindedir ve
+$\hit(D)$'ye bağlı yolların sayısı $\sum_{f\in\hit(D)}a_f\le\cov_d(a)$ olur. Tersine,
+$\cov_d(a)$'ya ulaşan bir $D$ alıp $\hit(D)$ ailelerine bağlı yollardan
+$\min(r,\cov_d(a))$ tanesini kaydetmek yeter.
+\end{proof}
+\sezgi Kaydetmek ve kırmak aynı kapıdaki iki kilittir. Saldırgana iki anahtar da
+gerekir; küçük olan bütçe belirleyicidir.
+
+\begin{remark}[En büyük değer neyi varsayar]\label{rem:worst}
+Kaydeden, $O$'yu keşifler ortada yokken seçer. En büyük değere, kırılmaların nereden
+geleceğini bilen ya da tahmin eden bir saldırgan ulaşır. Bu en kötü durumdur:
+§\ref{sec:proto} benzetiminde rastgele çekilen keşifler sınırın izin verdiğinden daha
+az anahtar açar.
+\end{remark}
+
+\begin{remark}[$\tau$ ve $\tau_k$ ile ilişki]\label{rem:tauk}
+$d\ge\tau(\Phi)$ ise her dağıtım için $\cov_d(a)=n$ olur; $d<\tau(\Phi)$ ve $n\ge m$
+ise her aileye artı yük veren bir dağıtımda $\cov_d(a)<n$ olur. Aile başına bir yol,
+$a=\mathbf 1$, alındığında kapsam ile \cite{Rhei02} eşikli kırılma derinliği $\tau_k$
+birbirinin tersidir: $\cov_d(\mathbf 1)\ge k$ ancak ve ancak $\tau_k(\Phi)\le d$.
+$\cov_d$'yi hesaplamak ağırlıklı bir en büyük kapsama problemidir; kısmi örtünün
+\cite{GKS04} bütçeli yüzü. Bir varlığın kaç bilinmeyen keşfe dayandığını saymak ise
+$k$-sıfır-gün güvenliği \cite{WJSCN14} fikridir.
+\end{remark}
+
+\section{Bir epokun kapasitesi}\label{sec:capacity}
+
+\begin{definition}[Şema ve kapasite]\label{def:scheme}
+$\cL$, altküme almaya kapalı bir yol kümeleri ailesi (olası sızıntı kümeleri) ve
+$\lambda=\max_{\Lambda\in\cL}|\Lambda|$ olsun. \emph{$L$ uzunluklu şema}, $A$ ile $B$
+arasında, etkileşimli olan ya da olmayan bir protokoldür: taraflar başlangıçta ortak
+bir sır paylaşmaz, her yol toplamda en çok $w$ simge taşır, her taraf $\F^L$ içinde
+bir anahtar çıkarır ve şunlar sağlanır:
+\begin{enumerate}[label=(\alph*)]
+  \item (uzlaşma) en çok $s$ yol susturulduğunda $K_A=K_B$ olasılığı~1'dir;
+  \item (gizlilik) en çok $s$ yolluk her susturma kümesi ve her $\Lambda\in\cL$ için
+        anahtar $\F^L$ üzerinde tekdüzedir ve $\Lambda$ yollarındaki simgelerden
+        bağımsızdır.
+\end{enumerate}
+\emph{Kapasite} $C(n,s,\cL)$, bütün şemalar üzerinden en büyük $L/w$ değeridir.
+Tanım~\ref{def:adv} saldırganı için $\cL=\cL_{r,d}(a)$, $|D|\le d$ olan bir $D$ için
+aileleri $\hit(D)$ içinde kalan, en çok $r$ yolluk kümelerden oluşur;
+Önsav~\ref{lem:leak} gereği $\lambda=\min(r,\cov_d(a))$.
+\end{definition}
+
+\begin{theorem}[Kapasite]\label{thm:cap}\status{Özünde bilinen; Kanıtlı; Sınandı}
+Her $q>n$ asal kuvveti için $C(n,s,\cL)=\max(0,\,n-s-\lambda)$. Daha açık olarak:
+\begin{enumerate}[label=(\roman*)]
+  \item hangi cisim üzerinde olursa olsun her şemada $L\le w\cdot\max(0,\,n-s-\lambda)$;
+  \item $q>n$ ve $n-s-\lambda\ge1$ ise kanıttaki rampa şemasında $w=1$ ve
+        $L=n-s-\lambda$ olur.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(i) $\Lambda\in\cL$ kümesinin $\lambda$ elemanı olsun. $\lambda\le n-s$ ise
+$\Lambda'=\Lambda$ alalım ve $\Lambda'$ ile ayrık, $s$ yolluk bir $S$ susturma kümesi
+seçelim. Değilse $\Lambda'\subseteq\Lambda$ kümesi $n-s$ elemanlı olsun ($\cL$
+altkümelere kapalı olduğu için bu da bir sızıntı kümesidir) ve $S$ onun tümleyeni
+olsun. Şemayı $S$ susturulmuş ve $\Lambda'$ sızıyorken çalıştıralım; $\cT$, $S$
+dışındaki yollarda iki yönde teslim edilen simgelerin dizisi olsun.
+
+Bir tarafın gönderdiği her simge, kendi rastgeleliğinin ve o ana kadar aldıklarının
+bir işlevidir. Bu yüzden $\cT$'nin belli bir değerini üreten $(\rho_A,\rho_B)$
+rastgele girdi çiftleri bir çarpım kümesi oluşturur; $\rho_A$ ile $\rho_B$ bağımsız
+olduğundan $\cT$ verildiğinde de bağımsız kalırlar. $K_A$, $(\rho_A,\cT)$'nin; $K_B$,
+$(\rho_B,\cT)$'nin işlevidir ve $K_A=K_B$ olasılığı~1'dir. Olasılık~1 ile eşit olan iki
+bağımsız rastgele değişken sabittir; demek ki anahtar yalnızca $\cT$'nin işlevidir.
+Gizlilik gereği anahtar $\F^L$ üzerinde tekdüzedir ve $\cT$'nin sızan yollardaki
+parçası $\cT_{\Lambda'}$'den bağımsızdır. Öyleyse
+\[
+  L\log q \;=\; H(K) \;=\; H(K\mid\cT_{\Lambda'}) \;\le\; H(\cT\mid\cT_{\Lambda'})
+  \;\le\; w\,(n-s-|\Lambda'|)\log q ,
+\]
+çünkü $\cT$'nin geri kalanı, kalan $n-s-|\Lambda'|$ yolun her birinde en çok $w$
+simgeden oluşur. Bu, ilk durumda $w(n-s-\lambda)\log q$, ikincide $0$ eder.
+
+(ii) $L=n-s-\lambda$ ve $\alpha_1,\dots,\alpha_n\in\F$ birbirinden farklı ve sıfırdan
+farklı olsun. Gönderen $c=(c_0,\dots,c_{n-s-1})$ vektörünü tekdüze çeker, $i$ yolundan
+$\sigma_i=\sum_j c_j\alpha_i^{\,j}$ gönderir ve $K=(c_0,\dots,c_{L-1})$ çıkarır. Alıcının
+elinde en az $n-s$ doğrulanmış pay vardır; derecesi $n-s$'den küçük polinomu bulur ve
+aynı $K$'yi çıkarır. Herhangi $\lambda$ paya karşı gizlilik Önerme~\ref{prop:graded}
+ile gelir.
+\end{proof}
+\sezgi Anahtar herhangi $n-s$ yoldan yeniden kurulabilmelidir ve bunların $\lambda$
+kadarını saldırgan okuyabilir. Geriye kalan $n-s-\lambda$, anahtara ayrılabilecek
+yerdir. \cite{Fluid04} içindeki $\lambda+\delta<N$ sınırı bu yerin boş olmadığını
+söyler.
+
+\begin{remark}[Bilinen ne]\label{rem:known}
+Etkileşim yokken ve sızıntı yapısı eşikliyken (i) ve (ii), silinmeli II.~tür dinleme
+kanalıdır \cite{OW84}; şema bir rampa şemasıdır \cite{BM84}; $L=1$ için Shamir şemasıdır
+\cite{Shamir79}. $L=1$ olan etkileşimli durum kusursuz güvenli ileti aktarımıdır
+\cite{DDWY93}. (i)'nin kanıtı, \cite{Fluid04} gereklilik kanıtını ``anahtar yok''
+sonucundan simge sayımına genişletir; buradaki sızıntı yapısı eşikli olmadığı ve
+şemalar etkileşebildiği için kanıtı açık yazdık.
+\end{remark}
+
+\begin{corollary}[Kaydet-sonra-kır altında kapasite]\label{cor:hndl}
+\status{Kanıtlı; Sınandı}
+$a$ dağıtımı ve $(r,d,s)$ bütçeleri için
+\[
+  C_{r,d}(a)\;=\;\max\bigl(0,\ n-s-\min(r,\cov_d(a))\bigr).
+\]
+\begin{enumerate}[label=(\alph*)]
+  \item $\cov_d(a)\ge r$ ise $C_{r,d}(a)=\max(0,\,n-s-r)=:\Cinf$. Bu \emph{kalıcı
+        kapasite}dir: daha fazla keşif onu düşürmez. $d\ge\tau(\Phi)$ olduğunda her
+        dağıtımın kapasitesi budur.
+  \item $r\ge\cov_d(a)$ ise, özellikle her yol kaydediliyorsa,
+        $C_{r,d}(a)=\max(0,\,n-s-\cov_d(a))$: yalnızca portföy ve dağıtım belirler.
+  \item $C_{r,d}(a)-\Cinf=\bigl(\min(r,\,n-s)-\cov_d(a)\bigr)^{+}$. Bu \emph{çeşitlilik
+        getirisi}dir: kapasitenin kırılmamış ailelere dayanan kısmı.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+$\lambda=\min(r,\cov_d(a))$ ile Teorem~\ref{thm:cap}. (c) için $R=\min(r,n-s)$
+yazalım; $\Cinf=n-s-R$ olur. $\cov_d(a)\ge r$ ise iki yan da sıfırdır.
+$\cov_d(a)<r$ ve $\cov_d(a)\le n-s$ ise $C_{r,d}(a)=n-s-\cov_d(a)$ ve fark
+$R-\cov_d(a)\ge0$ olur. $n-s<\cov_d(a)<r$ ise iki kapasite de $0$'dır.
+\end{proof}
+\sezgi Saldırganın kaydetmediği şey sonsuza dek gizli kalır: bu tabandır. Kaydettiği
+şey yalnızca aileler ayakta kaldıkça gizlidir: bu getiridir ve kimsenin bilmediği bir
+son kullanma tarihi vardır.
+
+\begin{proposition}[Kademeli anahtarlar]\label{prop:graded}\status{Kanıtlı; Sınandı}
+Teorem~\ref{thm:cap}(ii) şemasında, her $\lambda'\in\{0,\dots,n-s\}$ ve $\lambda'$
+yolluk her $\Lambda$ kümesi için $(c_0,\dots,c_{n-s-\lambda'-1})$ öneki tekdüzedir ve
+$(\sigma_i)_{i\in\Lambda}$'dan bağımsızdır. Dolayısıyla $c_j$ katsayısı, daha küçük
+indisli bütün katsayılarla birlikte, en çok $n-s-1-j$ yol sızdığı sürece kusursuz
+gizli kalır; daha fazlasında kalmaz. Kaydet-sonra-kır modelinde $j<n-s-r$ ise $c_j$
+kalıcıdır; değilse, derinliği $\cov_d(a)\le n-s-1-j$ sağlayan her saldırgana dayanır.
+\end{proposition}
+\begin{proof}
+Öneki sabitleyelim. Kalan $\lambda'$ katsayıdan $(\sigma_i)_{i\in\Lambda}$'ya giden
+gönderim afindir; matrisi $(\alpha_i^{\,j})_{i\in\Lambda,\ n-s-\lambda'\le j<n-s}$ olur.
+Bu matris, girdileri $\alpha_i^{\,n-s-\lambda'}$ olan köşegen matris ile $\alpha_i$,
+$i\in\Lambda$, Vandermonde matrisinin çarpımıdır; $\alpha_i$'ler sıfırdan ve
+birbirinden farklı olduğu için ikisi de tersinirdir. Öyleyse önekin her değeri için
+sızan paylar $\F^{\lambda'}$ üzerinde tekdüzedir; iddia budur. ``Daha fazlasında
+kalmaz'' için $n-s-j$ yol sızsın (o kadar yol varsa). Payları $\F^{\,n-s-j}$ üzerinde
+tekdüzedir; $(c_0,\dots,c_j)$ önekinden bağımsız olsalardı ikili $n-s+1$ boyutlu bir
+uzayda tekdüze olurdu, oysa $n-s$ katsayının işlevidir.
+\end{proof}
+
+\begin{remark}[Derinlik simgenin özelliğidir]\label{rem:graded}
+Bir epok tek bir tasarım derinliği seçmek zorunda değildir. $n-s$ katsayının hepsini,
+dayanma sırasına göre çıkarabilir: ilk $\Cinf$ tanesi kalıcıdır, sonrakiler iki keşfe,
+sonra bir keşfe dayanır, en sondakiler hiçbirine dayanmaz. Onlarca yıl gizli kalması
+gereken veri küçük indislerden, kısa ömürlü trafik büyük indislerden anahtarlanır.
+§\ref{sec:proto} benzetiminde her politika, hiçbir şeyin kırılmayacağını varsayan
+bile, tam da bu yüzden kalıcı tabanı korur.
+\end{remark}
+
+\begin{proposition}[Hesaplamalı gerçekleme]\label{prop:real}
+\status{Kanıtlı, \cite{Fluid04} indirgemeleriyle}
+Her yol \cite{Fluid04} yol kanalı olarak gerçeklensin: yolun ailesinden taze,
+imzalı, geçici bir anahtar çifti ve kapsüllenen anahtara uygulanan sözde rastgele
+üreteçle maskelenen simge. $(c_0,\dots,c_j)$ önekine bakalım.
+\begin{enumerate}[label=(\alph*)]
+  \item (kalıcı kısım) $j<n-s-r$ ise, epok boyunca sınırlı, en çok $r$ yol kaydeden
+        ve sonrasında sınırsız olan saldırgana karşı, görüş verildiğinde önek ile
+        tekdüze bir dizgi arasındaki istatistiksel uzaklık en çok
+        $\varepsilon_{\mathrm{sig}}$ olur.
+  \item (getiri) Sızıntı kümesi $\Lambda$ en çok $n-s-1-j$ elemanlı olan sınırlı bir
+        saldırganın öneki tekdüzeden ayırt etme avantajı en çok
+        $\varepsilon_{\mathrm{sig}}+\sum_i\bigl(\varepsilon^{\mathrm{cpa}}_{\pi(i)}
+        +\varepsilon_{\mathrm{prg}}\bigr)$
+        olur; toplam, kaydedilen ama sızmayan yollar üzerindendir.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+Sahtecilik yalnızca epok sırasında işe yarar ve olasılığı en çok
+$\varepsilon_{\mathrm{sig}}$'dir; sahtecilik yoksa her yol gönderildiği gibi teslim
+edilir ya da susturulur. (a) Kaydedilmeyen yol saldırgana hiçbir şey vermez; en kötü
+durumda kaydedilen her yol sonradan okunur. Öyleyse en çok $r\le n-s-1-j$ yol sızar ve
+Önerme~\ref{prop:graded} sınırsız bir ayırt ediciye karşı uygulanır. (b) $\Lambda$
+dışındaki kaydedilmiş her yol için sırayla, kapsüllenen anahtarı tekdüze bir
+anahtarla (ailesi kırılmamıştır ve geçici gizli anahtar silinmiştir), ardından
+maskeyi tekdüze bir dizgiyle değiştirelim; tam olarak \cite{Fluid04} hesaplamalı
+gizlilik kanıtındaki gibi. Bu adımlardan sonra $\Lambda$ dışındaki yollar idealdir ve
+Önerme~\ref{prop:graded} avantajın sıfır olduğunu verir.
+\end{proof}
+
+\section{Dağıtım: hangi aile ne kadar taşır}\label{sec:alloc}
+
+Sonuç~\ref{cor:hndl}(b) gereği, her şeyi kaydeden bir saldırgana karşı tasarımcı
+kapsamı küçük bir dağıtım ister.
+
+\begin{definition}[Değer, kesirli vurma sayısı]\label{def:value}
+$p$, $\Phi$ üzerindeki olasılık vektörlerini dolaşsın ve $p(H)=\sum_{f\in H}p_f$
+olsun. $d$ derinliğindeki \emph{değer}
+\[
+  v_d(\Phi)\;=\;\min_{p}\ \max_{|D|\le d}\ p(\hit(D))
+\]
+olur. Bu, tasarımcının bir yolu bir aileye sakladığı ve $d$ keşfi olan saldırganın o
+aileyi kırarsa kazandığı sıfır toplamlı oyunun değeridir. Öldürücü kümelerin
+\emph{kesirli vurma sayısı}
+\[
+  \tauf(\Phi)\;=\;\min\Bigl\{\sum_{e\in\cD}w_e:\ w\ge0,\
+  \sum_{e\in\cK(f)}w_e\ge1\ \text{her } f\in\Phi \text{ için}\Bigr\}.
+\]
+\end{definition}
+
+\begin{theorem}[Dağıtım oyunu]\label{thm:alloc}\status{Kanıtlı; Sınandı}
+Her öldürücü kümenin boş olmadığını varsayalım.
+\begin{enumerate}[label=(\alph*)]
+  \item Her $n$ için: $\ n\,v_d\ \le\ \min_a\cov_d(a)\ \le\ n\,v_d+m-1$.
+  \item $v_0=0$; $v_d$, $d$'ye göre azalmaz; $v_d=1$ ancak ve ancak
+        $d\ge\tau(\Phi)$; ve $d<\tau(\Phi)$ için $v_d\le1-1/m$.
+  \item $v_1=1/\tauf(\Phi)$ ve $\tauf(\Phi)\le\tau(\Phi)$.
+  \item $1\le d\le\tau$ için: $\ d/\tau\ \le\ v_d\ \le\ \min(1,\,d/\tauf)$. Özellikle
+        $\tauf=\tau$ ise, örneğin öldürücü kümeler ikişer ikişer ayrıksa,
+        $v_d=d/\tau$.
+  \item $v_d=1$ olup olmadığına karar vermek vurucu küme problemidir; bu, kümelerle
+        elemanların rolleri değiştirilmiş küme örtüsüdür ve $d$ girdinin parçasıyken
+        NP-tamdır \cite{Karp72}. Sabit $d$ için $v_d$, $m+1$ değişkenli
+        ve $O(|\cD|^d)$ kısıtlı bir doğrusal programın en iyi değeridir.
+\end{enumerate}
+Bir öldürücü küme boşsa her $d$ için $v_d=0$ olur: bütün yük o aileye gider.
+\end{theorem}
+\begin{proof}
+(a) Bir $a$ dağıtımı için $a/n$ bir olasılık vektörüdür; alt sınır buradan gelir.
+Üst sınır için $p$ en iyi olsun ve $|a_f-np_f|<1$, $\sum_fa_f=n$ sağlayan $a_f$ tam
+sayılarını seçelim (aşağı yuvarla, sonra gerektiği kadar kesirli girdiyi yukarı
+yuvarla). $\hit(D)\neq\Phi$ ise
+$\sum_{f\in\hit(D)}a_f<n\,p(\hit(D))+|\hit(D)|\le n\,v_d+m-1$. $\hit(D)=\Phi$ ise
+$v_d=1$ ve toplam $n$'dir.
+
+(b) $\hit(\emptyset)=\emptyset$ ve daha büyük $d$ daha çok $D$ kümesine izin verir.
+$d\ge\tau$ ise en küçük bir vurucu küme $D$ her $p$ için $p(\hit(D))=1$ verir.
+$d<\tau$ ise $|D|\le d$ olan her $D$ bir aileyi kaçırır; tekdüze vektör
+$p(\hit(D))\le1-1/m$ verir.
+
+(c) Tanım gereği $v_1$, bir $p$ olasılık vektörünün her $e$ için
+$\sum_{f:\,e\in\cK(f)}p_f\le v$ sağladığı en küçük $v$'dir. $z=p/v$ ile bu,
+\[
+  \frac1{v_1}\;=\;\max\Bigl\{\sum_{f}z_f:\ z\ge0,\
+  \sum_{f:\,e\in\cK(f)}z_f\le1\ \text{her } e\in\cD \text{ için}\Bigr\}
+\]
+olur: köşe kümesi $\cD$, kenarları $\cK(f)$ olan hipergrafın kesirli eşleme sayısı.
+Bunun doğrusal programlama ikili, $\tauf$'yi tanımlayan programdır; iki en iyi değer
+eşittir \cite{Fur88}. Tam sayılı bir vurucu küme olurlu bir $w$ verir, öyleyse
+$\tauf\le\tau$; öteki yönde $\tau/\tauf$ oranı, tek keşfin kırdığı en büyük aile
+sayısının en çok logaritması kadardır \cite{Lov75}.
+
+(d) $p$, $d=1$ için en iyi olsun. $|D|\le d$ için
+$p(\hit(D))\le\sum_{e\in D}p(\hit(\{e\}))\le d/\tauf$. Alt sınır için $T$ en küçük
+bir vurucu küme, $D$ de $T$'nin tekdüze rastgele bir $d$-altkümesi olsun. Her $f$
+ailesinin bir $e_f\in T\cap\cK(f)$ elemanı vardır ve
+$\Pr[f\in\hit(D)]\ge\Pr[e_f\in D]=d/\tau$. Öyleyse her $p$ için $p(\hit(D))$'nin
+beklenen değeri en az $d/\tau$'dur ve bir $D$ buna ulaşır.
+
+(e) (b) gereği $v_d=1$, tam olarak $d$ büyüklüğünde bir vurucu küme varken olur.
+\end{proof}
+\sezgi (a) şunu söyler: yol sayısı büyükken $d$ keşfin okuyabildiği oran $v_d$'dir ve
+hiçbir dağıtım daha iyisini yapamaz. (c) ailelerin nasıl tartılacağını söyler:
+birlikte düşenler tek birimlik ağırlığı paylaşmak zorundadır. Aile saymak yanlış
+ölçüdür; \cite{Rhei02} içindeki düz pay için de öyleydi.
+
+\begin{remark}[Örnek: Rhei portföyü]\label{rem:rhei}
+\cite{Rhei02} prototipinde altı aile ve yedi keşif vardır. ``Genel kafes'' ML-KEM,
+FrodoKEM ve sntrup761'i; ``genel kod'' HQC ve Classic McEliece'i; ``izojeni yapısı''
+izojeni bileşenini kırar; dört yapısal keşif birer aile kırar. Burada
+$\tau=\tauf=3$ ve $v_d=d/3$. En iyi dağıtım yolların üçte birini üç grubun her birine
+verir. Aile başına bir yol, yolların yarısını kafes grubuna verir: o zaman tek keşif
+$6$ yoldan $2$ yerine $3$'ünü, iki keşif $4$ yerine $5$'ini okur. Hepsi kaydedilen
+$12$ yol ve derinlik $2$ ile anahtar, aile başına eşit yükte $2$, en iyi dağıtımda
+$4$ simgedir. (d) sınırları kesin eşitsizlik olabilir: öldürücü kümeleri bir üçgenin
+kenarları olan üç aile için $\tau=2$, $\tauf=3/2$ ve $v_1=2/3$.
+\end{remark}
+
+\begin{proposition}[Rhei'nin derinlik kuralı bir kapsamdır]\label{prop:rhei}
+\status{Kanıtlı; Sınandı}
+Rhei her aileye bir pay verir; $B$ kırıldığı duyurulan ailelerin kümesi ve
+$\tau^{*}$ hedef kalan derinlik olmak üzere
+$k=\min\{k:\tau_k(\Phi\mid B)\ge\tau^{*}\}$ eşiğini kullanır \cite{Rhei02}. O zaman
+\[
+  k\;=\;|B|+\cov_{\tau^{*}-1}(\mathbf 1_{\Phi\setminus B})+1 ,
+\]
+burada $\mathbf 1_{\Phi\setminus B}$, $B$ dışındaki her aileye $1$ yük verir. Yani
+kural, gizlilik eşiği $k-1$'i $\tau^{*}-1$ derinliğindeki en kötü sızıntı sayısına
+eşitler: Sonuç~\ref{cor:hndl}'in $L=1$, $r=n$, $a=\mathbf 1$ noktasıdır.
+\end{proposition}
+\begin{proof}
+$\tau_k(\Phi\mid B)\ge\tau^{*}$, $|D|\le\tau^{*}-1$ olan hiçbir $D$ için
+$|B\cup\hit(D)|\ge k$ olmaması, yani
+$k>|B|+\max_{|D|\le\tau^{*}-1}|\hit(D)\setminus B|$ demektir.
+\end{proof}
+
+\section{Zaman}\label{sec:time}
+
+\subsection{Duyurular yalnızca geleceğe yarar}\label{sec:past}
+
+\begin{definition}[Zaman çizgisi]\label{def:timeline}
+$D_t\subseteq\cD$, saldırganın $t$ anında elinde tuttuğu keşiflerin kümesidir;
+$A_x\subseteq\cD$, $x$ epoku kurulurken duyurulmuş olan kümedir, örneğin
+\cite{Rhei02} bildirimleriyle. İkisi de zamanla büyür. $Z_x(t)=D_t\setminus A_x$,
+$t$ anında elde olan ve $x$ epokunda duyurulmamış keşiflerdir.
+\end{definition}
+
+\begin{proposition}[Geçmiş onarılmaz]\label{prop:past}\status{Kanıtlı; Sınandı}
+Kayıtlar üzerinden en kötü durumda, $x$ epokunun $c_j$ simgesi
+(Önerme~\ref{prop:graded}) $t$ anında gizlidir ancak ve ancak
+\[
+  \min\Bigl(r,\ \sum_{f\in\hit(D_t)}a^x_f\Bigr)\;\le\;n-s-1-j .
+\]
+$a^x$, $\hit(A_x)$'e yük vermiyorsa $D_t$ yerine $Z_x(t)$ yazılabilir; özellikle
+$|Z_x(t)|\le d$ ve $j<n-s-\min(r,\cov_d(a^x))$ olduğunda $c_j$, $t$ anında gizlidir.
+Sonuç olarak:
+\begin{enumerate}[label=(\roman*)]
+  \item bir duyuru sonraki her epoka yarar; yük ayakta kalan ailelere taşınır;
+  \item $x$ epokundan sonra yapılan hiçbir şey $x$ epokunun koşuluna girmez; $x$'ten
+        sonraki bir duyuru $x$ epokuna karşı tıpkı gizli bir keşif gibi sayılır;
+  \item kalıcı simgeler, $j<n-s-r$, koşulu her zaman sağlar.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+$t$ anında $x$ epokunun sızan yolları, ailesi $\hit(D_t)$ içinde olan kaydedilmiş
+yollardır; Önsav~\ref{lem:leak} gerekçesiyle sayıları en çok sol yan kadardır ve bu
+değere ulaşılır. Önerme~\ref{prop:graded} iki yönü de verir. İkinci ifadede
+$\hit(A_x)$ aileleri yük taşımadığı için katkı vermez.
+\end{proof}
+\sezgi Kaydedilmiş bir epok mühürlü bir mektuptur. Açılıp açılmayacağı nasıl
+mühürlendiğine ve saldırganın sonradan ne öğrendiğine bağlıdır; sonraki mektupların
+nasıl mühürlendiğine değil. Bu, \cite{Rhei02} içindeki ``uyarlama geçmişi kurtarmaz''
+notunun sayılı biçimidir.
+
+\subsection{Kayıp epoklar ve zincirin bedeli}\label{sec:burst}
+
+\begin{definition}[Patlama dayanımı]\label{def:burst}
+$\lambda$'yı saptayalım. Yollarından en çok $\lambda$ tanesi sızan epok \emph{tasarım
+içinde}dir, değilse \emph{kayıp}tır; kayıp epokta bütün yollar sızabilir. Epoklar,
+dinleme bir süre $r$'den geniş olduğunda ya da o epokun dağıtımına planlanandan çok
+keşif isabet ettiğinde kaybedilir. \emph{Çok epoklu şema} her $e$ epokunda bir
+$K^e\in\F^\ell$ anahtarı çıkarır; uzlaşma Tanım~\ref{def:scheme}'deki gibidir ve her
+yol epok başına en çok $w$ simge taşır;
+taraflar epoklar arasında durum tutabilir ve 1.~epoktan önce ortak sırları yoktur.
+$\max(1,e-c),\dots,e$ epoklarından en az biri tasarım içindeyken $K^e$, saldırganın
+görüşü ile öteki bütün anahtarlar birlikte verildiğinde tekdüze ve bağımsızsa şemanın
+\emph{patlama dayanımı} $c$'dir.
+\end{definition}
+
+\begin{theorem}[Hız, patlama, susturma ve sızıntı]\label{thm:burst}
+\status{Kanıtlı; Sınandı}
+\begin{enumerate}[label=(\roman*)]
+  \item Patlama dayanımı $c$ olan her çok epoklu şema
+        $\ \ell\,(c+1)\le w\,(n-s-\lambda)$ sağlar.
+  \item $q>n$ ve $w=1$ için, $\ell\,(c+1)\le n-s-\lambda$ sağlayan her $\ell$'ye,
+        Teorem~\ref{thm:cap} rampa şeması üzerinde \cite{Fluid04} kaydırmalı
+        zinciriyle ulaşılır.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(i) Saldırgan her epokta aynı $s$ yolu sustursun. $x\equiv1 \pmod{c+1}$ epokları,
+susturulanların dışında aynı $\lambda$ yol sızarak tasarım içinde olsun
+(Teorem~\ref{thm:cap} kanıtındaki gibi, $\lambda>n-s$ ise bunların $n-s$ tanesi
+alınır); öteki bütün epoklar kayıp olsun. Her $e$ epokunun
+$\max(1,e-c),\dots,e$ arasında tasarım içinde bir epoku vardır; öyleyse her anahtar,
+görüş ve öteki anahtarlar verildiğinde gizli olmalıdır; zincir kuralıyla
+$K^1,\dots,K^T$ anahtarları görüş verildiğinde birlikte tekdüzedir. $T=N(c+1)$
+alalım. Teorem~\ref{thm:cap}(i)'deki gibi bütün anahtarlar teslim edilen dökümün
+işlevidir. Görüş bu dökümü, tasarım içindeki $N$ epokun sızmayan yollarındaki
+simgeler dışında içerir; bunlar en çok $Nw(n-s-\lambda)$ simgedir. Öyleyse
+$T\ell\le Nw(n-s-\lambda)$.
+
+(ii) $x$ epokunda gönderen $F^x=(F^x_0,\dots,F^x_c)\in(\F^\ell)^{c+1}$ değerini
+Teorem~\ref{thm:cap}(ii) polinomunun ilk $(c+1)\ell$ katsayısı olarak paylaştırır;
+öteki $n-s-(c+1)\ell\ge\lambda$ katsayı rastgeledir. $R^0=0$ ile
+\[
+  K^x=F^x_0+R^{x-1}_1,\qquad R^x_t=F^x_t+R^{x-1}_{t+1}\ (1\le t<c),\qquad R^x_c=F^x_c ,
+\]
+öyle ki $K^e=\sum_{t=0}^{\min(c,e-1)}F^{e-t}_t$ olur ve $F^x_t$ bloğu yalnızca
+$K^{x+t}$ anahtarına girer. $x\in\{\max(1,e-c),\dots,e\}$ epoku tasarım içindeyse
+Önerme~\ref{prop:graded} gereği $F^x$, $x$ epokunun sızan payları verildiğinde
+tekdüzedir. Öyleyse $F^x_{e-x}$ bloğu, bu paylar, $F^x$'in öteki blokları ve öteki
+epoklarda olan her şey verildiğinde tekdüzedir; bunlar görüşü ve $K^e$ dışındaki
+bütün anahtarları belirler. Demek ki $K^e$, görüş ve öteki anahtarlar verildiğinde
+tekdüzedir.
+\end{proof}
+\sezgi Zincir, iyi bir epokun sonraki $c$ kötü epokun bedelini ödemesini sağlar; bu
+yüzden her epok $c+1$ anahtarlık gizli malzeme taşımak zorundadır. Teorem, daha
+kurnaz bir muhasebenin bu bedelden kaçamayacağını söyler. $c=0$ ve $\ell=1$ ile
+yeniden \cite{Fluid04} sıkı sınırıdır.
+
+\begin{remark}
+Önceden paylaşılmış $\sigma$ simgelik bir sır (\cite{Fluid04} düğüm şeritleri),
+(i)'deki sayımın sağ yanına bir kez $\sigma$ ekler ve hızı değiştirmez.
+\end{remark}
+
+\subsection{Toplam kayıt bütçesi}\label{sec:stream}
+
+$r$ bütçesi dinlemenin ne kadar geniş olduğunu sınırlar. Başka bir saldırganın
+sınırlı uzunlukta bir bandı vardır: her şeyi, her zaman kaydedebilir, ama toplamda en
+çok $M$ simge; sonunda hepsini okur (her aile kırılır ya da saldırgan sonradan
+sınırsızdır).
+
+\begin{theorem}[Akan anahtarlar]\label{thm:stream}
+\status{Özünde bilinen; Kanıtlı; Sınandı}
+$y_1,y_2,\dots,y_N\in\F$ simgeleri art arda iletilir ve saldırgan bunların en çok
+$M$ tanelik bir kümesini okur.
+\begin{enumerate}[label=(\roman*)]
+  \item Her $t$ anında, tarafların olasılık~1 ile üzerinde uzlaştığı ve kusursuz
+        gizli olan anahtarlar toplamda en çok $\max(0,t-M)$ simgedir.
+  \item $q\ge N$, $\alpha_1,\dots,\alpha_N\in\F$ birbirinden farklı, $y_i$'ler
+        tekdüze ve bağımsız olsun; $j=1,\dots,N-M$ için
+        \[
+          \kappa_j=\sum_{i=1}^{M+j}g_{j,i}\,y_i,\qquad
+          g_{j,i}=\prod_{u=M+j+1}^{N}(\alpha_i-\alpha_u)
+        \]
+        olsun. O zaman $\kappa_j$, $M+j$ anında hesaplanabilir ve
+        $(\kappa_1,\dots,\kappa_{N-M})$ tekdüzedir, saldırganın okuduğu simgelerden
+        bağımsızdır. Yani (i) sınırına her $t$ anında aynı anda ulaşılır.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(i) Teorem~\ref{thm:cap}(i)'deki gibi: $t$ anında uzlaşılan anahtarlar
+$y_1,\dots,y_t$'nin işlevidir ve saldırgan bunların $\min(M,t)$ tanesini okumuş
+olabilir.
+
+(ii) $G=(g_{j,i})$ matrisinin sıfırlarla tamamlanan $j$.~satırı, derecesi $N-M-j$
+olan $\prod_{u>M+j}(x-\alpha_u)$ polinomunun $\alpha_1,\dots,\alpha_N$ noktalarındaki
+değerleridir. $N-M$ satırın dereceleri $N-M$'den küçük ve birbirinden farklıdır;
+öyleyse $N-M$ boyutlu Reed-Solomon kodunun \cite{RS60} bir tabanını oluştururlar. Bu
+kod en büyük uzaklıkla ayrılabilir (MDS) bir koddur \cite{Sin64}: üreteç matrisin
+herhangi $N-M$ sütunu doğrusal bağımsızdır. $R$, okunan konumların $M$ elemana
+tamamlanmış kümesi olsun. $G$'nin $R$ dışındaki sütunları tersinir bir kare matris
+oluşturur; öyleyse $(y_i)_{i\in R}$'nin her değeri için anahtar vektörü, tekdüze
+$(y_i)_{i\notin R}$ vektörünün birebir örten görüntüsüdür.
+\end{proof}
+\sezgi Bant bir kez ödenen bir bedeldir: $M$ simgeden sonra iletilen her simge kalıcı
+bir anahtar simgesidir. Tarafların hangi simgelerin kaydedildiğini bilmesi gerekmez.
+Bedeli bellektir: anahtarlar o ana kadar gönderilen her şeye bağlıdır. Anahtarları
+epok epok, durumsuz çıkaran bir şema aynı saldırgana karşı hiçbir tek anahtar için söz
+veremez; saldırgan bandını tek bir epoka harcayabilir. §\ref{sec:burst} zinciri bu iki
+ucun sınırlı bellekli orta yoludur.
+
+\begin{remark}
+$\kappa_j$'nin $M+j$ anında hazır olması koşulu olmadan (ii), II.~tür dinleme
+kanalının en büyük uzaklıkla ayrılabilir bir kodla yan küme kodlamasıdır \cite{OW84}.
+Burada eklenen gözlem, üreteç matrisin basamak biçimine getirilebileceğidir; bu,
+çıkarımı nedensel ve her anda en iyi yapar. Yapı $q\ge N$ ister; sınırsız bir akış
+yeniden başlamak ya da cismi büyütmek zorundadır.
+\end{remark}
+
+\subsection{Ömür}\label{sec:life}
+
+\begin{assumption}[Gelişler]\label{as:poisson}\status{Varsayım}
+Bir epok kurulduktan sonra, o anda duyurulmamış olan keşifler saldırgana $\rho$ hızlı
+bir Poisson süreci olarak ulaşır. Kurulum anında saldırganın elinde en çok $h$
+duyurulmamış keşif vardır. \emph{Hangi} keşiflerin geldiği hakkında hiçbir şey
+varsayılmaz: en kötüleri alınır.
+\end{assumption}
+
+\begin{theorem}[Ömür]\label{thm:life}\status{Varsayım~\ref{as:poisson} altında
+Kanıtlı; Sınandı}
+Bir epokun $c_j$ simgesi $d\ge h$ derinliğinde korunsun; yani duyurulan kırıklardan
+kaçınan bir dağıtım için $j<n-s-\min(r,\cov_d(a))$ olsun. O zaman $c_j$, $L$ ömrünün
+sonunda en az
+\[
+  1-\Pr[\Pois(\rho L)>d-h]\;=\;\sum_{i=0}^{d-h}e^{-\rho L}\frac{(\rho L)^i}{i!}
+\]
+olasılıkla hâlâ gizlidir. Kalıcı simgeler her $L$ için olasılık~1 ile gizlidir.
+\end{theorem}
+\begin{proof}
+Ömür boyunca gelen keşif sayısı ortalaması $\rho L$ olan Poisson dağılımlıdır. En çok
+$d-h$ ise ömür boyunca $|Z_x(t)|\le d$ olur ve Önerme~\ref{prop:past} uygulanır.
+\end{proof}
+
+\begin{remark}[Teoremi okumak]\label{rem:mosca}
+Tek öldürücü olayı olan tek bir aile ve $d=h=0$ için teorem, bir anahtarın $L$ ömrünü
+$e^{-\rho L}$ olasılıkla tamamladığını söyler; bu, bir sırrın gereken ömrünü kırılmaya
+kadar geçen süreyle karşılaştıran Mosca eşitsizliğinin \cite{Mosca18} olasılıklı
+biçimidir. Teorem bunu birden çok aileye ve birden çok keşfe genişletir.
+Çizelge~\ref{tab:depth} bir ömrün gerektirdiği derinliği gösterir. Kırılma derinliği
+$\tau$ olan bir portföy yalnızca $d<\tau$ için getiri sunar: Rhei portföyü ($\tau=3$)
+ve $\%5$ başarısızlık olasılığı için getiri ancak $\rho L\le0{,}81$ iken vardır.
+Ötesinde yalnızca kalıcı simgeler yeterlidir. $\rho$ hızı bilinmez; çizelge bir
+çevirmedir, öngörü değildir.
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lccccc}
+\toprule
+beklenen keşif sayısı $\rho L$ & $0{,}1$ & $0{,}5$ & $1$ & $2$ & $4$\\
+\midrule
+başarısızlık olasılığı $\le\%5$ için derinlik & 1 & 2 & 3 & 5 & 8\\
+başarısızlık olasılığı $\le\%1$ için derinlik & 1 & 3 & 4 & 6 & 9\\
+\bottomrule
+\end{tabular}
+\caption{$\Pr[\Pois(\rho L)>d]\le\varepsilon$ sağlayan en küçük $d$ derinliği
+($h=0$).}
+\label{tab:depth}
+\end{table}
+
+\section{Prototip ve sayılar}\label{sec:proto}
+
+Deponun \texttt{hndl/} dizininde model (\texttt{hndl.py}), iki sınama programı ve bir
+senaryo sınaması vardır. Hepsi araştırma kodudur: sabit zamanlı değildir ve üretimde
+kullanılmamalıdır.
+
+\begin{itemize}
+  \item \texttt{check/secrecy\_exhaustive.py}. $\F_5$ ve $\F_7$ üzerinde en çok dört
+        yollu rampa şeması: 150 sızıntı kümesinin her biri için her önek gizlidir ve
+        teslim edilen her küme anahtarı geri verir (Teorem~\ref{thm:cap},
+        Önerme~\ref{prop:graded}). Eşikli olmayan üç küçük sızıntı yapısında, bütün
+        doğrusal şemalar üzerindeki arama Teorem~\ref{thm:cap}(i) sınırını aşan hiçbir
+        şema bulmaz. Zincir: iki epokluk bir örneğin 15625 rastgelelik
+        seçiminin hepsi ve 2304 parametre ile patlama örüntüsü birleşimi üzerinde
+        rank sınaması; korunan anahtarlar birlikte tekdüzedir, ötekiler görüşle
+        belirlenir; hız sınırının üstündeki zincir sızdırır
+        (Teorem~\ref{thm:burst}). Akış: üreteç matrisin 211 öneki en büyük uzaklıkla
+        ayrılabilir ve nedenseldir; bir örnek tümüyle sayılmıştır
+        (Teorem~\ref{thm:stream}).
+  \item \texttt{check/allocation\_game.py}. En çok dört aileli ve üç keşifli 2837
+        öldürücü küme yapılandırmasının hepsi ve 300 rastgele daha büyük
+        yapılandırma: her doğrusal programın en iyi değeri, ikilinin olurlu bir
+        çözümüyle doğrulanır; Önsav~\ref{lem:leak}, Teorem~\ref{thm:alloc}(a)-(d) ve
+        Önerme~\ref{prop:rhei} (Rhei koduna karşı) her durumda sağlanır.
+  \item \texttt{test\_hndl.py}. Yedi senaryo; biri aşağıdaki zaman çizgisidir.
+\end{itemize}
+
+\paragraph{Zaman çizgisi.} On iki yol, $s=2$, $r=9$, Rhei portföyü, 600 epok. ``Modül
+ya da devirli yapı'' 150.~epokta, ``yarı devirli kod'' 420.~epokta duyurulur; saldırgan
+ikincisini 1.~epoktan beri gizlice elinde tutar ve ``genel kafes''i 425.~epokta
+gizlice edinir. Sonunda, kaydedilecek yolları en iyi biçimde seçmiş olarak,
+kaydettiği her şeyi okur. Bir epok $n-s-\lambda$ anahtar simgesi üretir; $\lambda$,
+politikanın derinliğindeki en kötü sızıntı sayısıdır; dağıtım her duyurudan sonra
+yeniden hesaplanır. Çizelge~\ref{tab:sim} anahtar simgelerini sayar.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+politika & üretilen & açılan & kapsanan epok & hepsi kırılırsa açılan\\
+\midrule
+derinlik 3 (yalnızca kalıcı) & 600 & 0 & 600 & 0\\
+derinlik 2 & 1200 & 0 & 451 & 600\\
+derinlik 1 & 3600 & 838 & 181 & 3000\\
+derinlik 1, yük eşit yayılmış & 2400 & 838 & 181 & 1800\\
+derinlik 0 (hiçbir şey kırılmaz) & 6000 & 3238 & 0 & 5400\\
+\bottomrule
+\end{tabular}
+\caption{600 epokta anahtar simgeleri. ``Kapsanan epok'': duyurulmamış keşif
+sayısının politikanın derinliğini aşmadığı epoklar; böyle bir epokun hiçbir simgesi
+açılmaz (Önerme~\ref{prop:past}). Son sütun: her aile düşer.}
+\label{tab:sim}
+\end{table}
+
+Üç şey görülüyor. Birincisi, her satırda bütün aileler düştükten sonra ayakta kalan
+simge sayısı tam $600$'dür: politika ne olursa olsun epok başına bir simgelik kalıcı
+taban (Not~\ref{rem:graded}). İkincisi, yükü ayakta kalan ailelere eşit yaymak, aynı
+derinlikte en iyi dağıtımdan üçte bir daha az anahtar üretir ve aynı sayıda simge
+kaybeder. Üçüncüsü, ilk 149 epokun geleceğinde üç keşif olduğu halde derinlik 2
+burada hiçbir şey kaybetmez: sınır en kötü durumdur ve bu üç keşif örtüşür.
+$\rho L=1$ ve rastgele çekilen keşiflerle örneklenen 20000 gelecekte $0$, $1$ ve $2$
+derinliklerinde açılma sıklıkları $0{,}638$, $0{,}175$ ve $0{,}020$ oldu;
+Teorem~\ref{thm:life} sınırları $0{,}632$, $0{,}264$ ve $0{,}080$'dir (ilki örnekleme
+hatası içinde).
+
+\paragraph{Yeniden üretmek.}
+\begin{verbatim}
+python3 hndl/check/secrecy_exhaustive.py    SECRECY CHECKS PASSED
+python3 hndl/check/allocation_game.py       ALLOCATION CHECKS PASSED
+python3 hndl/test_hndl.py                   ALL TESTS PASSED
+\end{verbatim}
+
+\section{Sınırlar ve açık problemler}\label{sec:limits}
+
+\begin{enumerate}
+  \item \textbf{Kaydın birimi.} \status{Açık} $r$ ve $M$ bütçeleri bütün simgeleri
+        sayar. Trafiğin keyfi işlevlerini saklayan saldırgan, sınırlı depolama
+        modelinin saldırganıdır \cite{Maurer92,ADR02}; ona karşı açık bir doğrusal
+        çıkarım işe yaramaz, çünkü anahtarların kendisi saklanabilir. Burada trafik
+        kaydedilirken şifrelidir; saldırgan o anda düz simgelerin işlevlerini
+        hesaplayamaz; ama bir şifreli metnin bir kısmını saklayıp gerisini sonradan
+        arayabilir. Kısmi kaydı modellemiyoruz.
+  \item \textbf{Öldürücü kümeler.} \status{Varsayım} Model yalnızca aileler arasında
+        bilinen ilişkileri görür. Bugün hiçbir öldürücü kümede olmayan bir keşif
+        çözümlemeyi bozar; kalıcı kısım ise öldürücü kümelere hiç bağlı değildir.
+  \item \textbf{Melez bileşenler.} \status{Açık} İki düzeneğin melezi ancak ikisi de
+        düşünce düşer. Bu, öldürücü küme yerine monoton bir yapı ister. Kapsam
+        ve Sonuç~\ref{cor:hndl} anlamını korur; Teorem~\ref{thm:alloc}(c) korumaz.
+  \item \textbf{Geliş süreci.} \status{Varsayım} $\rho$ hızı için veri yoktur ve
+        gelişlerin belleksiz olması gerekmez. Her gelişte en kötü keşfi almak
+        kötümserdir (§\ref{sec:proto}).
+  \item \textbf{Maliyet.} \status{Açık} Aileler şifreli metin boyu, anahtar boyu ve
+        hız bakımından farklıdır. §\ref{sec:alloc} oyununda maliyet terimi yoktur.
+  \item \textbf{Ağırlıklı Rhei.} \status{Açık} Not~\ref{rem:rhei}, payların ailelere
+        ağırlıkla verilmesini akla getirir. Altı pay ve derinlik 2 ile eşik $6$'dan
+        $5$'e iner; ama o zaman erişilemeyen bir bileşen ağırlığı kadar pay götürür;
+        erişilebilirlik de ağırlıkla sayılmalıdır.
+  \item \textbf{Evrensel dağıtımlar.} \status{Açık} Bir derinlikte en iyi olan
+        dağıtım başka bir derinlikte en iyi olmayabilir. Rhei portföyünde tek bir
+        dağıtım her derinlikte en iyidir; bunun ne zaman geçerli olduğunu bilmiyoruz.
+  \item \textbf{Hesaplamalı model.} Önerme~\ref{prop:real}, \cite{Fluid04} oyun
+        temelli modelini devralır; evrensel birleştirilebilirlik ya da \cite{MQU10}
+        anlamında uzun dönem güvenlik iddiası yoktur.
+  \item \textbf{Dış inceleme.}
+\end{enumerate}
+
+\begin{thebibliography}{99}\small
+
+\bibitem{ADR02} Y.~Aumann, Y.~Z.~Ding, M.~O.~Rabin. Everlasting security in the bounded storage model. \emph{IEEE Trans.\ Inf.\ Theory} 48(6), 2002.
+
+\bibitem{BBMW14} J.~Braun, J.~Buchmann, C.~Mullan, A.~Wiesmaier. Long term confidentiality: a survey. \emph{Des.\ Codes Cryptogr.} 71(3), 2014.
+
+\bibitem{BM84} G.~R.~Blakley, C.~Meadows. Security of ramp schemes. \emph{Advances in Cryptology: Proceedings of CRYPTO~'84}, LNCS 196, Springer, 1985.
+
+\bibitem{DDWY93} D.~Dolev, C.~Dwork, O.~Waarts, M.~Yung. Perfectly secure message transmission. \emph{J.\ ACM} 40(1), 1993.
+
+\bibitem{ERSS12} S.~El~Rouayheb, E.~Soljanin, A.~Sprintson. Secure network coding for wiretap networks of type~II. \emph{IEEE Trans.\ Inf.\ Theory} 58(3), 2012.
+
+\bibitem{Fluid04} B.~Güvenç. Akışkan Katmanlı Anahtar Kurulumu: ayrışımlı varsayımlar altında kalıcı gizlilik. Sürüm 0.4.1, 2026.
+
+\bibitem{Fur88} Z.~Füredi. Matchings and covers in hypergraphs. \emph{Graphs Combin.} 4(1), 1988.
+
+\bibitem{GKS04} R.~Gandhi, S.~Khuller, A.~Srinivasan. Approximation algorithms for partial covering problems. \emph{J.\ Algorithms} 53(1), 2004.
+
+\bibitem{Karp72} R.~M.~Karp. Reducibility among combinatorial problems. \emph{Complexity of Computer Computations} içinde, Plenum, 1972.
+
+\bibitem{Lov75} L.~Lovász. On the ratio of optimal integral and fractional covers. \emph{Discrete Math.} 13(4), 1975.
+
+\bibitem{Maurer92} U.~Maurer. Conditionally-perfect secrecy and a provably-secure randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
+
+\bibitem{Mosca18} M.~Mosca. Cybersecurity in an era with quantum computers: will we be ready? \emph{IEEE Secur.\ Priv.} 16(5), 2018.
+
+\bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal composability. \emph{J.\ Cryptology} 23(4), 2010.
+
+\bibitem{OW84} L.~H.~Ozarow, A.~D.~Wyner. Wire-tap channel~II. \emph{AT\&T Bell Lab.\ Tech.\ J.} 63(10), 1984.
+
+\bibitem{Rhei02} B.~Güvenç. Rhei: uyarlanan eşikli diyalektik KEM. Sürüm 0.2, 2026.
+
+\bibitem{RS60} I.~S.~Reed, G.~Solomon. Polynomial codes over certain finite fields. \emph{J.\ Soc.\ Indust.\ Appl.\ Math.} 8(2), 1960.
+
+\bibitem{Shamir79} A.~Shamir. How to share a secret. \emph{Commun.\ ACM} 22(11), 1979.
+
+\bibitem{Sin64} R.~Singleton. Maximum distance $q$-nary codes. \emph{IEEE Trans.\ Inf.\ Theory} 10(2), 1964.
+
+\bibitem{WJSCN14} L.~Wang, S.~Jajodia, A.~Singhal, P.~Cheng, S.~Noel. $k$-zero day safety: a network security metric for measuring the risk of unknown vulnerabilities. \emph{IEEE Trans.\ Dependable Secure Comput.} 11(1), 2014.
+
+\bibitem{Yam86} H.~Yamamoto. Secret sharing system using $(k,L,n)$ threshold scheme. \emph{Electron.\ Commun.\ Japan (Part~I)} 69(9), 1986.
+
+\end{thebibliography}
+
+\end{document}
