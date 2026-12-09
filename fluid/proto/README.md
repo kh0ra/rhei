@@ -3,9 +3,10 @@
 This is research code and is not for production use (it is not constant time and has no side-channel protection).
 
 The paper is `../fluid_layered_key_establishment_v0_5_en.pdf` (Turkish edition
-`../akiskan_katmanli_model_v0_5.pdf`); numbers in the code refer to it. The
-prototype signs the plaintext share of a path, not the public key and ciphertext of
-messages M1 and M2 (Correction 10 of the paper).
+`../akiskan_katmanli_model_v0_5.pdf`); numbers in the code refer to it. On a real
+path the prototype signs messages M1 and M2 of the paper: the receiver signs the
+ephemeral public key, the sender signs the ciphertext with the masked share
+(Correction 10 of the paper).
 
 | File | Contents |
 |---|---|

@@ -1,5 +1,5 @@
 % !TEX program = xelatex
-% Fluid Layered Key Establishment -- formal model v0.4 (English)
+% Fluid Layered Key Establishment, formal model v0.5 (English)
 \documentclass[11pt,a4paper]{article}
 
 \usepackage{iftex}
@@ -113,16 +113,17 @@ statement of this document is affected.
 
 \paragraph{Correction 10 (what a path signature covers).} §\ref{sec:protocol} said
 that path messages are signed, next to the messages M1 and M2, which sign the
-ephemeral public key and the ciphertext. The reference implementation signs
+ephemeral public key and the ciphertext. Up to version 0.4.1 the reference implementation signed
 $(x,i,\text{direction})$ together with the plaintext share and its extension, and it
-does not sign the public key. The signatures do not enter the simulated view, so no
-scenario is affected. Sent in the clear, a signature on the plaintext would publish a
+did not sign the public key. The signatures do not enter the simulated view, so no
+scenario was affected. Sent in the clear, a signature on the plaintext would publish a
 hash of the share, a computational commitment like those of
 Remark~\ref{rem:betrayal-limits}(3), and the proof of Theorem~\ref{thm:comp}, which
 replaces the masked share by a uniform string, would not cover it.
-§\ref{sec:protocol} now says what the implementation signs, and signing M1 and M2 is
-listed in §\ref{sec:limits}. The theorems are stated for M1 and M2 and are not
-affected.
+The implementation now signs M1 and M2 on real paths: the receiver signs the ephemeral
+public key and the sender signs the ciphertext with the masked share, each bound to
+the epoch, the path, the direction and the session identifier. The theorems are
+stated for M1 and M2 and were not affected.
 
 \paragraph{Correction 11 (Turkish edition).} The Turkish edition gave the proof of
 Lemma~\ref{lem:expand} only as ``the same as in v0.1'', a proof that is not in this
@@ -1340,10 +1341,11 @@ cost of delaying forward secrecy by one log round. If reading the log produces a
 \paragraph{Scenario tests.} \status{Tested} The reference implementation
 (\texttt{fluid\_proto.py}). Path messages
 are signed with a stateful Lamport and Merkle signature using only \texttt{hashlib}
-(\texttt{hashsig.py}; research code, use SLH-DSA or XMSS in production). The
-implementation signs $(x,i,\text{direction})$ together with the plaintext share and
-its extension, and it does not sign the ephemeral public key, whereas M1 and M2 sign
-the public key and the ciphertext; the signatures do not enter the simulated view
+(\texttt{hashsig.py}; research code, use SLH-DSA or XMSS in production). On a real
+path the implementation signs M1 and M2: the receiver signs the ephemeral public key
+and the sender signs the ciphertext with the masked share, each bound to the epoch,
+the path, the direction and the session identifier; on an ideal path the sender signs
+the content of the channel. The signatures do not enter the simulated view
 (Correction~10). Paths bound to ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3 or
 Classic-McEliece-460896 are \emph{real}: in each epoch the receiver generates a fresh
 key of the family, the sender encapsulates, the share is masked with
@@ -1457,9 +1459,8 @@ cannot be closed in principle or are outside this work.
         real KEM: ML-KEM, validated against official vectors, and FrodoKEM,
         sntrup761, HQC and Classic McEliece through liboqs. None of them is
         constant-time or protected against side channels, and an isogeny family has no
-        implementation. The signatures are real (hash-based), but they cover the
-        plaintext share instead of the public key and the ciphertext of M1 and M2
-        (Correction~10).
+        implementation. The signatures are real (hash-based) and cover the messages M1
+        and M2 (Correction~10).
   \item \textbf{Cost.} Real families differ widely in size and speed: a Classic
         McEliece path costs a 524\,160-byte ephemeral public key and about 0.8~s of key
         generation per direction and epoch (§\ref{sec:protocol}). The allocation of
@@ -1507,7 +1508,7 @@ applications. \emph{CRYPTO}, 2021.
 sharing. \emph{CRYPTO}, 1995.
 
 \bibitem{HNDL01} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity
-under a recording budget and families that break over time. Version 0.1.1, 2026.
+under a recording budget and families that break over time. Version 0.2.1, 2026.
 
 \bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
 one-way functions. \emph{STOC}, 1989.

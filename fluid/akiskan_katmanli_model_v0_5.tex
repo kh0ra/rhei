@@ -1,5 +1,5 @@
 % !TEX program = xelatex
-% Akışkan Katmanlı Anahtar Kurulumu -- biçimsel model v0.4
+% Akışkan Katmanlı Anahtar Kurulumu, biçimsel model v0.5
 \documentclass[11pt,a4paper]{article}
 
 \usepackage{iftex}
@@ -122,14 +122,16 @@ etkilenmez.
 
 \paragraph{Düzeltme 10 (yol imzasının kapsadığı).} §\ref{sec:protocol}, yol
 iletilerinin imzalandığını, geçici açık anahtarı ve şifreli metni imzalayan M1 ve M2
-iletilerinin yanında söylüyordu. Referans uygulama ise $(x,i,\text{yön})$ ile birlikte
-düz metin payını ve ekini imzalar; açık anahtarı imzalamaz. İmzalar benzetimin
-görüşüne girmez; bu yüzden hiçbir senaryo etkilenmez. Açıkta gönderilseydi, düz metin
+iletilerinin yanında söylüyordu. 0.4.1 sürümüne kadar referans uygulama
+$(x,i,\text{yön})$ ile birlikte düz metin payını ve ekini imzalıyor, açık anahtarı
+imzalamıyordu. İmzalar benzetimin görüşüne girmez; bu yüzden hiçbir senaryo
+etkilenmedi. Açıkta gönderilseydi, düz metin
 üzerindeki bir imza payın bir özetini yayımlardı; bu, Not~\ref{rem:betrayal-limits}(3)
 içindekiler gibi hesaplamalı bir taahhüttür ve maskeli payı tekdüze bir diziyle
-değiştiren Teorem~\ref{thm:comp} kanıtı onu kapsamazdı. §\ref{sec:protocol} artık
-uygulamanın neyi imzaladığını söylüyor; M1 ve M2'nin imzalanması kapanmayanlar arasında
-listelendi (§\ref{sec:limits}). Teoremler M1 ve M2 için ifade edilmiştir ve etkilenmez.
+değiştiren Teorem~\ref{thm:comp} kanıtı onu kapsamazdı. Uygulama artık gerçek
+yollarda M1 ve M2'yi imzalıyor: alıcı geçici açık anahtarı, gönderici şifreli metni ve
+maskeli payı imzalar; her imza epoka, yola, yöne ve oturum kimliğine bağlıdır.
+Teoremler M1 ve M2 için ifade edilmiştir ve etkilenmedi.
 
 \paragraph{Düzeltme 11 (Türkçe baskı).} Türkçe baskı Önsav~\ref{lem:expand} kanıtını
 yalnızca ``v0.1 ile aynıdır'' diye veriyordu; o kanıt bu belgede yoktur. Artık İngilizce
@@ -1324,9 +1326,10 @@ verir.
 (\texttt{fluid\_proto.py}). Yol
 iletileri, yalnızca \texttt{hashlib} kullanan durumlu bir Lamport ve Merkle imzasıyla
 imzalanır (\texttt{hashsig.py}; araştırma kodu, üretim için SLH-DSA ya da XMSS).
-Uygulama $(x,i,\text{yön})$ ile birlikte düz metin payını ve ekini imzalar, geçici açık
-anahtarı imzalamaz; M1 ve M2 ise açık anahtarı ve şifreli metni imzalar. İmzalar
-benzetimin görüşüne girmez (Düzeltme~10). ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3
+Gerçek bir yolda uygulama M1 ve M2'yi imzalar: alıcı geçici açık anahtarı, gönderici
+şifreli metni ve maskeli payı imzalar; her imza epoka, yola, yöne ve oturum kimliğine
+bağlıdır; ideal bir yolda gönderici kanalın içeriğini imzalar. İmzalar benzetimin
+görüşüne girmez (Düzeltme~10). ML-KEM, FrodoKEM-976-SHAKE, sntrup761, HQC-3
 ya da Classic-McEliece-460896 ailesine bağlı yollar \emph{gerçektir}: alıcı her epokta
 o aileden taze bir anahtar üretir, gönderici kapsüller, pay $\mathrm{SHAKE256}(K)$ ile
 maskelenir, alıcı açar ve geçici gizli anahtarı siler. ML-KEM için \texttt{mlkem.py}
@@ -1438,8 +1441,7 @@ kapanamaz ya da bu çalışmanın dışındadır.
         resmî vektörlerle doğrulanmış ML-KEM ile liboqs üzerinden FrodoKEM,
         sntrup761, HQC ve Classic McEliece. Hiçbiri sabit zamanlı değildir ya da yan
         kanallara karşı korunmaz; bir izojeni ailesinin gerçeklemesi yoktur. İmzalar
-        gerçektir (hash tabanlı), ama M1 ve M2'deki açık anahtar ve şifreli metin
-        yerine düz metin payını kapsar (Düzeltme~10).
+        gerçektir (hash tabanlı) ve M1 ile M2 iletilerini kapsar (Düzeltme~10).
   \item \textbf{Maliyet.} Gerçek aileler boyut ve hız bakımından çok farklıdır: bir
         Classic McEliece yolu her yön ve epok için 524\,160 baytlık bir geçici açık
         anahtar ve yaklaşık 0,8~s anahtar üretimi gerektirir (§\ref{sec:protocol}).
@@ -1487,7 +1489,7 @@ applications. \emph{CRYPTO}, 2021.
 sharing. \emph{CRYPTO}, 1995.
 
 \bibitem{HNDL01} B.~Güvenç. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler
-altında kalıcı anahtar kapasitesi. Sürüm 0.1.1, 2026.
+altında kalıcı anahtar kapasitesi. Sürüm 0.2.1, 2026.
 
 \bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
 one-way functions. \emph{STOC}, 1989.
