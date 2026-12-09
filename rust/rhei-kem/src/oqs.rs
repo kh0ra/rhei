@@ -140,7 +140,8 @@ impl Component {
             unsafe { OQS_KEM_new(c_name.as_ptr()) }
         };
         let kem = NonNull::new(kem).ok_or(Error::UnknownComponent)?;
-        Ok(Component { kem, name: name.to_owned() })
+        let name = unsafe { CStr::from_ptr(kem.as_ref().method_name) }.to_string_lossy().into_owned();
+        Ok(Component { kem, name })
     }
 
     fn raw(&self) -> &OqsKem {

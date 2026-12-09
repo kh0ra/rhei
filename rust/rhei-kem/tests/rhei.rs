@@ -235,3 +235,14 @@ fn keyless_simulator_agrees_with_real_decapsulation() {
     }
     assert_eq!(cases, 3 * (3 + 3 * N + 2));
 }
+
+#[test]
+fn a_component_reports_the_canonical_name_whatever_the_spelling() {
+    let p = portfolio();
+    assert_eq!(Component::new("ml-kem-768").unwrap().name(), "ML-KEM-768");
+    let respelled: Vec<Component> = COMPONENTS.iter().map(|name| Component::new(&name.to_lowercase()).unwrap()).collect();
+    assert_eq!(respelled.iter().map(Component::name).collect::<Vec<_>>(), COMPONENTS);
+    let m = [7u8; 32];
+    let canonical = cca_encrypt(&p.comps, &p.pks, 3, 3, &m).unwrap();
+    assert_eq!(cca_encrypt(&respelled, &p.pks, 3, 3, &m).unwrap(), canonical);
+}

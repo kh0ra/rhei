@@ -48,6 +48,12 @@ fn main() {
         run(x, k, order, unavailable, Some(message(x)));
     }
     run(13, 3, FULL, &[2], None);
+    let (pks, sks): (Vec<&[u8]>, Vec<SecretKey>) = keys.iter().map(|(pk, sk)| (pk.as_slice(), sk.clone())).unzip();
+    let (key, mut ct) = encaps(&portfolio, &pks, 120, 4).unwrap();
+    ct.parts[2].body[0] ^= 0xff;
+    assert_eq!(decaps(&portfolio, &sks, &ct, &[], None).as_ref(), Ok(&key));
+    cases.push(json!({"variant": "cpa", "x": 120, "k": 4, "components": FULL, "unavailable": [],
+        "parts": parts_json(&ct.parts), "tag": hex::encode(ct.tag), "key": hex::encode(key.as_bytes())}));
     let data = json!({
         "generator": "rust/rhei-kem/examples/interop.rs",
         "liboqs": liboqs_version(),
