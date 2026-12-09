@@ -194,6 +194,34 @@ def check_tiers():
     assert tier_schemes(2, 3, 2, 1, 1, 0) > 0 and tier_schemes(3, 3, 2, 1, 1, 0) > 0
     assert tier_schemes(2, 3, 2, 1, 1, 1) == 0 and tier_schemes(3, 3, 2, 1, 1, 1) == 0
     assert tier_schemes(3, 4, 2, 1, 2, 1) == 0 and tier_schemes(3, 4, 2, 1, 1, 2) == 0
+    assert tier_schemes(3, 4, 2, 1, 1, 1) > 0 and tier_schemes(3, 4, 2, 1, 2, 0) > 0
+
+
+def burst_schemes(prime, paths, leak, length):
+    total = 2 * paths
+    units = [[int(j == i) for j in range(total)] for i in range(total)]
+    first, second = units[:paths], units[paths:]
+    leaks = list(itertools.combinations(range(paths), leak))
+    found = 0
+    for head in itertools.product(range(prime), repeat=length * paths):
+        key_one = [list(head[k * paths:(k + 1) * paths]) + [0] * paths for k in range(length)]
+        for tail in itertools.product(range(prime), repeat=length * total):
+            key_two = [list(tail[k * total:(k + 1) * total]) for k in range(length)]
+            keys = key_one + key_two
+            if all(rank([first[i] for i in one] + second + keys, prime) == leak + paths + 2 * length
+                   and all(rank([first[i] for i in one] + [second[i] for i in two] + keys, prime)
+                           == 2 * leak + 2 * length for two in leaks)
+                   for one in leaks) \
+               and all(rank(first + [second[i] for i in two] + keys, prime)
+                       == rank(first + [second[i] for i in two] + key_one, prime) + length for two in leaks):
+                found += 1
+    return found
+
+
+def check_burst_converse():
+    assert hndl.capacity(2, 0, 0, 1) == 1 and hndl.capacity(3, 0, 1, 1) == 1
+    assert burst_schemes(2, 2, 0, 1) > 0 and burst_schemes(3, 2, 0, 1) > 0 and burst_schemes(2, 3, 1, 1) > 0
+    assert burst_schemes(2, 2, 0, 2) == 0 and burst_schemes(2, 3, 1, 2) == 0
 
 
 def is_mds(matrix, prime):
@@ -239,6 +267,8 @@ if __name__ == "__main__":
     used = check_used_symbols(5, 4) + check_used_symbols(7, 5)
     print(f"used symbols: {used} leak sets; jointly secret exactly while leaks <= unused coefficients, "
           f"and then each one stays secret when all the others are known")
+    check_burst_converse()
+    print("burst converse: with 2 and 3 paths and two epochs no linear scheme exceeds the rate bound")
     check_tiers()
     print("tiers: with 3 and 4 paths over F_2 and F_3 no linear scheme with one symbol per path "
           "lies beyond the line of separate sharings")

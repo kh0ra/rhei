@@ -3,15 +3,21 @@ import math
 from fractions import Fraction
 
 
+def clauses(kills):
+    return [frozenset(clause) if isinstance(clause, (set, frozenset, tuple, list)) else frozenset([clause])
+            for clause in kills]
+
+
 def hit(kill_sets, discoveries):
     if isinstance(discoveries, str):
         raise TypeError("discoveries must be a collection of names, not a single string")
     found = set(discoveries)
-    return {family for family, kills in enumerate(kill_sets) if kills & found}
+    return {family for family, kills in enumerate(kill_sets)
+            if any(clause <= found for clause in clauses(kills))}
 
 
 def events(kill_sets):
-    return sorted(set().union(*kill_sets)) if kill_sets else []
+    return sorted(set().union(*(clause for kills in kill_sets for clause in clauses(kills))))
 
 
 def coverage(loads, kill_sets, d):
@@ -53,10 +59,12 @@ def best_allocation(paths, kill_sets, d):
                                   sum(load * load for load in loads), loads))
 
 
-def packing_optimum(rows, variables):
+def packing_optimum(rows, variables, bounds=None, scales=None):
     slack = len(rows)
-    tableau = [[Fraction(int(j in row)) for j in range(variables)]
-               + [Fraction(int(i == k)) for k in range(slack)] + [Fraction(1)]
+    bounds = bounds or [1] * slack
+    scales = scales or [1] * slack
+    tableau = [[Fraction(scales[i]) * int(j in row) for j in range(variables)]
+               + [Fraction(int(i == k)) for k in range(slack)] + [Fraction(bounds[i])]
                for i, row in enumerate(rows)]
     objective = [Fraction(-1)] * variables + [Fraction(0)] * (slack + 1)
     basis = list(range(variables, variables + slack))
@@ -87,12 +95,35 @@ def packing_optimum(rows, variables):
 
 def game_value(kill_sets, d):
     families = len(kill_sets)
-    safe = [family for family, kills in enumerate(kill_sets) if not kills]
-    if d == 0 or safe:
-        support = safe or list(range(families))
-        return Fraction(0), [Fraction(int(family in support), len(support)) for family in range(families)]
-    optimum, primal, _ = packing_optimum(maximal_hit_sets(kill_sets, d), families)
+    sets = maximal_hit_sets(kill_sets, d)
+    never = [family for family in range(families) if not any(family in chosen for chosen in sets)]
+    if never:
+        return Fraction(0), [Fraction(int(family in never), len(never)) for family in range(families)]
+    optimum, primal, _ = packing_optimum(sets, families)
     return 1 / optimum, [z / optimum for z in primal]
+
+
+def universal_weight(kill_sets):
+    rows, scales = [], []
+    for d in range(1, len(events(kill_sets)) + 1):
+        value, _ = game_value(kill_sets, d)
+        if value == 0:
+            raise ValueError("some family cannot be broken at this depth; no common scale")
+        for chosen in maximal_hit_sets(kill_sets, d):
+            rows.append(chosen)
+            scales.append(1 / value)
+    optimum, primal, _ = packing_optimum(rows, len(kill_sets), scales=scales)
+    return optimum, [z / optimum for z in primal]
+
+
+def cost_per_symbol(costs, kill_sets, d):
+    families = len(kill_sets)
+    sets = maximal_hit_sets(kill_sets, d)
+    if any(len(chosen) == families for chosen in sets):
+        return math.inf, None
+    rows = [{index for index, chosen in enumerate(sets) if family not in chosen} for family in range(families)]
+    optimum, _, loads = packing_optimum(rows, len(sets), bounds=costs)
+    return optimum, loads
 
 
 def fractional_hitting_number(kill_sets):

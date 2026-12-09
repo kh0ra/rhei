@@ -2,6 +2,7 @@ import math
 import os
 import random
 import sys
+from fractions import Fraction
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -15,6 +16,8 @@ KILL_SETS = [set(kills) for _, kills in rhei.PORTFOLIO]
 PRIME = 257
 PATHS, SILENCED, RECORDED, EPOCHS = 12, 2, 9, 600
 PUBLIC = {150: "module/cyclic-structure", 420: "quasi-cyclic-code"}
+SIZES = {"ML-KEM-768": (1184, 1088), "FrodoKEM-976-SHAKE": (15632, 15792), "sntrup761": (1158, 1039),
+         "HQC-3": (4514, 8978), "Classic-McEliece-460896": (524160, 156)}
 SECRET = {1: "quasi-cyclic-code", 425: "generic-lattice"}
 
 
@@ -200,6 +203,35 @@ def scenario_lifetime(rng):
         print(f"    {d}      {bound:.4f}  {exposed / trials:.4f}")
 
 
+def scenario_costs():
+    real = [index for index, name in enumerate(NAMES) if name in SIZES]
+    costs = [sum(SIZES[NAMES[index]]) for index in real]
+    kills = [KILL_SETS[index] for index in real]
+    price, loads = hndl.cost_per_symbol(costs, kills, 1)
+    chosen = {NAMES[real[position]]: int(load) for position, load in enumerate(loads) if load}
+    assert price == 15689 and chosen == {"sntrup761": 1, "HQC-3": 1}
+    assert hndl.cost_per_symbol(costs, kills, 2)[0] == math.inf
+    even = Fraction(sum(costs), len(real) - hndl.coverage([1] * len(real), kills, 1))
+    assert even == Fraction(573701, 2)
+    print("[8] bytes of public key and ciphertext per key symbol and epoch, five real families, depth 1")
+    print(f"    cheapest allocation {chosen}: {price}; one path per family: {float(even):.1f}")
+    print("    depth 2 needs a third group of families: no real component offers one today")
+
+
+def scenario_structures():
+    hybrids = [{("generic-lattice", "generic-code")}, {("generic-lattice", "isogeny-structure")},
+               {("generic-code", "isogeny-structure")}]
+    values = [hndl.game_value(hybrids, d)[0] for d in range(4)]
+    assert values == [0, 0, Fraction(1, 3), 1]
+    example = [frozenset([0]), frozenset([1, 2]), frozenset([1, 3]), frozenset([2, 3])]
+    ratio, weights = hndl.universal_weight(example)
+    assert ratio == Fraction(19, 20)
+    assert hndl.best_allocation(20, example, 1) == (8, 4, 4, 4) and hndl.best_allocation(20, example, 2) == (5, 5, 5, 5)
+    print(f"[9] three hybrid pairs: fraction read by 0..3 discoveries {[str(v) for v in values]}")
+    print(f"    no allocation fits every depth: best for depth 1 is (8, 4, 4, 4), for depth 2 (5, 5, 5, 5); "
+          f"best compromise is within a factor {1 / ratio} of both")
+
+
 if __name__ == "__main__":
     rng = random.Random(2026)
     scenario_capacity(rng)
@@ -209,4 +241,6 @@ if __name__ == "__main__":
     scenario_chain(rng)
     scenario_streaming(rng)
     scenario_lifetime(rng)
+    scenario_costs()
+    scenario_structures()
     print("ALL TESTS PASSED")

@@ -96,6 +96,71 @@ def check_dividend():
     return cases
 
 
+def check_general(kill_sets, rng):
+    families, names = len(kill_sets), hndl.events(kill_sets)
+    tau = hndl.hitting_number(kill_sets)
+    previous = Fraction(0)
+    for d in range(len(names) + 1):
+        value, weights = hndl.game_value(kill_sets, d)
+        assert sum(weights) == 1 and min(weights) >= 0
+        assert value == max(sum(weights[family] for family in hndl.hit(kill_sets, chosen))
+                            for chosen in subsets_up_to(names, d))
+        if value:
+            sets = hndl.maximal_hit_sets(kill_sets, d)
+            optimum, _, mixed = hndl.packing_optimum(sets, families)
+            assert min(mixed) >= 0 and sum(mixed) == optimum == 1 / value
+            assert all(sum(weight for weight, chosen in zip(mixed, sets) if family in chosen) >= 1
+                       for family in range(families))
+        assert previous <= value and (value == 1) == (d >= tau)
+        previous = value
+        for paths in range(1, 4):
+            best = min(hndl.coverage(loads, kill_sets, d) for loads in hndl.allocations(paths, families))
+            assert paths * value <= best <= paths * value + families - 1
+    check_leak_lemma(kill_sets, rng)
+
+
+def check_costs(kill_sets, rng):
+    families = len(kill_sets)
+    costs = [rng.randrange(1, 9) for _ in range(families)]
+    tau = hndl.hitting_number(kill_sets)
+    for d in range(len(hndl.events(kill_sets)) + 1):
+        optimum, loads = hndl.cost_per_symbol(costs, kill_sets, d)
+        if d >= tau:
+            assert optimum == math.inf and loads is None
+            continue
+        sets = hndl.maximal_hit_sets(kill_sets, d)
+        rows = [{index for index, chosen in enumerate(sets) if family not in chosen} for family in range(families)]
+        _, packing, _ = hndl.packing_optimum(rows, len(sets), bounds=costs)
+        assert min(loads) >= 0 and sum(cost * load for cost, load in zip(costs, loads)) == optimum
+        assert all(sum(loads[family] for family in range(families) if family not in chosen) >= 1 for chosen in sets)
+        assert min(packing) >= 0 and sum(packing) == optimum
+        assert all(sum(packing[index] for index in rows[family]) <= costs[family] for family in range(families))
+        flat, _ = hndl.cost_per_symbol([1] * families, kill_sets, d)
+        assert flat == 1 / (1 - hndl.game_value(kill_sets, d)[0])
+
+
+def check_universal():
+    example = [frozenset([0]), frozenset([1, 2]), frozenset([1, 3]), frozenset([2, 3])]
+    ratio, weights = hndl.universal_weight(example)
+    assert ratio == Fraction(19, 20) and weights == [Fraction(7, 19)] + [Fraction(4, 19)] * 3
+    assert [hndl.game_value(example, d)[0] for d in (1, 2)] == [Fraction(2, 5), Fraction(3, 4)]
+    optimal = {}
+    for d in (1, 2):
+        table = {loads: hndl.coverage(loads, example, d) for loads in hndl.allocations(20, 4)}
+        optimal[d] = {loads for loads, covered in table.items() if covered == min(table.values())}
+    assert optimal[1] == {(8, 4, 4, 4)} and optimal[2] == {(5, 5, 5, 5)}
+    assert hndl.universal_weight([set(kills) for _, kills in rhei.PORTFOLIO])[0] == 1
+
+
+def check_hybrid_example():
+    hybrids = [{("generic-lattice", "generic-code")}, {("generic-lattice", "isogeny-structure")},
+               {("generic-code", "isogeny-structure")}]
+    plain = [{"generic-lattice"}, {"generic-code"}, {"isogeny-structure"}]
+    assert [hndl.game_value(hybrids, d)[0] for d in range(4)] == [0, 0, Fraction(1, 3), 1]
+    assert [hndl.game_value(plain, d)[0] for d in range(4)] == [0, Fraction(1, 3), Fraction(2, 3), 1]
+    assert hndl.hitting_number(hybrids) == hndl.hitting_number(plain) == 3
+
+
 def check_rhei_rule(kill_sets, rng):
     families = len(kill_sets)
     broken = {family for family in range(families) if rng.random() < 0.3}
@@ -129,12 +194,14 @@ def check_examples():
 
 if __name__ == "__main__":
     rng = random.Random(2026)
-    exhaustive = sampled = leak_cases = allocation_cases = 0
+    exhaustive = sampled = leak_cases = allocation_cases = split = hybrid_cases = 0
     for families, universe in [(1, 1), (1, 3), (2, 2), (2, 3), (3, 2), (3, 3), (4, 3)]:
         for kill_sets in all_configurations(families, universe):
             check_configuration(list(kill_sets), allocation_paths=4)
             check_rhei_rule(list(kill_sets), rng)
             check_remarks(list(kill_sets), rng)
+            check_costs(list(kill_sets), rng)
+            split += hndl.universal_weight(list(kill_sets))[0] < 1
             if families <= 3:
                 check_leak_lemma(list(kill_sets), rng)
                 leak_cases += 1
@@ -152,6 +219,16 @@ if __name__ == "__main__":
             leak_cases += 1
             allocation_cases += 1
         sampled += 1
+    for _ in range(150):
+        universe = rng.randrange(3, 6)
+        kill_sets = [frozenset(frozenset(rng.sample(range(universe), rng.randrange(1, 3)))
+                               for _ in range(rng.randrange(1, 3)))
+                     for _ in range(rng.randrange(2, 5))]
+        check_general(kill_sets, rng)
+        check_costs(kill_sets, rng)
+        hybrid_cases += 1
+    check_universal()
+    check_hybrid_example()
     print(f"kill-set configurations: {exhaustive} exhaustive and {sampled} random")
     print("  fractional hitting number: matching and cover certificates agree (all)")
     print("  game value: allocation and adversary certificates agree for every depth (all)")
@@ -161,5 +238,10 @@ if __name__ == "__main__":
     print("  coverage reaches every path exactly when d >= tau; cov_d(1) >= k exactly when tau_k <= d (all)")
     print("  Rhei depth rule: threshold equals broken + cov_(tau*-1) + 1 (all)")
     print(f"  dividend identity of the capacity corollary: {check_dividend()} parameter choices")
+    print(f"  cost per key symbol: packing and covering certificates agree ({exhaustive + hybrid_cases})")
+    assert split == 0
+    print(f"  one allocation is optimal at every depth in all {exhaustive} exhaustive configurations "
+          f"(at most 3 discoveries); a counterexample with 4 discoveries is verified separately")
+    print(f"hybrid components: {hybrid_cases} random clause structures (game value, integer bound, leak count)")
     print(f"Rhei portfolio: tau = tau_f = 3, best 6-path allocation {check_examples()}")
     print("ALLOCATION CHECKS PASSED")
