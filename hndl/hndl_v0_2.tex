@@ -55,7 +55,7 @@
 \title{Kaydet-sonra-kır\\[4pt]\large Kayıt bütçesi ve zamanla kırılan aileler
 altında\\ kalıcı anahtar kapasitesi}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.2.1, 9 Aralık 2026\\[2pt]
+\date{Sürüm 0.2.2, 9 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.}
 
 \begin{document}
@@ -98,6 +98,19 @@ aritmetik çekirdek Lean~4 ile denetlenmiştir.
 
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.2.1 $\to$ v0.2.2}
+
+\paragraph{Düzeltme 7 (önceden paylaşılmış sır örneği).} Teorem~\ref{thm:burst}
+ardındaki not, \cite{Fluid04} düğüm şeritlerini, bir kez paylaşılan ve sayıma bir sabit
+ekleyen bir sır örneği olarak veriyordu. Bu şeritler her epokta tüketilir ve yeniden
+kurulur; yani sabit değildirler: bir düğüm sayıma kanal olarak girer ve dürüst bir
+düğüm sızamayan bir kanaldır (Tanım~\ref{def:kill}). Not artık bunu söylüyor. Notun,
+bir kez paylaşılan bir sır için söylediği değişmedi; hiçbir teorem etkilenmedi. Fluid
+belgesinin 0.5 sürümünün bağımsız incelemesinde bulundu.
+
+\paragraph{Ağırlıklı Rhei.} Bu addaki açık problem, Rhei belgesinin 0.3 sürümüyle
+\cite{Rhei03} yanıtlandı (§\ref{sec:limits}).
 
 \subsection*{v0.2 $\to$ v0.2.1}
 0.2 sürümünde eklenen kısımların ikinci bir bağımsız incelemesi,
@@ -963,8 +976,10 @@ kurnaz bir muhasebenin bu bedelden kaçamayacağını söyler. $c=0$ ve $\ell=1$
 yeniden \cite{Fluid04} sıkı sınırıdır.
 
 \begin{remark}
-Önceden paylaşılmış $\sigma$ simgelik bir sır (\cite{Fluid04} düğüm şeritleri),
-(i)'deki sayımın sağ yanına bir kez $\sigma$ ekler ve hızı değiştirmez.
+Önceden, bir kez paylaşılmış $\sigma$ simgelik bir sır, (i)'deki sayımın sağ yanına
+bir kez $\sigma$ ekler ve hızı değiştirmez. \cite{Fluid04} düğüm şeritleri böyle bir sır
+değildir: her epokta tüketilir ve yeniden kurulurlar; bu yüzden bir düğüm sayıma kanal
+olarak girer ve dürüst bir düğüm sızamayan bir kanaldır (Tanım~\ref{def:kill}).
 \end{remark}
 
 \subsection{Toplam kayıt bütçesi}\label{sec:stream}
@@ -1221,10 +1236,12 @@ adımları ve gerçel değerler için ortalama adımı biçimselleştirilmemişt
   \item \textbf{Üçüncü bir grup.} \status{Açık} $2$ derinliği üç aile grubu ister.
         Kafesler ve kodlar iki gruptur; prototiplerin bugün kullanabileceği üçüncü
         bir grubun gerçek bileşeni yoktur.
-  \item \textbf{Ağırlıklı Rhei.} \status{Açık} Not~\ref{rem:rhei}, payların ailelere
-        ağırlıkla verilmesini akla getirir. Altı pay ve derinlik 2 ile eşik $6$'dan
-        $5$'e iner; ama o zaman erişilemeyen bir bileşen ağırlığı kadar pay götürür;
-        erişilebilirlik de ağırlıkla sayılmalıdır.
+  \item \textbf{Ağırlıklı Rhei.} Rhei belgesinin 0.3 sürümüyle \cite{Rhei03}
+        yanıtlandı: paylar, Not~\ref{rem:rhei} içinde önerildiği gibi ailelere
+        ağırlıkla verilir ve erişilebilirlik de ağırlıkla sayılır. Altı pay ve
+        derinlik 2 ile eşik $6$'dan $5$'e iner ve erişilemeyen bir aile ağırlığı kadar
+        pay götürür. Tarafların her epokta yeni ağırlıklarda nasıl anlaşacağı orada
+        açıktır.
   \item \textbf{Evrenselden ne kadar uzak.} \status{Açık}
         Önerme~\ref{prop:universal}, $\upsilon$'nun $1$'in altına inebildiğini
         gösterir. $\upsilon$ için öldürücü yapı cinsinden bir alt sınırımız yok.
@@ -1305,6 +1322,8 @@ adımları ve gerçel değerler için ortalama adımı biçimselleştirilmemişt
 \bibitem{Rass13} S.~Rass. On game-theoretic network security provisioning. \emph{J.\ Netw.\ Syst.\ Manage.} 21(1), 2013.
 
 \bibitem{Rhei02} B.~Güvenç. Rhei: uyarlanan eşikli diyalektik KEM. Sürüm 0.2, 2026.
+
+\bibitem{Rhei03} B.~Güvenç. Rhei: uyarlanan eşikli diyalektik KEM. Sürüm 0.3, 2026.
 
 \bibitem{RS09} S.~Rass, P.~Schartner. Game-theoretic security analysis of quantum networks. \emph{ICQNM}, 2009.
 

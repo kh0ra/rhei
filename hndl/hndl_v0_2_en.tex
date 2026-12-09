@@ -47,7 +47,7 @@
 \title{Harvest now, decrypt later\\[4pt]\large Everlasting key capacity under a
 recording budget\\ and families that break over time}
 \author{Baturalp Güvenç}
-\date{Version 0.2.1, 9 December 2026\\[2pt]
+\date{Version 0.2.2, 9 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use.}
 
 \begin{document}
@@ -90,6 +90,20 @@ tested, and the arithmetic core is checked in Lean~4.
 
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.2.1 $\to$ v0.2.2}
+
+\paragraph{Correction 7 (the example of a secret shared in advance).} The remark after
+Theorem~\ref{thm:burst} gave the hub pads of \cite{Fluid04} as an example of a secret
+that is shared once and adds a constant to the count. Those pads are used up in every
+epoch and established again, so they are not a constant: a hub enters the count as a
+channel, and an honest hub is a channel that cannot leak
+(Definition~\ref{def:kill}). The remark now says so. What it says about a secret that
+is shared once is unchanged, and no theorem is affected. Found by the independent
+review of version 0.5 of the Fluid paper.
+
+\paragraph{Weighted Rhei.} The open problem of that name is answered by version 0.3 of
+Rhei \cite{Rhei03} (§\ref{sec:limits}).
 
 \subsection*{v0.2 $\to$ v0.2.1}
 A second independent review, of the material added in version 0.2, confirmed the proof
@@ -962,9 +976,11 @@ bookkeeping avoids this price. With $c=0$ and $\ell=1$ it is the tight bound of
 \cite{Fluid04} again.
 
 \begin{remark}
-A secret of $\sigma$ symbols shared in advance (the hub pads of \cite{Fluid04}) adds
-$\sigma$ once to the right-hand side of the count in (i) and does not change the
-rate.
+A secret of $\sigma$ symbols that is shared once, in advance, adds $\sigma$ once to the
+right-hand side of the count in (i) and does not change the rate. The hub pads of
+\cite{Fluid04} are not such a secret: they are used up in every epoch and established
+again, so a hub enters the count as a channel, and an honest hub is a channel that
+cannot leak (Definition~\ref{def:kill}).
 \end{remark}
 
 \subsection{A total recording budget}\label{sec:stream}
@@ -1225,10 +1241,12 @@ steps of the converses and the averaging step for real values are not formalised
   \item \textbf{A third group.} \status{Open} Depth $2$ needs three groups of
         families. Lattices and codes are two; no real component of a third group is
         available to the prototypes today.
-  \item \textbf{Weighted Rhei.} \status{Open} Remark~\ref{rem:rhei} suggests giving
-        shares to families by weight. With six shares and depth 2 the threshold falls
-        from $6$ to $5$; but an unavailable component then removes as many shares as
-        its weight, so availability has to be counted by weight as well.
+  \item \textbf{Weighted Rhei.} Answered by version 0.3 of Rhei \cite{Rhei03}, which
+        gives shares to families by weight, as Remark~\ref{rem:rhei} suggests, and
+        counts availability by weight as well: with six shares and depth 2 the
+        threshold falls from $6$ to $5$, and an unavailable family removes as many
+        shares as its weight. How the parties agree on new weights in every epoch is
+        open there.
   \item \textbf{How far from universal.} \status{Open}
         Proposition~\ref{prop:universal} shows that $\upsilon$ can be below $1$. We
         have no lower bound on $\upsilon$ in terms of the kill structure.
@@ -1309,6 +1327,8 @@ steps of the converses and the averaging step for real values are not formalised
 \bibitem{Rass13} S.~Rass. On game-theoretic network security provisioning. \emph{J.\ Netw.\ Syst.\ Manage.} 21(1), 2013.
 
 \bibitem{Rhei02} B.~Güvenç. Rhei: a dialectic KEM with an adaptive threshold. Version 0.2, 2026.
+
+\bibitem{Rhei03} B.~Güvenç. Rhei: a dialectic KEM with an adaptive threshold. Version 0.3, 2026.
 
 \bibitem{RS09} S.~Rass, P.~Schartner. Game-theoretic security analysis of quantum networks. \emph{ICQNM}, 2009.
 
