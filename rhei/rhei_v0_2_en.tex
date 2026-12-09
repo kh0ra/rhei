@@ -1,0 +1,875 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{construction}[theorem]{Algorithm}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\status}[1]{\textsf{\small[#1]}}
+\newcommand{\getsr}{\leftarrow}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\Ro}{\mathrm{H}}
+\newcommand{\Go}{\mathrm{G}}
+\newcommand{\Enc}{\mathsf{Encaps}}
+\newcommand{\Dec}{\mathsf{Decaps}}
+\newcommand{\hit}{\mathrm{hit}}
+\newcommand{\ctx}{\mathit{ctx}}
+\newcommand{\ct}{\mathit{ct}}
+\newcommand{\key}{\mathit{key}}
+\newcommand{\Adv}{\mathrm{Adv}}
+\newcommand{\sezgi}{\par\smallskip\noindent\emph{Intuition.}\ }
+
+\setlist{itemsep=2pt,topsep=4pt}
+\emergencystretch=2em
+
+\title{Rhei\\[4pt]\large A dialectic KEM with an adaptive threshold}
+\author{Baturalp Güvenç}
+\date{Version 0.2, 9 December 2026\\[2pt]
+\small For review. Not peer reviewed; not for production use.}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Rhei combines $n$ structurally opposed key encapsulation mechanisms (KEMs) into a
+single KEM. In every epoch the session secret is shared with $k_x$-of-$n$ Shamir and
+each share is encapsulated under a different family. The threshold $k_x$ is not fixed:
+it is computed by a deterministic rule from chained status bulletins that a board of
+authorities signs for every epoch. We give four results. (1)~The key stays secret even
+if $k_x-1$ families are broken; against chosen-ciphertext attacks we give a variant in
+the style of Fujisaki and Okamoto, with proof, that asks the components for
+chosen-plaintext security only. (2)~The threshold is the smallest value that still
+needs at least $\tau^*$ further independent discoveries on top of the announced breaks
+(the \emph{residual break depth}); a flat safety margin that counts families can both
+under-protect and over-protect in the same portfolio. (3)~\emph{Network-behaviour
+invariance}: with the freshness rule, an adversary who controls the network can stall
+epochs but cannot change the threshold of any epoch that starts. (4)~The online
+learning mechanism of version 0.1 (Hedge) is withdrawn: its loss is known at decision
+time, so the deterministic rule beats it in every epoch. A prototype with five real
+components, checked against the official vectors of each family, and a 600-epoch
+simulation are in §\ref{sec:sim}.
+\end{abstract}
+
+\tableofcontents
+
+\section*{Release notes}
+\addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.1 $\to$ v0.2}
+
+\paragraph{Correction 2 (encoding of hash inputs).} The prototype concatenated hash
+inputs without separators; $(x,i)=(1,11)$ and $(11,1)$ gave the same byte string. This
+is not exploitable for $n\le 9$, but it breaks the domain separation the proofs rely
+on. Inputs are now joined by an injective encoding with type tags and length prefixes
+(§\ref{sec:algs}).
+
+\paragraph{Correction 3 (network-behaviour invariance).} The invariance theorem of
+version 0.1 silently assumed that signals reach the parties. If signals travel over
+the network the theorem is false: an adversary who merely delays a valid, signed
+``broken'' signal keeps the counter stale and stops the threshold from rising (a
+downgrade by omission). In an experiment, dropping a single signal changed the
+threshold sequence in 79 epochs and broke secrecy in 51. In this version the
+authorities sign a chained status bulletin for every epoch and an epoch starts only
+when the whole chain is at hand (Definition~\ref{def:fresh},
+Theorem~\ref{thm:invariance}). Suppression is now a delay, not a downgrade.
+
+\paragraph{Correction 4 (the learning claim).} The loss $\ell_x(k)$ of version 0.1
+depends only on the counters $b_x$ and $f_x$, which are known at decision time. Then
+there is nothing to learn: the threshold with zero loss is computed directly in every
+epoch (Proposition~\ref{prop:hedge}). The regret bound is true but empty; moreover
+Hedge keeps sampling a threshold it knows to be unsafe until its weights adapt, and
+this window is $\Omega(\sqrt T)$ epochs long. The main mechanism is now the
+deterministic rule; Hedge is only a baseline. The subtitle of the paper changed
+accordingly.
+
+\paragraph{Correction 5 (the model of breaks, and the flat margin).} The simulation of
+version 0.1 broke families one at a time; but in the kill-set model the only kill
+event of FrodoKEM (``generic lattice'') breaks three families at once. Breaks are now
+modelled as discoveries. The same observation showed that a flat margin that counts
+families ($b_x+\mu+1$) does not see structure: a single discovery can exceed the
+margin. The threshold rule is redefined through the residual break depth
+(Definition~\ref{def:rule}, Theorem~\ref{thm:depth}).
+
+\paragraph{A term in the bound.} The term $2q/2^{256}$ in the secrecy theorem assumed
+that all component keys have 256 bits. The shared secret of FrodoKEM-976 has 192 bits;
+the term is now $q\,2^{-\kappa}+q\,2^{-256}$, where $\kappa$ is the length of the
+shortest component key.
+
+\paragraph{New.} Real components: FrodoKEM-976-SHAKE, sntrup761, HQC-3 and
+Classic-McEliece-460896 through liboqs~0.16.0, checked against the vectors published
+by each family, 310/310 (§\ref{sec:sim}). A chosen-ciphertext secure variant with
+proof (§\ref{sec:cca}). A literature review and a narrowed novelty claim
+(§\ref{sec:related}).
+
+\section{Position and novelty claim}\label{sec:related}
+
+This section rests on a literature review carried out in December 2026. Every
+source was verified on its primary page. The review is limited: the statements ``we
+found no'' below rest on a limited number of searches, not on a systematic survey.
+
+\paragraph{The core construction is not new.} Sharing a secret with a threshold scheme
+and encrypting each share under a separate scheme was defined, and proved secure
+against chosen-ciphertext attacks, in the multiple encryption work of Dodis and Katz
+\cite{DK05}; the authors present it explicitly as a way to spread over incomparable
+assumptions. The core of Rhei is an instance of that construction in KEM form. Older
+roots are robust combiners \cite{Her05,HKNRR05}; in the notation of Harnik et al.,
+Rhei is an $(n-k+1,n)$-robust combiner. In the post-quantum setting, Zeng et al.
+share one secret with a Shamir-type scheme over several KEM and quantum key
+distribution links \cite{ZBM24}; there all shares are needed and the analysis is
+against a passive adversary.
+
+\paragraph{KEM combiners.} All KEM combiners we could find are of the kind ``secure if
+at least one component is secure''; in the language of Rhei, $k=n$
+\cite{GHP18,BBFGS19,XWing24,Panther26}. We found no KEM combiner across families with a
+threshold below $n$.
+
+\paragraph{Chosen-ciphertext security.} Dodis and Katz require the components
+themselves to be chosen-ciphertext secure and use one-time signatures; their proof is
+in the standard model. The variant of §\ref{sec:cca} takes another route:
+re-encryption in the style of Fujisaki and Okamoto \cite{FO99,HHK17} asks the
+components for chosen-plaintext security only, needs no signatures, and holds when the
+secret keys of the broken components are in the hands of the adversary; the price is
+the random oracle model. The closest work we found that applies Fujisaki-Okamoto on
+top of a combiner is Spilling-Cascade \cite{CLM25}; it too is of the ``at least one
+component'' kind.
+
+\paragraph{Adaptive threshold.} Changing a threshold over time is old:
+threshold-changeable sharing \cite{MPSW99}, and proactive sharing with a changing
+committee and threshold \cite{CHURP19}. These works leave when and to what value the
+threshold changes to an outside decision. The closest precedent that adjusts a
+threshold to observed evidence of failures and threats is dynamic Byzantine quorum
+systems \cite{AMPRW00}. One work selects Shamir parameters by reinforcement learning
+\cite{KUK18}; it gives no regret bound and its inputs are not authenticated. We found
+no work that changes the threshold of a combiner in response to cryptanalysis
+announcements.
+
+\paragraph{Invariance and freshness.} The principle ``every input to a security
+decision must be authenticated'' is the known condition for downgrade resilience in
+key exchange \cite{BBF16}; for a downgrade game at the combiner level see
+\cite{GR26}. The attack of suppressing a valid bulletin (a freeze attack) and its
+remedy, signed and numbered freshness information, are known from software update
+systems \cite{TUF10}. Theorem~\ref{thm:invariance} applies these two known principles
+to Rhei; it is not a new principle.
+
+\paragraph{Diversity measure.} $\tau_k$ is in substance a known quantity.
+Combinatorially it is partial set cover \cite{GKS04}. In network security it is the
+same idea as $k$-zero day safety, which counts the distinct zero-day vulnerabilities
+needed to compromise an asset, and like it, it is NP-hard \cite{WJSCN14}. In
+cryptography we found no named measure of this form; but the same reasoning appears in
+practice. NIST selected HQC as a backup to ML-KEM that rests on different mathematics
+\cite{NISTHQC25}. After progress in the structural cryptanalysis of Goppa codes, the
+BSI advised against Classic McEliece in new developments and stated that FrodoKEM and
+ML-KEM, which rest on different mathematics, are not affected \cite{BSI26}; this is
+the real counterpart of the ``Goppa distinguisher'' event of the example portfolio.
+
+\paragraph{The claim of this work.} Version 0.1 said three things were new: the learned
+threshold, network-behaviour invariance and $\tau_k$. After the review all three
+narrow. The learned threshold is withdrawn (Correction~4). Invariance is an
+application of known principles. $\tau_k$ is an application of a known measure to
+assumption families. What we believe to be new is:
+\begin{enumerate}
+  \item for a KEM combiner across families with a threshold below $n$, a proof in the
+        style of Fujisaki and Okamoto that asks the components for chosen-plaintext
+        security only and holds when the keys of the broken components are in the
+        hands of the adversary (Theorem~\ref{thm:cca});
+  \item the rule that picks the threshold as the smallest value preserving the
+        residual break depth under the announced breaks, its guarantee, and its
+        comparison with a flat margin (Definition~\ref{def:rule},
+        Theorem~\ref{thm:depth}, Proposition~\ref{prop:flat});
+  \item a negative result: with a loss of the kind used in version 0.1, Hedge loses
+        to the deterministic rule and its adaptation window lasts $\Omega(\sqrt T)$
+        epochs (Proposition~\ref{prop:hedge}).
+\end{enumerate}
+This claim becomes final only after external review.
+
+\section{Definitions}\label{sec:defs}
+
+\begin{definition}[Portfolio]
+$\Phi=(f_1,\dots,f_n)$ are KEMs that rest on different assumptions. Each $f_i$ comes
+with a triple $(\mathsf{KeyGen}_i,\Enc_i,\Dec_i)$ and a \emph{kill set}
+$\cK(f_i)\subseteq\cD$: $\cD$ is the set of possible cryptanalytic discoveries and
+$\cK(f_i)$ are the discoveries known to break $f_i$. For a set of discoveries
+$D\subseteq\cD$ the \emph{families hit} are $\hit(D)=\{i:\ D\cap\cK(f_i)\neq\emptyset\}$.
+\end{definition}
+
+\begin{definition}[Threshold break depth and residual depth]\label{def:tauk}
+Let $B\subseteq\{1,\dots,n\}$ be the set of families that are already broken.
+\[
+  \tau_k(\Phi\mid B)\;=\;\min\bigl\{\,|D| \;:\; D\subseteq\cD,\ |B\cup\hit(D)|\ge k\,\bigr\},
+  \qquad \tau_k(\Phi)=\tau_k(\Phi\mid\emptyset).
+\]
+$\tau_k(\Phi\mid B)$ is the least number of further discoveries needed to have at least
+$k$ broken families when $B$ is broken. $\tau_n(\Phi)$ is the measure $\tau$ of the
+Fluid Layered Key Establishment paper \cite{Fluid04}.
+\end{definition}
+
+\begin{proposition}[Properties]\label{prop:tauk}\status{Proved; Tested}
+\begin{enumerate}[label=(\alph*)]
+  \item $\tau_k(\Phi\mid B)\le\tau_{k+1}(\Phi\mid B)$; if $B\subseteq B'$ then
+        $\tau_k(\Phi\mid B')\le\tau_k(\Phi\mid B)$.
+  \item $\tau_k(\Phi\mid B)=0$ if and only if $|B|\ge k$. If every kill set is nonempty
+        and $k\le n$ then $\tau_k(\Phi\mid B)\le\max(0,\,k-|B|)$.
+  \item If the kill sets are pairwise disjoint then $\tau_k(\Phi\mid B)=\max(0,\,k-|B|)$.
+  \item Computing it is a partial covering problem; the case $k=n$, $B=\emptyset$ is
+        the set cover problem, which is NP-hard in general \cite{Karp72}. For small
+        portfolios brute force suffices.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) Every set that reaches at least $k+1$ families also reaches $k$; if $B'$ is larger
+the same $D$ still works. (b) $D=\emptyset$ suffices exactly when $|B|\ge k$. It is
+enough to pick one discovery from the kill set of each of $k-|B|$ unbroken families.
+(c) With disjoint sets a discovery hits at most one family; together with (b) this
+gives equality. (d) By definition: discoveries are the sets and families are the
+elements to cover.
+\end{proof}
+
+\begin{definition}[Security floor]
+For a target depth $\tau^*$, $k_{\min}=\min\{k:\tau_k(\Phi)\ge\tau^*\}$.
+\end{definition}
+
+\begin{remark}[Example portfolio]\label{rem:portfolio}
+ML-KEM-768 (\{generic lattice, module or cyclic structure\}), FrodoKEM-976 (\{generic
+lattice\}), sntrup761 (\{generic lattice, NTRU Prime structure\}), HQC-3 (\{generic
+code, quasi-cyclic code\}), Classic McEliece 460896 (\{generic code, Goppa
+distinguisher\}), an isogeny KEM (\{isogeny structure\}). For this portfolio
+$\tau_1=\tau_2=\tau_3=1$, $\tau_4=\tau_5=2$, $\tau_6=3$; for $\tau^*=2$ the floor is
+$k_{\min}=4$. The residual depth sees structure: if Classic McEliece is announced
+broken then $\tau_4(\Phi\mid\{\text{McEliece}\})=1$, because a single generic lattice
+discovery breaks three more families; $\tau_5(\Phi\mid\{\text{McEliece}\})=2$. The
+classification is illustrative; it reflects known reductions only.
+\end{remark}
+
+\section{Algorithms}\label{sec:algs}
+
+$\Ro$ and $\Go$ are random oracles (SHAKE256 and SHA3-256 in practice); domains are
+separated by labels. Hash inputs are joined by an injective encoding with type tags
+and length prefixes: distinct input tuples map to distinct byte strings (Correction~2).
+Shamir sharing \cite{Shamir79} is over $\mathrm{GF}(2^8)$, byte by byte; share $j$ is the point $x=j$.
+
+\subsection{The chosen-plaintext secure core}
+
+\begin{construction}[$\mathsf{Rhei.Encaps}(\mathit{pk}_1..\mathit{pk}_n,x,k)$]\label{alg:enc}
+\begin{enumerate}
+  \item $S\getsr\{0,1\}^{256}$; $(s_1,\dots,s_n)\getsr\mathsf{Shamir}_{k,n}(S)$.
+  \item For each $i$: $(K_i,c_i)\getsr\Enc_i(\mathit{pk}_i)$ and
+        $b_i=s_i\oplus\Ro(\text{``share''},x,i,k,n,K_i)$.
+  \item $h=\Ro(\text{``ct''},x,k,c_1,\dots,c_n)$;
+        $\key=\Ro(\text{``key''},S,h)$;
+        $\mathit{tag}=\Ro(\text{``tag''},S,h)_{[1..128]}$.
+  \item Output $\key$ and $\ct=(x,k,(c_i,b_i)_i,\mathit{tag})$.
+\end{enumerate}
+\end{construction}
+
+\begin{construction}[$\mathsf{Rhei.Decaps}(\mathit{sk}_1..\mathit{sk}_n,\ct,U)$]\label{alg:dec}
+$U$ is the set of unhealthy (deprecated or failing) components.
+\begin{enumerate}
+  \item Recompute $h$. For each $i\notin U$:
+        \[K_i=\Dec_i(\mathit{sk}_i,c_i),\qquad s_i=b_i\oplus\Ro(\text{``share''},x,i,k,n,K_i).\]
+  \item Reject if there are fewer than $k$ shares.
+  \item For each $k$-subset $J$ let $S_J=\mathsf{Interp}_J(0)$; for the first $J$ with
+        $\Ro(\text{``tag''},S_J,h)_{[1..128]}=\mathit{tag}$ return
+        $\Ro(\text{``key''},S_J,h)$. Reject if none matches.
+\end{enumerate}
+\end{construction}
+
+\begin{remark}[Choice of binding]
+The key and the tag are bound to the KEM ciphertexts ($c_i$), not to the share bodies
+($b_i$). A corrupted body only yields a wrong share and is filtered out by the tag
+search; because the $c_i$ are bound, the attack that mixes and matches components is
+closed (Correction~1, version 0.1). This tolerance is incompatible with
+chosen-ciphertext security; the variant of §\ref{sec:cca} gives it up on purpose.
+\end{remark}
+
+\subsection{Status bulletins and freshness}
+
+\begin{definition}[Status bulletin]\label{def:bulletin}
+The board of authorities has $N_a$ members and threshold $t_a$. The \emph{status
+bulletin} of epoch $x$ is the quadruple $D_x=(x,B_x,F_x,h_{x-1})$ together with at
+least $t_a$ distinct authority signatures on its digest. $B_x$ is the set of families
+announced broken and $F_x$ the set announced unavailable;
+$h_x=\Ro(\text{``bulletin''},x,B_x,F_x,h_{x-1})$ and $h_0$ is fixed. We write
+$b_x=|B_x|$ and $f_x=|F_x|$.
+\end{definition}
+
+\begin{definition}[Freshness rule]\label{def:fresh}
+A party starts epoch $x$ only if it holds all bulletins $D_1,\dots,D_x$ and each is
+valid: $D_y$ carries epoch number $y$, previous digest $h_{y-1}$ and at least $t_a$
+valid signatures. Everything else is a \emph{network event}: dropping, delaying,
+replaying or reordering messages (bulletins included), and injecting unsigned or
+badly signed messages. Transport errors are repaired by retransmission and enter no
+counter.
+\end{definition}
+
+\begin{assumption}[Consistent board]\label{ass:board}\status{Assumption}
+Honest authorities sign at most one bulletin per epoch and all of them sign the same
+one. How the authorities reach agreement among themselves is outside this paper.
+\end{assumption}
+
+\begin{remark}
+If $c$ authorities are compromised and $t_a>(N_a+c)/2$, any two valid signature sets
+intersect in an honest authority and the bulletin is unique without assuming that the
+honest authorities agree. The 2-of-3 board of the example does not meet this condition
+for $c=1$; hence the assumption is stated explicitly.
+\end{remark}
+
+\subsection{The threshold rule}
+
+\begin{definition}[Depth-preserving rule]\label{def:rule}
+In epoch $x$
+\[
+  k_x\;=\;\min\bigl\{\,k\le n-f_x \;:\; \tau_k(\Phi\mid B_x)\ge\tau^*\,\bigr\}.
+\]
+If no such $k$ exists the epoch does not start and an alarm is raised. The receiver
+rejects a ciphertext whose $(x,k)$ differs from the $(x,k_x)$ it computed itself.
+\end{definition}
+
+\begin{definition}[Flat margin rule]\label{def:flat}
+For comparison: with a margin $\mu\ge0$, $k_x=\max(k_{\min},\,b_x+\mu+1)$; if
+$k_x>n-f_x$ the epoch does not start.
+\end{definition}
+
+\section{Correctness and secrecy}\label{sec:security}
+
+\begin{theorem}[Correctness]\label{thm:correct}\status{Proved; Tested}
+If messages are delivered intact and $|U|\le n-k$, then $\mathsf{Rhei.Decaps}$ returns
+a key different from that of $\mathsf{Rhei.Encaps}$ with probability at most
+$\sum_i\delta_i+\binom{n}{k}2^{-128}$; $\delta_i$ is the decapsulation failure
+probability of $f_i$.
+\end{theorem}
+\begin{proof}
+If all healthy components decapsulate correctly there are at least $k$ correct shares
+and the right subset verifies the tag. A wrong subset matches the tag with probability
+$2^{-128}$ per subset in the random oracle model.
+\end{proof}
+\sezgi If $n-k$ components fall silent the remaining $k$ shares still give the secret;
+if a wrong share slips in, the tag exposes it.
+
+\begin{theorem}[Secrecy]\label{thm:secrecy}\status{Proved; Tested}
+Let the adversary know the secret keys of the families in a set
+$B\subseteq\{1,\dots,n\}$ with $|B|\le k-1$. If every remaining $f_i$ is a
+chosen-plaintext secure KEM and the shared secrets of the components have at least
+$\kappa$ bits, then for every distinguisher $A$ making $q$ oracle queries
+\[
+  \bigl|\Pr[A(\ct,\key)=1]-\Pr[A(\ct,U_{256})=1]\bigr|
+  \;\le\;\sum_{i\notin B}\varepsilon^{\mathrm{cpa}}_i+\frac{q}{2^{\kappa}}+\frac{q}{2^{256}} .
+\]
+\end{theorem}
+\begin{proof}
+By a sequence of games.
+\begin{itemize}
+  \item[$H_0$] The real game.
+  \item[$H_1$] For each $i\notin B$ the $K_i$ used in the mask is replaced by a uniform,
+        independent value. Each step is a chosen-plaintext reduction; the reduction
+        generates the keys of the other families itself and hands those of $B$ to the
+        adversary. Total difference $\sum_{i\notin B}\varepsilon^{\mathrm{cpa}}_i$.
+  \item[$H_2$] For $i\notin B$ the mask $\Ro(\text{``share''},\dots,K_i)$ becomes a
+        uniform string. $K_i$ is now independent of the adversary's view; as every
+        query carries a single $i$, this is indistinguishable except with probability
+        $q\,2^{-\kappa}$. Now $b_i$ hides $s_i$ with a one-time pad.
+\end{itemize}
+In $H_2$ the adversary's only information about $S$ is at most $k-1$ shares. In Shamir
+sharing, $k-1$ shares leave exactly the same number of polynomials consistent with
+every value of the secret; $S$ stays uniform. $\key$ and $\mathit{tag}$ are oracle
+outputs that depend on $S$; unless the adversary queries $S$, $\key$ is uniform and
+$\mathit{tag}$ is independent of it. This happens with probability at most
+$q\,2^{-256}$.
+\end{proof}
+\sezgi Seeing the secret takes $k$ shares; each share is locked by a different family.
+Whoever opens $k-1$ locks learns nothing about the secret, thanks to Shamir.
+
+\begin{remark}[Scope]
+The theorem is at the chosen-plaintext level and is meant for ephemeral, authenticated
+keys; the path channels of Fluid Layered Key Establishment are exactly this use
+\cite{Fluid04}. For long-lived keys and an active adversary, use the variant of
+§\ref{sec:cca}.
+\end{remark}
+
+\section{The chosen-ciphertext secure variant}\label{sec:cca}
+
+The idea is that of the Fujisaki-Okamoto transformation \cite{FO99,HHK17}: all the
+randomness of encryption is derived from the message; once the receiver has found the
+message it rebuilds the ciphertext from scratch and compares. For this the
+encapsulation of every component must be deterministic when its random tape is given
+explicitly: $(K,c)=\Enc_i(\mathit{pk}_i;r)$.
+
+\begin{construction}[$\mathsf{Rhei^{cca}.Encaps}(\mathit{pk}_1..\mathit{pk}_n,x,k)$]\label{alg:ccaenc}
+\begin{enumerate}
+  \item $\ctx=(x,k,n,p)$, where $\mathit{ad}_i$ is the name of the component and
+        \[p=\Ro(\text{``pk''},\mathit{ad}_1,\mathit{pk}_1,\dots,\mathit{ad}_n,\mathit{pk}_n).\]
+  \item $m\getsr\{0,1\}^{256}$ and $(a_1,\dots,a_{k-1},\,r_1,\dots,r_n,\,d)=\Go(\ctx,m)$.
+  \item $s_j=m\oplus\bigoplus_{t=1}^{k-1}a_t\,j^{\,t}$ (Shamir sharing with
+        coefficients $a_t$).
+  \item For each $i$: $(K_i,c_i)=\Enc_i(\mathit{pk}_i;r_i)$ and
+        $b_i=s_i\oplus\Ro(\text{``share''},\ctx,i,c_i,K_i)$.
+  \item $\ct=(x,k,(c_i,b_i)_i,d)$ and $\key=\Ro(\text{``key''},\ctx,m,\ct)$.
+\end{enumerate}
+Write $\mathsf{E}(\ctx,m)$ for the ciphertext that steps 2 to 5 produce for a given
+$m$; $\mathsf{E}$ is deterministic.
+\end{construction}
+
+\begin{construction}[$\mathsf{Rhei^{cca}.Decaps}(\mathit{pk},\mathit{sk},\ct,U)$]\label{alg:ccadec}
+$U$ is the set of components whose decapsulation is skipped; $\ctx$ is recomputed from
+the $(x,k)$ of the ciphertext and the public keys.
+\begin{enumerate}
+  \item Reject if the format is wrong or $n-|U|<k$.
+  \item For each $i\notin U$: $K_i=\Dec_i(\mathit{sk}_i,c_i)$ and
+        $s_i=b_i\oplus\Ro(\text{``share''},\ctx,i,c_i,K_i)$.
+  \item For each $k$-subset $J$ let $m_J=\mathsf{Interp}_J(0)$. If the last component
+        of $\Go(\ctx,m_J)$ equals $d$ and $\mathsf{E}(\ctx,m_J)=\ct$, return
+        $\Ro(\text{``key''},\ctx,m_J,\ct)$.
+  \item Reject if none matches ($\bot$).
+\end{enumerate}
+\end{construction}
+
+\begin{theorem}[Chosen-ciphertext security]\label{thm:cca}
+\status{Proved in the random oracle model; Tested}
+Let $\Go$ and $\Ro$ be independent random oracles. Let the adversary $\cA$ know the
+secret keys of the families in a set $B\subseteq\{1,\dots,n\}$, with $|B|\le k^*-1$
+for the threshold $k^*$ of the target ciphertext. Let $\cA$ make at most $q_G$ queries
+to $\Go$, $q_H$ queries to $\Ro$ and $q_D$ decapsulation queries $(\ct,U)$, with no
+restriction other than $\ct\ne\ct^*$ ($x$, $k$ and $U$ are free). Let the shared
+secrets of the components have at least $\kappa$ bits and $\delta=\sum_i\delta_i$.
+Then for every $i\notin B$ there is a chosen-plaintext adversary $\mathcal R_i$ such
+that
+\[
+  \Adv^{\mathrm{cca}}(\cA)\;\le\;2\Bigl(\sum_{i\notin B}\Adv^{\mathrm{cpa}}_{f_i}(\mathcal R_i)
+  +q_G\,\delta+\frac{q_D\binom{n}{\lfloor n/2\rfloor}}{2^{255}}+\frac{q_G^2}{2^{257}}
+  +\frac{q_H}{2^{\kappa}}+\frac{q_G+q_H}{2^{256}}\Bigr).
+\]
+\end{theorem}
+\begin{proof}
+$\Adv^{\mathrm{cca}}$ is the advantage of $\cA$ in telling the real key from a uniform
+string. Three games are used.
+
+\emph{$G_0$: the real game.}
+
+\emph{$G_1$: decapsulation without secret keys.} The decapsulation oracle is replaced
+by this simulation: on a query $(\ct,U)$ it returns $\bot$ if the format is wrong or
+$n-|U|<k$; otherwise, for every $m$ that $\cA$ has queried to $\Go$ with context
+$\ctx$, it tests $\mathsf{E}(\ctx,m)=\ct$ and returns $\Ro(\text{``key''},\ctx,m,\ct)$
+for the first $m$ that matches; if none matches it returns $\bot$. The simulation uses
+public keys only. The two oracles differ only in these cases.
+\begin{itemize}
+  \item \emph{The real oracle accepts, the simulation rejects.} The real oracle found
+        an $m_J$ with $\mathsf{E}(\ctx,m_J)=\ct$. It cannot be that
+        $(\ctx,m_J)=(\ctx^*,m^*)$, because $\mathsf{E}$ is deterministic and
+        $\ct\ne\ct^*$. Hence $\cA$ never queried $\Go(\ctx,m_J)$, and the value $d$ at
+        that point is uniform and independent of its view; earlier rejections teach
+        only inequalities about it. A query has at most $\binom{n}{k}$ candidates; the
+        total probability is at most $q_D\binom{n}{\lfloor n/2\rfloor}2^{-255}$.
+  \item \emph{The simulation accepts, the real oracle rejects or returns another
+        key.} The simulation found a queried $m$ with $\mathsf{E}(\ctx,m)=\ct$. If at
+        least $k$ of the healthy components decapsulate their $c_i$ correctly, the
+        real oracle finds $m$ too; if not, this is a correctness failure for a queried
+        message: at most $q_G\,\delta$. For another $m'\ne m$ to give the same $\ct$
+        the values $d$ must collide: at most $q_G^2\,2^{-257}$.
+\end{itemize}
+
+\emph{$G_2$: the randomness of the target is fresh.} In the target ciphertext, fresh
+uniform $(a^*,r^*,d^*)$ replace $\Go(\ctx^*,m^*)$ and a fresh uniform key replaces
+$\Ro(\text{``key''},\ctx^*,m^*,\ct^*)$. Unless $\cA$ queries the oracles at $m^*$,
+$G_1$ and $G_2$ are identical; call this query event $Q$. In $G_2$ the key is uniform
+in both worlds, so the advantage is zero. Hence
+$\Adv^{\mathrm{cca}}(\cA)\le 2\,|G_0-G_1|+2\Pr[Q]$.
+
+\emph{Bounding $\Pr[Q]$.} In $G_2$ no secret key is used and $\ct^*$ is the encryption
+of a uniform $m^*$ under fresh randomness. The families $i\notin B$ are handled one by
+one: the $K^*_i$ used in the mask is replaced by a uniform value independent of
+$c^*_i$. In each step $\mathcal R_i$ receives $(\mathit{pk}_i,c^*_i,K)$ from its own
+game, generates the other key pairs itself, hands those of $B$ to $\cA$, answers
+decapsulation queries with the simulation, and outputs 1 if $Q$ occurs; $\Pr[Q]$
+changes by at most $\Adv^{\mathrm{cpa}}_{f_i}(\mathcal R_i)$ per step. In the last
+hybrid the masks for $i\notin B$ are uniform, since $\cA$ can query them only with
+probability $q_H\,2^{-\kappa}$; the knowledge of $\cA$ about $m^*$ consists of at most
+$k^*-1$ shares, and $d^*$ is independent. By Shamir secrecy $m^*$ is uniform; the
+probability of $Q$ is at most $(q_G+q_H)\,2^{-256}$.
+\end{proof}
+\sezgi The only way to produce a valid ciphertext is to know $m$, because every byte
+of the ciphertext is derived from $m$ and the receiver rebuilds and compares it. So
+the decapsulation oracle cannot tell the adversary anything it does not already know,
+and we can imitate it without secret keys. What remains is an adversary without an
+oracle who must find $m$, and that requires breaking $k$ families, as in
+Theorem~\ref{thm:secrecy}.
+
+\begin{remark}[What is gained and what is paid]\label{rem:ccacost}
+(i)~The unbroken components need chosen-plaintext security only; they need not be
+chosen-ciphertext secure on their own. (ii)~Every modification is rejected: the
+tolerance of the core for a corrupted body is gone here, and a transport error is
+repaired by retransmission. The tolerance for unavailable components ($|U|\le n-k$)
+remains; even if the decapsulation of one component fails, the right key is found as
+long as there are spare shares. (iii)~The price: decapsulation performs $n$
+re-encapsulations, and the receiver must be able to run the public-key operation of
+all $n$ families. (iv)~The proof is in the classical random oracle model; this paper
+has no proof in the quantum random oracle model. \status{Open}
+\end{remark}
+
+\section{Security of the threshold}\label{sec:threshold}
+
+\begin{theorem}[Residual depth]\label{thm:depth}\status{Proved; Tested}
+Let epoch $x$ start with threshold $k_x$ under the depth-preserving rule. Let
+$A_x\subseteq\cD$ be the discoveries the adversary holds and let the \emph{unannounced}
+ones be $Z_x=\{d\in A_x:\ \hit(\{d\})\not\subseteq B_x\}$. If $|Z_x|\le\tau^*-1$ then
+the number of families the adversary has broken is $|\hit(A_x)|\le k_x-1$; hence
+Theorem~\ref{thm:secrecy} and Theorem~\ref{thm:cca} apply to the epoch key.
+\end{theorem}
+\begin{proof}
+The families hit by announced discoveries lie in $B_x$; that is,
+$\hit(A_x)\subseteq B_x\cup\hit(Z_x)$. By the rule
+$\tau_{k_x}(\Phi\mid B_x)\ge\tau^*>|Z_x|$, so the minimality in the definition gives
+$|B_x\cup\hit(Z_x)|<k_x$.
+\end{proof}
+\sezgi The threshold is chosen so that, on top of the known breaks, the adversary
+needs at least $\tau^*$ new discoveries. If it holds fewer secret discoveries than
+that, it cannot reach $k_x$ families.
+
+\begin{proposition}[Minimality and relation to the flat margin]\label{prop:flat}\status{Proved; Tested}
+\begin{enumerate}[label=(\alph*)]
+  \item $k_x$ is the smallest usable threshold that gives the guarantee of
+        Theorem~\ref{thm:depth}: for every smaller $k$ there is an adversary that
+        breaks $k$ families with at most $\tau^*-1$ unannounced discoveries.
+  \item $k_x\ge\max(k_{\min},\,b_x+\tau^*)$.
+  \item If the kill sets are pairwise disjoint there is equality: the rule reduces to
+        the flat margin rule with $\mu=\tau^*-1$.
+  \item In every epoch started under the flat margin rule, the key is secret if at
+        most $\mu$ broken families are unannounced.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) For $k<k_x$ we have $\tau_k(\Phi\mid B_x)<\tau^*$; the minimising $D$ of the
+definition is the adversary. (b) By Proposition~\ref{prop:tauk}(a),
+$\tau_k(\Phi\mid B_x)\le\tau_k(\Phi)$, so $k_x\ge k_{\min}$; by
+Proposition~\ref{prop:tauk}(b), $\tau^*\le\tau_{k_x}(\Phi\mid B_x)\le k_x-b_x$. (c) By
+Proposition~\ref{prop:tauk}(c), $\tau_k(\Phi\mid B_x)=k-b_x$ and $k_{\min}=\tau^*$.
+(d) The number of broken families is at most $b_x+\mu<k_x$.
+\end{proof}
+
+\begin{remark}[Why a flat margin is not enough]\label{rem:flat}
+A flat margin counts families, not discoveries. In the example portfolio, when Classic
+McEliece is announced broken the flat margin chooses $k=4$ for $\mu=1$ and for
+$\mu=2$; a single generic lattice discovery breaks three more families and reaches the
+threshold with four broken families. Setting $\mu=3$ closes this but over-protects:
+when ML-KEM is announced broken it asks for $k=5$, although in that state one
+discovery can break at most two more families and $k=4$ is enough. The
+depth-preserving rule gives the smallest sufficient threshold in both cases. In the
+exhaustive count ($\tau^*=2$) it is stricter than the flat margin with
+$\mu=\tau^*-1$ in 121 of the 262 configurations that start; with disjoint kill sets
+the two never differ.
+\end{remark}
+
+\begin{theorem}[Network-behaviour invariance]\label{thm:invariance}\status{Proved; Tested}
+Under Assumption~\ref{ass:board} let the adversary hold at most $t_a-1$ authority
+keys. If an honest party has started epoch $x$, the threshold it uses is
+$k_x=\pi(B_x,F_x)$, where $(B_x,F_x)$ is the status the honest authorities signed for
+epoch $x$ and $\pi$ is the threshold rule. Except with the probability
+$\varepsilon_{\mathrm{sig}}+\varepsilon_{\mathrm{col}}$ of a signature forgery or a
+digest collision, this does not depend on the network behaviour of the adversary. In
+particular, under two adversaries that differ only in network events, every epoch that
+starts in both runs has the same threshold.
+\end{theorem}
+\begin{proof}
+If the party started epoch $x$ it holds a valid chain $D_1,\dots,D_x$. Every valid
+bulletin carries at least $t_a$ distinct signatures; as the adversary holds at most
+$t_a-1$ keys, at least one of them, barring a forgery, comes from an honest authority.
+Honest authorities sign only the true quadruple for epoch $y$; barring a digest
+collision, the signed digest determines that quadruple. So the chain the party holds
+is the true chain and $(B_x,F_x)$ is the true status. $k_x$ is a deterministic
+function of it. Network events affect only when the chain becomes complete.
+\end{proof}
+\sezgi The only input that sets the threshold is the signed, numbered bulletins.
+Whoever holds the network can withhold a bulletin; then the epoch waits. But it cannot
+start an epoch with an old or a forged bulletin.
+
+\begin{corollary}[Downgrade resistance]\label{cor:downgrade}\status{Proved}
+\begin{enumerate}[label=(\alph*)]
+  \item A network adversary cannot push the threshold of any started epoch below
+        $\pi(B_x,F_x)$; all it can do is stall the epoch.
+  \item Changing the threshold takes at least $t_a$ authority keys.
+  \item With the depth-preserving rule $k_x\ge k_{\min}$, independently of the
+        adversary.
+\end{enumerate}
+\end{corollary}
+
+\begin{remark}
+The theorem holds for every policy that picks the threshold as a deterministic
+function of the bulletin chain and public randomness; the Hedge baseline is such a
+policy.
+\end{remark}
+
+\begin{proposition}[Freshness is necessary]\label{prop:fresh}\status{Proved; Tested}
+In the model where signals travel over the network event by event and there is no
+freshness rule (version 0.1), a network adversary that merely delays a single valid
+signal changes the threshold sequence.
+\end{proposition}
+\begin{proof}
+Let a family be announced broken in epoch $y$ and let the rule raise the threshold
+because of it. If the adversary delays the signal until epoch $y'>y$, the party works
+in $[y,y')$ with the old counter, that is, with a lower threshold. The signal is valid
+and no signature is forged.
+\end{proof}
+
+\begin{proposition}[Unauthenticated claims]\label{prop:naive}\status{Proved; Tested}
+A learner that counts failure claims without authentication and clips the threshold to
+the number of usable components (the form of version 0.1) chooses $k_x=k_{\min}$ in
+every epoch under a network adversary that injects $n-k_{\min}-f_x$ fake claims per
+epoch.
+\end{proposition}
+\begin{proof}
+Clipping gives $k_x\le n-(n-k_{\min})=k_{\min}$; the floor gives $k_x\ge k_{\min}$.
+\end{proof}
+
+\begin{remark}
+If the same attack feeds a strict rule with fake claims, it stops the epochs. The
+lesson is the same in both cases: only authenticated and fresh input may enter the
+counters.
+\end{remark}
+
+\begin{proposition}[Why Hedge was withdrawn]\label{prop:hedge}\status{Proved; Tested}
+Let the loss of version 0.1 be, for $\alpha,\beta>0$,
+\[
+  \ell_x(k)\;=\;\frac{\alpha\,[\,b_x+\mu\ge k\,]+\beta\,[\,f_x>n-k\,]}{\alpha+\beta};
+\]
+in the Hedge algorithm \cite{FS97,CBL06} the experts are $k\in\{k_{\min},\dots,n\}$, there are $m$ of them, and the learning
+rate is $\eta=\sqrt{8\ln m/T}$.
+\begin{enumerate}[label=(\alph*)]
+  \item The threshold $\kappa_x=\max(k_{\min},b_x+\mu+1)$ of the flat margin rule gives
+        $\ell_x(\kappa_x)=0$ in every epoch it starts. The total loss of the rule is
+        zero; it has no regret against any fixed threshold.
+  \item In Hedge, let expert $k$ have the largest weight in some epoch $y$ and let it
+        suffer loss $c>0$ in every epoch from $y$ on. Then the expected number of
+        epochs among the next $R$ in which $k$ is selected is at least
+        \[\frac{1-e^{-\eta cR}}{m\,(1-e^{-\eta c})}\;\ge\;\frac{1-e^{-\eta cR}}{m\,\eta\,c};\]
+        for $R\ge 1/(\eta c)$ this exceeds $\sqrt{T}/(2\,m\,c\,\sqrt{8\ln m})$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) The secrecy term is zero because $\kappa_x>b_x+\mu$, and the availability term is
+zero because the epoch started, so $\kappa_x\le n-f_x$. (b) Hedge weights never grow;
+$t$ epochs after $y$ the weight of $k$ is $w_y(k)e^{-\eta ct}$ and every other weight
+is at most $w_y(k)$. The selection probability is at least $e^{-\eta ct}/m$; sum over
+$t=0,\dots,R-1$. The last inequality holds because $1-e^{-1}>1/2$.
+\end{proof}
+\sezgi Hedge lets go of its trust in a threshold that looked good in the past only
+slowly. When a family breaks, the rule raises the threshold at once; Hedge keeps
+selecting the old, now unsafe threshold for a number of epochs of the order of
+$\sqrt T$. This is the price of low regret, and it is unnecessary here because the
+loss is known in advance.
+
+\begin{remark}[Where learning could be meaningful]
+Learning would be meaningful if the loss were not known at decision time. The natural
+candidate is the disclosure delay of breaks: when a discovery is announced, how long
+the adversary has held it is learned only in hindsight and only in part. Tuning
+$\tau^*$ from this delayed feedback is a separate problem and is not treated in this
+paper. \status{Open}
+\end{remark}
+
+\section{Prototype and simulation}\label{sec:sim}
+
+\paragraph{Components.} \status{Tested} \texttt{rhei.py}, in Python. Five of the six
+components are real; the code is research code and is not constant time.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.25\linewidth}p{0.17\linewidth}p{0.3\linewidth}p{0.17\linewidth}@{}}
+\toprule
+Family & Implementation & Vector source & Result \\
+\midrule
+ML-KEM-768 & \texttt{mlkem.py} & NIST ACVP \cite{FIPS203} & 240/240 \\
+FrodoKEM-976-SHAKE & liboqs 0.16.0 & FrodoKEM team repository \cite{FrodoKAT} & 100/100 \\
+HQC-3 & liboqs 0.16.0 & HQC team repository \cite{HQCKAT} & 100/100 \\
+Classic-McEliece-460896 & liboqs 0.16.0 & round 4 KAT archive \cite{McElieceKAT} & 10/10 \\
+sntrup761 & liboqs 0.16.0 & round 3 submission package \cite{NTRUPrimeKAT} & 100/100 \\
+isogeny & ideal KEM & none & abstract \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For FrodoKEM, HQC and Classic McEliece the random source of the known answer test
+generator (the NIST AES-256 CTR-DRBG; for HQC its SHAKE256-based generator) was rebuilt
+in Python and plugged into liboqs \cite{liboqs}: key generation and encapsulation
+reproduce the public key, secret key, ciphertext and shared secret of the official
+file byte for byte. The sntrup761 code in liboqs~0.16.0 consumes random bytes in a
+different order than the reference code, so the official file cannot be regenerated;
+instead the 100 official pairs of secret key and ciphertext are decapsulated and
+compared with the official shared secret. For all four families the generated output
+also equals the digests published by liboqs. \texttt{mlkem.py} interoperates with the
+ML-KEM-768 of liboqs in both directions (10/10). The addresses and digests of the
+vectors are in the repository under \texttt{rhei/check/kat/}.
+
+\paragraph{Tests.} \status{Tested}
+\begin{itemize}
+  \item Core: keys are equal for $k\in\{4,5,6\}$; $n-k$ unhealthy components are
+        tolerated, rejection at $n-k+1$. A corrupted share body is tolerated. With
+        $k=4$ the adversary cannot find the key with 3 broken families and finds it
+        with 4.
+  \item Bulletin chain: valid bulletins are accepted; bulletins with a single
+        signature, without signatures, with an altered status, skipping an epoch, or
+        replayed are rejected.
+  \item Threshold rule: Theorem~\ref{thm:depth} and Propositions~\ref{prop:tauk} and
+        \ref{prop:flat} were checked by enumerating all pairs $(B,F)$ on the example
+        portfolio, on a disjoint portfolio and on 489 random cases.
+  \item Chosen-ciphertext variant: keys are equal for every unavailable set of size
+        $n-k$; 22 modified ciphertexts (each $c_i$, each body, $d$, the epoch, the
+        threshold, a component spliced in from another ciphertext) are rejected under
+        three different $U$; the epoch policy and a substituted public key are caught.
+        The simulation of the proof, which uses no secret key, gives the same answer
+        as real decapsulation in all of 2400 random trials.
+\end{itemize}
+
+\paragraph{Simulation.} 600 epochs, $\tau^*=2$. In epoch 150 the discovery ``module or
+cyclic structure'' is announced (ML-KEM broken), in epoch 300 Classic McEliece becomes
+unavailable, in epoch 420 the discovery ``quasi-cyclic code'' is announced (HQC
+broken). The adversary has known this last discovery in secret from the start; in
+epoch 425 it obtains one more discovery and does not announce it. In the first
+scenario this discovery is ``NTRU Prime structure'' (one family), in the second it is
+``generic lattice'' (three families). In both scenarios the number of unannounced
+discoveries never exceeds $\tau^*-1=1$. The two column pairs of the table are these
+two scenarios: the secret discovery breaks one family or three families.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.47\linewidth}cccc@{}}
+\toprule
+ & \multicolumn{2}{c}{one family} & \multicolumn{2}{c}{three families} \\
+Policy & leaks & refused & leaks & refused \\
+\midrule
+Rhei: depth rule, fresh bulletins & 0 & 0 & 0 & 0 \\
+Flat margin $\mu=1$, fresh bulletins & 0 & 0 & 176 & 0 \\
+Flat margin $\mu=3$, fresh bulletins & 0 & 181 & 0 & 181 \\
+Hedge (version 0.1), fresh bulletins & 0 & 0 & 8 & 0 \\
+Version 0.1 learner, believes unsigned claims & 0 & 0 & 176 & 0 \\
+Depth rule, signals without freshness & 0 & 0 & 176 & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In the last row the adversary only suppresses the valid signal of epoch 420. For Rhei,
+under three different network adversaries (withholding bulletins with probability
+10\%, 30\% and 60\%, dropping packets, replaying old bulletins) every epoch that
+started used the threshold of the reference run; 57, 183 and 365 epochs were stalled
+and all 358 replayed bulletins were rejected (Theorem~\ref{thm:invariance}). With the
+loss of version 0.1 ($\mu=2$) the total loss of Hedge is 8.2 and that of the rule with
+the same margin is 0; the Hedge bound is 18.2 (Proposition~\ref{prop:hedge}). In 60
+epochs an end-to-end encapsulation was run with the real components; all succeeded.
+
+\section{Open problems}\label{sec:open}
+
+\begin{enumerate}
+  \item \textbf{Quantum random oracle model.} A proof of Theorem~\ref{thm:cca} against
+        a quantum adversary.
+  \item \textbf{Constant-time implementation.} The prototype is in Python and open to
+        side channels.
+  \item \textbf{Governance of the board.} An adversary holding $t_a$ or more authority
+        keys sets the threshold; how the board reaches agreement internally
+        (Assumption~\ref{ass:board}) is not specified.
+  \item \textbf{Availability.} The freshness rule needs authority signatures in every
+        epoch; the strict threshold rule does not start an epoch when the required
+        depth cannot be met. Both are decisions in favour of secrecy and carry an
+        availability cost.
+  \item \textbf{Where the kill sets come from.} $\tau_k$ sees known reductions only. A
+        high $\tau_k$ is not a proof of independence.
+  \item \textbf{A meaningful learning problem.} Tuning $\tau^*$ from disclosure
+        delays.
+  \item \textbf{Dual-ring core.} A problem that encodes one secret in two
+        algebraically opposed rings at once: a separate research line of Rhei. There
+        is no definition yet.
+  \item \textbf{External review.}
+\end{enumerate}
+
+\begin{thebibliography}{99}\small
+
+\bibitem{AMPRW00} L.~Alvisi, D.~Malkhi, E.~Pierce, M.~K.~Reiter, R.~N.~Wright. Dynamic Byzantine quorum systems. \emph{IEEE DSN}, 2000.
+
+\bibitem{BBF16} K.~Bhargavan, C.~Brzuska, C.~Fournet, M.~Green, M.~Kohlweiss, S.~Zanella-Béguelin. Downgrade resilience in key-exchange protocols. \emph{IEEE S\&P}, 2016.
+
+\bibitem{BBFGS19} N.~Bindel, J.~Brendel, M.~Fischlin, B.~Goncalves, D.~Stebila. Hybrid key encapsulation mechanisms and authenticated key exchange. \emph{PQCrypto}, 2019.
+
+\bibitem{BSI26} Bundesamt für Sicherheit in der Informationstechnik (BSI). Notes on recent developments concerning Classic McEliece. 29~September 2026.
+
+\bibitem{CBL06} N.~Cesa-Bianchi, G.~Lugosi. \emph{Prediction, Learning, and Games}. Cambridge University Press, 2006.
+
+\bibitem{CHURP19} S.~K.~D.~Maram, F.~Zhang, L.~Wang, A.~Low, Y.~Zhang, A.~Juels, D.~Song. CHURP: dynamic-committee proactive secret sharing. \emph{ACM CCS}, 2019.
+
+\bibitem{CLM25} C.~Chevalier, G.~Lebrun, A.~Martinelli. Spilling-Cascade: an optimal PKE combiner for KEM hybridization. \emph{ACNS}, 2025. IACR ePrint 2023/898.
+
+\bibitem{DK05} Y.~Dodis, J.~Katz. Chosen-ciphertext security of multiple encryption. \emph{TCC}, 2005.
+
+\bibitem{FIPS203} National Institute of Standards and Technology. Module-lattice-based key-encapsulation mechanism standard. FIPS~203, August 2024.
+
+\bibitem{FO99} E.~Fujisaki, T.~Okamoto. Secure integration of asymmetric and symmetric encryption schemes. \emph{CRYPTO}, 1999.
+
+\bibitem{FS97} Y.~Freund, R.~E.~Schapire. A decision-theoretic generalization of on-line learning and an application to boosting. \emph{J.\ Comput.\ Syst.\ Sci.} 55(1), 1997.
+
+\bibitem{Fluid04} B.~Güvenç. Fluid Layered Key Establishment: everlasting secrecy under diversified assumptions. Version 0.4.1, 2026.
+
+\bibitem{FrodoKAT} FrodoKEM team. Known answer tests, file \texttt{FrodoKEM/KAT/PQCkemKAT\_31296\_shake.rsp}. \texttt{github.com/microsoft/PQCrypto-LWEKE}, commit \texttt{a2f9dec}.
+
+\bibitem{GHP18} F.~Giacon, F.~Heuer, B.~Poettering. KEM combiners. \emph{PKC}, 2018.
+
+\bibitem{GKS04} R.~Gandhi, S.~Khuller, A.~Srinivasan. Approximation algorithms for partial covering problems. \emph{J.\ Algorithms} 53(1), 2004.
+
+\bibitem{GR26} B.~Gupta, S.~Rana. Transcript-bound combiners for downgrade-resilient hybrid post-quantum key establishment: definition, proof, and embedded-device cost. arXiv:2609.21273, 2026.
+
+\bibitem{Her05} A.~Herzberg. On tolerant cryptographic constructions. \emph{CT-RSA}, 2005.
+
+\bibitem{HHK17} D.~Hofheinz, K.~Hövelmanns, E.~Kiltz. A modular analysis of the Fujisaki-Okamoto transformation. \emph{TCC}, 2017.
+
+\bibitem{HKNRR05} D.~Harnik, J.~Kilian, M.~Naor, O.~Reingold, A.~Rosen. On robust combiners for oblivious transfer and other primitives. \emph{EUROCRYPT}, 2005.
+
+\bibitem{HQCKAT} HQC team. Known answer tests, file \texttt{kats/ref/hqc-3/PQCkemKAT\_4602.rsp}. \texttt{gitlab.com/pqc-hqc/hqc}, commit \texttt{161cd4f}.
+
+\bibitem{Karp72} R.~M.~Karp. Reducibility among combinatorial problems. In \emph{Complexity of Computer Computations}, Plenum, 1972.
+
+\bibitem{KUK18} Y.~K.~Kim, S.~Ullah, K.~Kwon, Y.~Jang, J.~Lee, C.~S.~Hong. Reinforcement learning based data self-destruction scheme for secured data management. \emph{Symmetry} 10(5):136, 2018.
+
+\bibitem{liboqs} Open Quantum Safe project. liboqs, version 0.16.0. \texttt{github.com/open-quantum-safe/liboqs}.
+
+\bibitem{McElieceKAT} Classic McEliece team. KAT files accompanying the round-4 submission package, \texttt{mceliece-kat-20221023.tar.gz}. \texttt{classic.mceliece.org/nist.html}.
+
+\bibitem{MPSW99} K.~M.~Martin, J.~Pieprzyk, R.~Safavi-Naini, H.~Wang. Changing thresholds in the absence of secure channels. \emph{ACISP}, 1999.
+
+\bibitem{NISTHQC25} National Institute of Standards and Technology. NIST selects HQC as fifth algorithm for post-quantum encryption. News release, March 2025.
+
+\bibitem{NTRUPrimeKAT} NTRU Prime team. File \texttt{KAT/kem/sntrup761/kat\_kem.rsp} of the round-3 submission package \texttt{ntruprime-20201007}. \texttt{ntruprime.cr.yp.to}.
+
+\bibitem{Panther26} B.~Palaniswamy, P.~Palmieri. Panther: robust hybrid KEM combiners via structural splicing. IACR ePrint 2026/781.
+
+\bibitem{Shamir79} A.~Shamir. How to share a secret. \emph{Commun.\ ACM} 22(11), 1979.
+
+\bibitem{TUF10} J.~Samuel, N.~Mathewson, J.~Cappos, R.~Dingledine. Survivable key compromise in software update systems. \emph{ACM CCS}, 2010.
+
+\bibitem{WJSCN14} L.~Wang, S.~Jajodia, A.~Singhal, P.~Cheng, S.~Noel. $k$-zero day safety: a network security metric for measuring the risk of unknown vulnerabilities. \emph{IEEE Trans.\ Dependable Secure Comput.} 11(1), 2014.
+
+\bibitem{XWing24} M.~Barbosa, D.~Connolly, J.~D.~Duarte, A.~Kaiser, P.~Schwabe, K.~Varner, B.~Westerbaan. X-Wing: the hybrid KEM you've been looking for. \emph{IACR Commun.\ Cryptol.}, 2024.
+
+\bibitem{ZBM24} P.~Zeng, D.~Bandyopadhyay, J.~A.~Méndez Méndez, N.~Bitner, A.~Kolar, M.~T.~Solomon, Z.~Ye, F.~Rozpędek, T.~Zhong, F.~J.~Heremans, D.~D.~Awschalom, L.~Jiang, J.~Liu. Practical hybrid PQC-QKD protocols with enhanced security and performance. arXiv:2411.01086, 2024.
+
+\end{thebibliography}
+
+\end{document}

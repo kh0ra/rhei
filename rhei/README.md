@@ -1,10 +1,11 @@
-# Rhei v0.1: a dialectic KEM with a learned threshold
+# Rhei v0.2: a dialectic KEM with an adaptive threshold
 
 RESEARCH CODE; not for production use (not constant time, no side-channel protection).
 
 | File | Contents |
 |---|---|
-| `rhei_v0_1.pdf` / `.tex` | Definitions, algorithms, theorems and proofs (Turkish) |
+| `rhei_v0_2_en.pdf` / `.tex` | Definitions, algorithms, theorems and proofs |
+| `rhei_v0_2.pdf` / `.tex` | The same paper in Turkish |
 | `rhei.py` | Prototype: Shamir + component KEMs (CPA and CCA variants), signed bulletins, threshold rules |
 | `oqs_components.py` | liboqs component wrapper and the deterministic randomness context |
 | `test_rhei.py` | Tests and a 600-epoch simulation |
