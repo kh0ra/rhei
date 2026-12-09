@@ -122,8 +122,9 @@ ailelerin resmî vektörleriyle doğrulanan bir prototip ile 600 epokluk bir sim
   \item \textbf{Sabit çözücü için ikinci bir sınır} (Teorem~\ref{thm:qromtight}),
         \cite{HHM22} içindeki üç sonuçtan. Üç teriminden ikisinde daha sıkıdır: hata
         olasılığı $q^2\sqrt\delta$ olarak değil $q^2\delta$ olarak, yayılım
-        $2^{-\gamma/4}$ olarak değil $2^{-\gamma/2}$ olarak girer. İlk terimi,
-        Teorem~\ref{thm:qrom} ilk teriminin yaklaşık dört katıdır.
+        $2^{-\gamma/4}$ olarak değil $2^{-\gamma/2}$ olarak girer. İlk teriminde,
+        Teorem~\ref{thm:qrom} içindeki $4\,|\mathcal C|\,q$ yerine
+        $16\,|\mathcal C|\,q_1$ vardır; bu en çok dört katıdır.
   \item \textbf{Yayılım} (Önerme~\ref{prop:pscheme}(b)): eşiği $k$ olan bir şifreli
         metnin olasılığı yalnızca $2^{-256}$ değil, en çok $2^{-256k}$ olur; çünkü
         gövdeler paylaşımın katsayılarını belirler.
@@ -148,7 +149,7 @@ büyüklüğü notu da \cite{HHM22} sınırlarının başka hata kavramlarına d
 söylüyordu. Bu, oradaki son sınır için doğrudur. Oradaki Teorem~4, saldırganın yanlış
 çözülen bir ileti vermesi gereken bir oyuna indirger; Önsav~5 ise, gizli anahtar içine
 yerleştirilerek o oyuna uygulandığında, onu burada kullanılan $\delta$ hata
-olasılığıyla sınırlar. İki cümle de açık bırakılanla
+olasılığı cinsinden sınırlar. İki cümle de açık bırakılanla
 ilgiliydi; sürüm 0.3'ün hiçbir teoremi etkilenmedi. Sınama programı artık yeni
 kanıtın kullandığı adımı ve yeni sayıları doğruluyor.
 
@@ -1376,12 +1377,14 @@ $2^{64{,}5}\,\delta$ olur.
 
 \emph{Birlikte.} Tanımlandığı biçimiyle yapı için, sözde rastgele maskeyle,
 Teorem~\ref{thm:qromtight} ve Teorem~\ref{thm:qromspec} bu örnekte, bileşenlere ve
-maskelere karşı üstünlükler sıfırken $2^{-94{,}0}+2^{68{,}4}\,\delta$ verir. Bu
-üstünlükler sıfır değildir ve ilk terimin karekökünün altına girer: kırılmamış dört
-bileşenin her birine karşı $2^{-128}$ üstünlükle o terim $2^{-29{,}0}$ olur. Bu
-üstünlüklerdeki saldırganlar Önerme~\ref{prop:pscheme} içindeki $\mathcal B$
-saldırganını çalıştırır; onun bedeli yaklaşık $q_1\,q_D$ tane $\mathsf{Enc}$
-hesaplamasıdır. Yani sınır bir şey söylüyor; sürüm 0.3'te hiç yoktu. Bedeli, maske
+maskelere karşı üstünlükler sıfırken $2^{-94{,}0}+2^{68{,}4}\,\delta$ verir. Gerçekte
+bu üstünlükler sıfır değildir ve ilk terimin karekökünün altına girer: kırılmamış dört
+bileşenin her birine karşı $2^{-128}$, maskelere karşı sıfır üstünlükle o terim
+$2^{-29{,}0}$, her maskeye karşı da $2^{-128}$ üstünlükle $2^{-28{,}5}$ olur. Bu
+üstünlüklerdeki saldırganlar, Teorem~\ref{thm:qromtight} kanıtının kurduğu
+$\mathcal B$ saldırganını çalıştırır; bu, $\cA$ saldırganının çalışma süresine yaklaşık
+$q_1\,q_D$ tane $\mathsf{Enc}$ hesaplaması ve $O(q_1^2)$ ek adım ekler. Yani sınır bir
+şey söylüyor; sürüm 0.3'te hiç yoktu. Bedeli, maske
 üzerindeki varsayım, üstünlükler üzerindeki karekök ve Not~\ref{rem:qromgap} içindeki
 kısıtlardır.
 \end{remark}

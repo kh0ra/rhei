@@ -115,8 +115,8 @@ family, and a 600-epoch simulation are in §\ref{sec:sim}.
         (Theorem~\ref{thm:qromtight}), from three results of \cite{HHM22}. It is
         tighter in two of its three terms: the failure probability enters as
         $q^2\delta$ and not as $q^2\sqrt\delta$, the spreadness as $2^{-\gamma/2}$ and
-        not as $2^{-\gamma/4}$. Its first term is about four times that of
-        Theorem~\ref{thm:qrom}.
+        not as $2^{-\gamma/4}$. Its first term has $16\,|\mathcal C|\,q_1$ where
+        Theorem~\ref{thm:qrom} has $4\,|\mathcal C|\,q$, up to four times as much.
   \item \textbf{Spreadness} (Proposition~\ref{prop:pscheme}(b)): a ciphertext with
         threshold $k$ has probability at most $2^{-256k}$, not only $2^{-256}$, because
         the bodies determine the coefficients of the sharing.
@@ -141,7 +141,7 @@ ciphertext. The remark on the size of the bound said that the bounds of \cite{HH
 rest on other notions of failure. That is true of their final bound. Their Theorem~4
 reduces to a game in which the adversary has to output a message that is decrypted
 wrongly, and their Lemma~5, applied to that game with the secret key built in, bounds
-it by the failure probability $\delta$ used here. Both
+it in terms of the failure probability $\delta$ used here. Both
 sentences were about what was left open, and no theorem of version 0.3 was affected.
 The check program now asserts the step that the new proof uses and the new numbers.
 
@@ -1381,11 +1381,13 @@ specified is $2^{64.5}\,\delta$.
 \emph{Together.} For the construction as specified, with a pseudorandom mask,
 Theorems~\ref{thm:qromtight} and~\ref{thm:qromspec} give
 $2^{-94.0}+2^{68.4}\,\delta$ in this example when the advantages against the
-components and the masks are zero. They are not zero, and they enter under the square
-root of the first term: with an advantage of $2^{-128}$ against each of the four
-unbroken components that term is $2^{-29.0}$. The adversaries in these advantages run
-the adversary $\mathcal B$ of Proposition~\ref{prop:pscheme}, which costs about
-$q_1\,q_D$ evaluations of $\mathsf{Enc}$. So the bound says something, where version
+components and the masks are zero. In reality they are not zero, and they enter under
+the square root of the first term: with an advantage of $2^{-128}$ against each of the
+four unbroken components and none against the masks that term is $2^{-29.0}$, and
+$2^{-28.5}$ if each mask has $2^{-128}$ as well. The adversaries in these advantages
+run the adversary $\mathcal B$ that the proof of Theorem~\ref{thm:qromtight} builds,
+which adds about $q_1\,q_D$ evaluations of $\mathsf{Enc}$ and $O(q_1^2)$ further steps
+to the running time of $\cA$. So the bound says something, where version
 0.3 had none. Its price is the assumption on the mask, the square root over the
 advantages, and the restrictions of Remark~\ref{rem:qromgap}.
 \end{remark}

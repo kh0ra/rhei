@@ -20,7 +20,7 @@ FAILURE_RATE = 64
 NEVER_FAILING_COUNTS = (24241, 18759)
 FAILING_COUNTS = (46438, 4427, 700)
 BOUND_NUMBERS = (30.0, 53.2, -3.9, 11.1, -131.4, -131.2, 20.2, 27.7, 91.3)
-TIGHT_NUMBERS = (30.0, 53.6, -1.7, 13.3, -96.0, -94.0, 68.3, -329.8, 64.5, 68.4, -29.0)
+TIGHT_NUMBERS = (30.0, 53.6, -1.7, 13.3, -96.0, -94.0, 68.3, -329.8, 64.5, 68.4, -29.0, -28.5)
 
 
 class WrongKeyComponent(IdealComponent):
@@ -290,7 +290,8 @@ def check_bound():
         tight["q1"], tight["Q"], tight_wide["mask"], tight["mask"], plain_pseudorandom,
         tight["mask_pseudorandom"], tight["failure_coefficient"], tight["spread"],
         tight["search_coefficient"], total_coefficient,
-        1 + 3 + tight["q1"] + (math.log2(len(wide)) - 128.0) / 2))
+        1 + 3 + tight["q1"] + (math.log2(len(wide)) - 128.0) / 2,
+        1 + 3 + tight["q1"] + (math.log2(2 * len(wide)) - 128.0) / 2))
     assert observed_tight == TIGHT_NUMBERS, observed_tight
     print(f"second theorem, same example (q_1 = 2^{observed_tight[0]}, N' = q_1 q_D, Q = 2^{observed_tight[1]}): "
           f"first term 2^{observed_tight[2]} with 256-bit shared secrets and 2^{observed_tight[3]} with one of "
@@ -299,7 +300,8 @@ def check_bound():
           f"delta; third term 2^{observed_tight[7]}")
     print(f"decoder as specified: additional term 2^{observed_tight[8]} delta; both terms in delta together "
           f"2^{observed_tight[9]} delta; with an advantage of 2^-128 against each of the {len(wide)} unbroken "
-          f"components the first term of the second theorem is 2^{observed_tight[10]}")
+          f"components the first term of the second theorem is 2^{observed_tight[10]}, and "
+          f"2^{observed_tight[11]} if each mask has that advantage as well")
 
 
 def main():
