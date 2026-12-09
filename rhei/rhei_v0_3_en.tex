@@ -69,7 +69,8 @@ secret even if the broken families carry $k_x-1$ shares; against chosen-cipherte
 attacks we give a variant in the style of Fujisaki and Okamoto, with proof, that asks
 the components for chosen-plaintext security only; the proof is in the classical
 random oracle model, and in the quantum random oracle model we give bounds for a
-finite set of contexts fixed in advance, also for components that can fail.
+finite set of contexts fixed in advance and for unit weights, also for components
+that can fail.
 (2)~The threshold is the smallest
 value that still needs at least $\tau^*$ further independent discoveries on top of the
 announced breaks (the \emph{residual break depth}); this protects every epoch against
@@ -110,10 +111,12 @@ family, and a 600-epoch simulation are in §\ref{sec:sim}.
         know the secret keys (Lemma~\ref{lem:search}, from
         \cite[Proposition~3.5]{DFMS22}). The price is one term,
         $304\,(q_G+q_D\binom{n}{\lfloor n/2\rfloor}+2)^2\,\delta$.
-  \item \textbf{A tighter bound for the fixed decoder}
-        (Theorem~\ref{thm:qromtight}), from three results of \cite{HHM22}: the failure
-        probability enters as $q^2\delta$ and not as $q^2\sqrt\delta$, the spreadness
-        as $2^{-\gamma/2}$ and not as $2^{-\gamma/4}$.
+  \item \textbf{A second bound for the fixed decoder}
+        (Theorem~\ref{thm:qromtight}), from three results of \cite{HHM22}. It is
+        tighter in two of its three terms: the failure probability enters as
+        $q^2\delta$ and not as $q^2\sqrt\delta$, the spreadness as $2^{-\gamma/2}$ and
+        not as $2^{-\gamma/4}$. Its first term is about four times that of
+        Theorem~\ref{thm:qrom}.
   \item \textbf{Spreadness} (Proposition~\ref{prop:pscheme}(b)): a ciphertext with
         threshold $k$ has probability at most $2^{-256k}$, not only $2^{-256}$, because
         the bodies determine the coefficients of the sharing.
@@ -123,8 +126,9 @@ family, and a 600-epoch simulation are in §\ref{sec:sim}.
         does not occur.
   \item Remark~\ref{rem:qromsize} has the new numbers. In its example the bound for
         the construction as specified, with a pseudorandom mask, is
-        $2^{-94.0}+2^{68.4}\,\delta$; version 0.3 had no bound for this case and, for
-        the fixed decoder, a bound that said nothing.
+        $2^{-94.0}+2^{68.4}\,\delta$ when the advantages against the components and
+        the masks are zero; version 0.3 had no bound for this case and, for the fixed
+        decoder, a bound that said nothing.
 \end{itemize}
 
 \paragraph{Correction 13 (two sentences about what a proof needs).}
@@ -134,10 +138,22 @@ Algorithm~\ref{alg:ccadec} with failing components needs the extraction techniqu
 message. It does not: the algorithm that searches for a failing message is not the
 adversary and may hold the secret keys, with which it opens the submitted
 ciphertext. The remark on the size of the bound said that the bounds of \cite{HHM22}
-rest on other notions of failure. That is true of their final corollary only; their
-Theorem~4 and Lemma~5 work with the failure probability $\delta$ used here. Both
+rest on other notions of failure. That is true of their final bound. Their Theorem~4
+reduces to a game in which the adversary has to output a message that is decrypted
+wrongly, and their Lemma~5, applied to that game with the secret key built in, bounds
+it by the failure probability $\delta$ used here. Both
 sentences were about what was left open, and no theorem of version 0.3 was affected.
 The check program now asserts the step that the new proof uses and the new numbers.
+
+\paragraph{Correction 14 (the search for minimal sets in the prototype).} To find the
+minimal sets of families that carry $k$ shares (Lemma~\ref{lem:decoder}), the
+prototype of version 0.3 walked the subsets of every size. With unit weights this
+replaced the $\binom nk$ subsets of version 0.2 by all $2^n$: decapsulation with
+$n=k=22$ took 3.8 seconds. The search now skips the sizes that cannot hold a minimal
+set, which gives the same sets in the same order; with unit weights only the subsets
+of size $k$ are visited, and the same decapsulation takes 13 milliseconds. Found
+while the weighted variants were ported to Rust. No statement of the paper was
+affected.
 
 \subsection*{v0.2 $\to$ v0.3}
 
@@ -1163,7 +1179,7 @@ $(x,\mathsf{RO}(x))\in R$ with probability at most $152\,(q+1)^2\,\Gamma_R\,2^{-
 The lemma bounds the number of queries and nothing else: the algorithm may be
 unbounded in time and may hold any data that is independent of the oracle.
 
-\begin{theorem}[Fixed decoder, a tighter bound]\label{thm:qromtight}
+\begin{theorem}[Fixed decoder, second bound]\label{thm:qromtight}
 \status{Proved from \cite[Theorems~4 and~9, Lemma~5]{HHM22}}
 In the setting of Theorem~\ref{thm:qrom} put $q_1=q_G+3q_H+q_D$. Then
 \[
@@ -1192,7 +1208,7 @@ scheme without oracles, it is $256\,k_{\min}$-spread by
 Proposition~\ref{prop:pscheme}(b), and encryption with the coins that the oracle
 assigns to the message is deterministic, as is decryption. So
 \cite[Theorem~4]{HHM22} applies. It gives two adversaries in the model of that paper,
-in which a simulator stands for the two random oracles and can also be asked to
+in which a simulator stands for the random oracles and can also be asked to
 extract a message from a ciphertext: $\tilde\cA$, against the chosen-plaintext
 security of $\mathsf{FO}[\mathsf P]$, and $\mathcal F$, which has a decryption oracle
 and tries to output a message $M$ that is decrypted wrongly when it is encrypted with
@@ -1204,8 +1220,8 @@ the coins that the oracle assigns to it. They satisfy
 \]
 $\tilde\cA$ makes $q_1$ queries to the simulated oracles, of depth at most $q_1$ and
 width 1, and $q_D$ extraction queries, none of them on its challenge. $\mathcal F$
-makes at most $q_G+3q_H$ queries to the simulated oracles, $q_D$ decryption queries
-and $q_D$ extraction queries.
+makes $q_G+2q_H$ queries to the simulated oracle for the coins, answers the queries
+for the key itself, and makes $q_D$ decryption queries and $q_D$ extraction queries.
 
 \emph{The first term.} By \cite[Theorem~9]{HHM22} there is an adversary $\mathcal B$
 against the one-wayness of $\mathsf P$ with
@@ -1221,8 +1237,8 @@ $(M,\rho)$ of a message and coins with $\mathsf{Dec}(\mathsf{Enc}(M;\rho))\ne M$
 $\mathcal F$ succeeds exactly when the oracle assigns to its output $M$ coins $\rho$
 with $(M,\rho)\in R$. Let $\mathcal F'$ be $\mathcal F$ with the secret key built in:
 it answers each decryption query itself, with one query to the oracle for the
-comparison. $\mathcal F'$ makes at most $q_1$ queries to the simulated oracles and is
-not restricted in any other way. \cite[Lemma~5]{HHM22} is Lemma~\ref{lem:search} for
+comparison. $\mathcal F'$ makes $q_G+2q_H+q_D\le q_1$ queries to the simulated
+oracle and is not restricted in any other way. \cite[Lemma~5]{HHM22} is Lemma~\ref{lem:search} for
 algorithms in that model, whatever the number of their extraction queries: so
 $\mathcal F'$ succeeds with probability at most
 $152\,(q_1+1)^2\max_M\Pr_\rho[(M,\rho)\in R]$. The expectation of this maximum over
@@ -1361,10 +1377,14 @@ specified is $2^{64.5}\,\delta$.
 
 \emph{Together.} For the construction as specified, with a pseudorandom mask,
 Theorems~\ref{thm:qromtight} and~\ref{thm:qromspec} give
-$2^{-94.0}+2^{68.4}\,\delta$ in this example; the advantages against the components
-and the masks, set to zero here, enter under the square root of the first term. That
-is a security level. Its price is the assumption on the mask and the restrictions of
-Remark~\ref{rem:qromgap}.
+$2^{-94.0}+2^{68.4}\,\delta$ in this example when the advantages against the
+components and the masks are zero. They are not zero, and they enter under the square
+root of the first term: with an advantage of $2^{-128}$ against each of the four
+unbroken components that term is $2^{-29.0}$. The adversaries in these advantages run
+the adversary $\mathcal B$ of Proposition~\ref{prop:pscheme}, which costs about
+$q_1\,q_D$ evaluations of $\mathsf{Enc}$. So the bound says something, where version
+0.3 had none. Its price is the assumption on the mask, the square root over the
+advantages, and the restrictions of Remark~\ref{rem:qromgap}.
 \end{remark}
 
 \section{Security of the threshold}\label{sec:threshold}
@@ -1990,8 +2010,10 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
         \ref{thm:qromtight} and~\ref{thm:qromspec} cover Algorithm~\ref{alg:ccadec},
         with components that can fail, for a finite set of contexts fixed in advance
         and for unit weights. Open (Remark~\ref{rem:qromgap}): free contexts without
-        the factor $|\mathcal C|$; weights; a first term that says something when the
-        mask is a random oracle and not pseudorandom by assumption.
+        the factor $|\mathcal C|$ and without the condition $|B|\le k_{\min}-1$ for
+        the smallest accepted threshold; weights; a first term that says something
+        when the mask is a random oracle and not pseudorandom by assumption; a bound
+        in terms of the failures that can be found without the key.
   \item \textbf{Constant-time implementation.} The prototype is in Python and open to
         side channels.
   \item \textbf{Governance of the board.} Proposition~\ref{prop:board} gives the

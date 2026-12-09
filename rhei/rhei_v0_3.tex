@@ -78,8 +78,8 @@ kuralla hesaplanır. Altı sonuç veriyoruz. (1)~Kırık ailelerin taşıdığı
 $k_x-1$ olsa bile anahtar gizlidir; seçilmiş şifreli metin saldırılarına karşı,
 bileşenlerden yalnızca seçilmiş düz metin güvenliği isteyen Fujisaki-Okamoto tarzı bir
 varyant ve kanıtı verilir; kanıt klasik rastlantısal kehanet modelindedir; kuantum
-rastlantısal kehanet modelinde, önceden sabitlenmiş sonlu bir bağlam kümesi için, hata
-yapabilen bileşenleri de kapsayan sınırlar veriyoruz. (2)~Eşik, duyurulmuş kırılmaların üzerine en az $\tau^*$
+rastlantısal kehanet modelinde, önceden sabitlenmiş sonlu bir bağlam kümesi ve birim
+ağırlıklar için, hata yapabilen bileşenleri de kapsayan sınırlar veriyoruz. (2)~Eşik, duyurulmuş kırılmaların üzerine en az $\tau^*$
 bağımsız keşif daha gerektiren en küçük değerdir (\emph{kalan kırılma derinliği}); bu,
 her epoku, o epokta duyurulmamış $\tau^*-1$ keşfe karşı, şifreli metin kaydedilmiş olsa
 bile korur. Uyarlama geçmiş epokları kurtaramaz; aile sayan düz bir güvenlik payı ise
@@ -119,10 +119,11 @@ ailelerin resmî vektörleriyle doğrulanan bir prototip ile 600 epokluk bir sim
         anahtarları bilen algoritmalar için de geçerlidir (Önsav~\ref{lem:search},
         \cite[Önerme~3.5]{DFMS22} üzerinden). Bedeli tek bir terimdir:
         $304\,(q_G+q_D\binom{n}{\lfloor n/2\rfloor}+2)^2\,\delta$.
-  \item \textbf{Sabit çözücü için daha sıkı bir sınır} (Teorem~\ref{thm:qromtight}),
-        \cite{HHM22} içindeki üç sonuçtan: hata olasılığı $q^2\sqrt\delta$ olarak değil
-        $q^2\delta$ olarak, yayılım $2^{-\gamma/4}$ olarak değil $2^{-\gamma/2}$ olarak
-        girer.
+  \item \textbf{Sabit çözücü için ikinci bir sınır} (Teorem~\ref{thm:qromtight}),
+        \cite{HHM22} içindeki üç sonuçtan. Üç teriminden ikisinde daha sıkıdır: hata
+        olasılığı $q^2\sqrt\delta$ olarak değil $q^2\delta$ olarak, yayılım
+        $2^{-\gamma/4}$ olarak değil $2^{-\gamma/2}$ olarak girer. İlk terimi,
+        Teorem~\ref{thm:qrom} ilk teriminin yaklaşık dört katıdır.
   \item \textbf{Yayılım} (Önerme~\ref{prop:pscheme}(b)): eşiği $k$ olan bir şifreli
         metnin olasılığı yalnızca $2^{-256}$ değil, en çok $2^{-256k}$ olur; çünkü
         gövdeler paylaşımın katsayılarını belirler.
@@ -131,9 +132,10 @@ ailelerin resmî vektörleriyle doğrulanan bir prototip ile 600 epokluk bir sim
         varsayılırsa, sınırların ilk terimini boşaltan $Q$ sorgu sayısı ortaya
         çıkmaz.
   \item Not~\ref{rem:qromsize} yeni sayıları verir. Oradaki örnekte, tanımlandığı
-        biçimiyle yapı için sözde rastgele maskeyle sınır
-        $2^{-94{,}0}+2^{68{,}4}\,\delta$ olur; sürüm 0.3'te bu durum için hiçbir sınır,
-        sabit çözücü için de hiçbir şey söylemeyen bir sınır vardı.
+        biçimiyle yapı için sözde rastgele maskeyle sınır, bileşenlere ve maskelere
+        karşı üstünlükler sıfırken $2^{-94{,}0}+2^{68{,}4}\,\delta$ olur; sürüm 0.3'te bu
+        durum için hiçbir sınır, sabit çözücü için de hiçbir şey söylemeyen bir sınır
+        vardı.
 \end{itemize}
 
 \paragraph{Düzeltme 13 (bir kanıtın neye ihtiyaç duyduğuna dair iki cümle).}
@@ -143,10 +145,21 @@ kendisini gerektirdiğini söylüyordu; gerekçesi, saldırganın iletiyi değil
 metni göndermesiydi. Gerektirmez: hatalı iletiyi arayan algoritma saldırgan değildir
 ve gizli anahtarları elinde tutabilir; gönderilen şifreli metni onlarla açar. Sınırın
 büyüklüğü notu da \cite{HHM22} sınırlarının başka hata kavramlarına dayandığını
-söylüyordu. Bu yalnızca oradaki son sonuç için doğrudur; Teorem~4 ve Önsav~5 burada
-kullanılan $\delta$ hata olasılığıyla çalışır. İki cümle de açık bırakılanla
+söylüyordu. Bu, oradaki son sınır için doğrudur. Oradaki Teorem~4, saldırganın yanlış
+çözülen bir ileti vermesi gereken bir oyuna indirger; Önsav~5 ise, gizli anahtar içine
+yerleştirilerek o oyuna uygulandığında, onu burada kullanılan $\delta$ hata
+olasılığıyla sınırlar. İki cümle de açık bırakılanla
 ilgiliydi; sürüm 0.3'ün hiçbir teoremi etkilenmedi. Sınama programı artık yeni
 kanıtın kullandığı adımı ve yeni sayıları doğruluyor.
+
+\paragraph{Düzeltme 14 (prototipte en küçük kümelerin aranması).} $k$ pay taşıyan en
+küçük aile kümelerini bulmak için (Önsav~\ref{lem:decoder}) sürüm 0.3'ün prototipi her
+boyuttaki altkümeleri geziyordu. Birim ağırlıklarla bu, sürüm 0.2'nin $\binom nk$
+altkümesinin yerine $2^n$ altkümenin hepsini koyuyordu: $n=k=22$ ile kapsül açma 3,8
+saniye sürüyordu. Arama artık en küçük bir kümeyi barındıramayacak boyutları atlıyor;
+bu, aynı kümeleri aynı sırayla verir. Birim ağırlıklarla yalnızca $k$ boyutlu
+altkümeler gezilir ve aynı kapsül açma 13 milisaniye sürer. Ağırlıklı varyantlar Rust'a
+taşınırken bulundu. Belgedeki hiçbir ifade etkilenmedi.
 
 \subsection*{v0.2 $\to$ v0.3}
 
@@ -487,7 +500,7 @@ numaralar.
 \begin{enumerate}
   \item $S\getsr\{0,1\}^{256}$; $(s_1,\dots,s_n)\getsr\mathsf{Shamir}_{k,n}(S)$.
   \item Her $i$ için $(K_i,c_i)\getsr\Enc_i(\mathit{pk}_i)$ ve
-        $b_i=s_i\oplus\Ro(\text{``pay''},x,i,k,n,K_i)$.
+        $b_i=s_i\oplus\Ro(\text{``share''},x,i,k,n,K_i)$.
   \item $h=\Ro(\text{``ct''},x,k,c_1,\dots,c_n)$;
         $\key=\Ro(\text{``key''},S,h)$;
         $\mathit{tag}=\Ro(\text{``tag''},S,h)_{[1..128]}$.
@@ -501,7 +514,7 @@ $U$, sağlıksız (kullanım dışı ya da çöken) bileşenlerin kümesidir.
   \item Biçim bozuksa reddet: $x$ ve $k$, $1\le k\le n$ olan tamsayılar olmalı, etiket
         128 bit olmalı ve her biri bir bayt dizisi çifti olan $n$ parça bulunmalıdır.
   \item $h$'yi yeniden hesapla. Her $i\notin U$ için
-        \[K_i=\Dec_i(\mathit{sk}_i,c_i),\qquad s_i=b_i\oplus\Ro(\text{``pay''},x,i,k,n,K_i).\]
+        \[K_i=\Dec_i(\mathit{sk}_i,c_i),\qquad s_i=b_i\oplus\Ro(\text{``share''},x,i,k,n,K_i).\]
         Kapsül açması hata veren ya da gövdesinin uzunluğu yanlış olan bileşen pay
         vermez.
   \item $k$'dan az pay varsa reddet.
@@ -525,7 +538,7 @@ $c_i$'ler bağlı olduğu için bileşenleri karıştırıp eşleme saldırısı
 Yetkili kurulun $N_a$ üyesi vardır; eşik $t_a$'dır. Epok $x$'in \emph{durum bildirimi},
 $D_x=(x,B_x,F_x,h_{x-1})$ dörtlüsü ile bu dörtlünün özetine atılmış en az $t_a$ farklı
 yetkili imzasıdır. $B_x$ kırıldığı duyurulan, $F_x$ kullanım dışı duyurulan ailelerin
-kümesidir; $h_x=\Ro(\text{``bildirim''},x,B_x,F_x,h_{x-1})$ ve $h_0$ sabittir.
+kümesidir; $h_x=\Ro(\text{``bulletin''},x,B_x,F_x,h_{x-1})$ ve $h_0$ sabittir.
 $b_x=|B_x|$, $f_x=|F_x|$ yazarız.
 \end{definition}
 
@@ -671,7 +684,7 @@ Ara oyunlarla ilerlenir.
         değerle değiştirilir. Her adım bir seçilmiş düz metin indirgemesidir;
         indirgeme öteki ailelerin anahtarlarını kendi üretir, $B$'dekileri saldırgana
         verir. Toplam fark $\sum_{i\notin B}\varepsilon^{\mathrm{cpa}}_i$.
-  \item[$H_2$] $i\notin B$ için maske $\Ro(\text{``pay''},\dots,K_i)$ tekdüze bir dizi
+  \item[$H_2$] $i\notin B$ için maske $\Ro(\text{``share''},\dots,K_i)$ tekdüze bir dizi
         olur. $K_i$ artık saldırganın görüşünden bağımsızdır; her sorgu tek bir $i$
         taşıdığı için bu, $q\,2^{-\kappa}$ olasılık dışında ayırt edilemez. Artık $b_i$,
         $s_i$'yi tek kullanımlık şeritle örter.
@@ -709,7 +722,7 @@ verildiğinde belirlenimci olmalıdır: $(K,c)=\Enc_i(\mathit{pk}_i;r)$.
   \item $s_j=m\oplus\bigoplus_{t=1}^{k-1}a_t\,j^{\,t}$ (katsayıları $a_t$ olan Shamir
         paylaşımı).
   \item Her $i$ için $(K_i,c_i)=\Enc_i(\mathit{pk}_i;r_i)$ ve
-        $b_i=s_i\oplus\Ro(\text{``pay''},\ctx,i,c_i,K_i)$.
+        $b_i=s_i\oplus\Ro(\text{``share''},\ctx,i,c_i,K_i)$.
   \item $\ct=(x,k,(c_i,b_i)_i,d)$ ve $\key=\Ro(\text{``key''},\ctx,m,\ct)$.
 \end{enumerate}
 2 ile 5 arasındaki adımların verilen $m$ için ürettiği şifreli metne
@@ -723,7 +736,7 @@ atlanır.
 \begin{enumerate}
   \item Biçim bozuksa ya da $n-|U|<k$ ise reddet.
   \item Her $i\notin U$ için $K_i=\Dec_i(\mathit{sk}_i,c_i)$ ve
-        $s_i=b_i\oplus\Ro(\text{``pay''},\ctx,i,c_i,K_i)$.
+        $s_i=b_i\oplus\Ro(\text{``share''},\ctx,i,c_i,K_i)$.
   \item Her $k$-altküme $J$ için $m_J=\mathsf{Interp}_J(0)$. $\Go(\ctx,m_J)$'nin son
         bileşeni $d$'ye eşitse ve $\mathsf{E}(\ctx,m_J)=\ct$ ise
         $\Ro(\text{``key''},\ctx,m_J,\ct)$ döndür.
@@ -853,7 +866,7 @@ ile $\mathsf{Rhei^{cca}}$ yapısından alır; $\ct$ için kapsül açması şudu
 \begin{enumerate}
   \item Biçim bozuksa ya da $(x,k)\notin\mathcal C$ ise reddet.
   \item $i=1,\dots,k$ için $K_i=\Dec_i(\mathit{sk}_i,c_i)$ hesaplanır; bu hata verirse
-        reddet. Payı şu verir: $s_i=b_i\oplus\Ro(\text{``pay''},\ctx,i,c_i,K_i)$.
+        reddet. Payı şu verir: $s_i=b_i\oplus\Ro(\text{``share''},\ctx,i,c_i,K_i)$.
   \item $m'=\mathsf{Interp}_{\{1,\dots,k\}}(0)$. $\mathsf{E}(\ctx,m')=\ct$ ise
         $\Ro(\text{``key''},\ctx,m',\ct)$ döndür; değilse reddet.
 \end{enumerate}
@@ -935,7 +948,7 @@ sayılır); $\delta=\sum_i\delta_i$ olsun.
         $\Adv^{\mathrm{mask}}_{i}(\mathcal D)$, $\mathcal D$ ayırt edicisinin şu
         oyundaki üstünlüğü olsun: $\mathcal D$ bir bağlam ve $i$ bileşeninin bir $c$
         şifreli metnini verir; tekdüze bir $K\in\{0,1\}^{\kappa_i}$ çekilir;
-        $\mathcal D$ ya $\Ro(\text{``pay''},\ctx,i,c,K)$ değerini ya da 256 bitlik
+        $\mathcal D$ ya $\Ro(\text{``share''},\ctx,i,c,K)$ değerini ya da 256 bitlik
         tekdüze bir diziyi alır ve hangisi olduğunu tahmin eder. O zaman (c) içindeki
         gibi her $S$ için, her biri $\mathcal B$ saldırganını bir kez çalıştıran
         $\mathcal R_i$ ve $\mathcal D_i$ ($i\in S$) saldırganları vardır ki
@@ -977,7 +990,7 @@ tekdüze bir $u_j$ dizisiyle değiştirilmişidir.
         anahtar çiftlerini üretir, $B$ kümesininkileri açık anahtarın içinde
         $\mathcal B$ saldırganına verir ($i_j\notin B$ olduğu için verebilir), iletiyi
         ve öteki rastgeleliği seçer, $c$ değerini $c_{i_j}$ olarak,
-        $\Ro(\text{``pay''},\ctx,i_j,c,K)$ değerini onun maskesi olarak,
+        $\Ro(\text{``share''},\ctx,i_j,c,K)$ değerini onun maskesi olarak,
         $u_1,\dots,u_{j-1}$ dizilerini önceki maskeler olarak kullanır, $\mathcal B$
         saldırganının kehanet sorgularını kendi kehanetiyle yanıtlar ve tam olarak
         $\mathcal B$ iletiyi verdiğinde 1 verir. İki oyun arasındaki fark en çok
@@ -988,7 +1001,7 @@ tekdüze bir $u_j$ dizisiyle değiştirilmişidir.
         yapıyorsa, kehaneti tek bir noktada değiştirmek bir sonucun olasılığını en
         çok $2Q\sqrt{P}$ kadar değiştirir; burada $P$, tekdüze seçilen bir sorgunun
         girdisinin ölçüldüğünde o nokta olma olasılığıdır.
-        $x^*=(\text{``pay''},\ctx,i_j,c_{i_j},\tilde K_j)$ olsun. $\Gamma_{2j-1}$
+        $x^*=(\text{``share''},\ctx,i_j,c_{i_j},\tilde K_j)$ olsun. $\Gamma_{2j-1}$
         oyunu, kehaneti $x^*$ noktasında $u_j$ değerine değiştirilmiş $\Gamma_{2j}$
         oyunudur. $\Gamma_{2j}$ içinde $\tilde K_j$ tekdüzedir; kehanetten de
         $\mathcal B$ saldırganının aldığı her şeyden de bağımsızdır. Bu yüzden
@@ -1158,7 +1171,7 @@ olan bir $x$ değerini en çok $152\,(q+1)^2\,\Gamma_R\,2^{-L}$ olasılıkla ver
 Önsav yalnızca sorgu sayısını sınırlar: algoritmanın süresi sınırsız olabilir ve
 algoritma kehanetten bağımsız her veriyi elinde tutabilir.
 
-\begin{theorem}[Sabit çözücü, daha sıkı bir sınır]\label{thm:qromtight}
+\begin{theorem}[Sabit çözücü, ikinci sınır]\label{thm:qromtight}
 \status{Kanıtlı, \cite[Teorem~4 ve~9, Önsav~5]{HHM22} üzerinden}
 Teorem~\ref{thm:qrom} koşullarında $q_1=q_G+3q_H+q_D$ olsun. O zaman
 \[
@@ -1187,7 +1200,7 @@ $F$ için birer işlev sabitleyelim. O zaman $\mathsf P$ kehanetsiz, rastgelele�
 bir şifreleme şemasıdır; Önerme~\ref{prop:pscheme}(b) gereği
 $256\,k_{\min}$-yayılımlıdır; kehanetin iletiye verdiği rastgelelikle şifreleme de
 şifre çözme de belirlenimcidir. Dolayısıyla \cite[Teorem~4]{HHM22} uygulanır. Teorem,
-o makalenin modelinde iki saldırgan verir; bu modelde iki rastlantısal kehanetin
+o makalenin modelinde iki saldırgan verir; bu modelde rastlantısal kehanetlerin
 yerinde, bir şifreli metinden ileti çıkarması da istenebilen bir benzetici durur:
 $\mathsf{FO}[\mathsf P]$ dönüşümünün seçilmiş düz metin güvenliğine karşı $\tilde\cA$
 ve bir şifre çözme kehaneti olan, kehanetin kendisine verdiği rastgelelikle
@@ -1200,8 +1213,8 @@ sağlarlar:
 \]
 $\tilde\cA$ benzetilen kehanetlere, derinliği en çok $q_1$ ve genişliği 1 olan $q_1$
 sorgu ve hiçbiri kendi hedefinde olmayan $q_D$ çıkarım sorgusu yapar. $\mathcal F$
-benzetilen kehanetlere en çok $q_G+3q_H$ sorgu, $q_D$ şifre çözme sorgusu ve $q_D$
-çıkarım sorgusu yapar.
+benzetilen rastgelelik kehanetine $q_G+2q_H$ sorgu yapar, anahtar sorgularını kendisi
+yanıtlar, ayrıca $q_D$ şifre çözme sorgusu ve $q_D$ çıkarım sorgusu yapar.
 
 \emph{İlk terim.} \cite[Teorem~9]{HHM22} gereği $\mathsf P$ şemasının tek yönlülüğüne
 karşı bir $\mathcal B$ saldırganı vardır ve
@@ -1219,8 +1232,8 @@ $(M,\rho)$ çiftlerinin kümesi olsun. $\mathcal F$ tam olarak, kehanet çıktı
 iletisine $(M,\rho)\in R$ olan bir $\rho$ rastgeleliği verdiğinde başarır.
 $\mathcal F'$, gizli anahtarı içine yerleştirilmiş $\mathcal F$ olsun: her şifre çözme
 sorgusunu, karşılaştırma için kehanete tek bir sorguyla, kendisi yanıtlar.
-$\mathcal F'$ benzetilen kehanetlere en çok $q_1$ sorgu yapar ve başka hiçbir bakımdan
-kısıtlı değildir. \cite[Önsav~5]{HHM22}, çıkarım sorgularının sayısı ne olursa olsun,
+$\mathcal F'$ benzetilen kehanete $q_G+2q_H+q_D\le q_1$ sorgu yapar ve başka hiçbir
+bakımdan kısıtlı değildir. \cite[Önsav~5]{HHM22}, çıkarım sorgularının sayısı ne olursa olsun,
 o modeldeki algoritmalar için Önsav~\ref{lem:search} sonucudur: dolayısıyla
 $\mathcal F'$ en çok $152\,(q_1+1)^2\max_M\Pr_\rho[(M,\rho)\in R]$ olasılıkla başarır.
 Bu en büyük değerin anahtarlar üzerinden beklentisi Önerme~\ref{prop:pscheme}(a)
@@ -1319,7 +1332,7 @@ $|\mathcal C|$ çarpanını yitirir ve kabul edilen en küçük eşik için
 $|B|\le k_{\min}-1$ istenir; oysa Teorem~\ref{thm:cca} içinde bir sorgunun epoku ve
 eşiği serbesttir ve yalnızca hedefin eşiği sayılır.
 (ii)~§\ref{sec:weighted} içindeki \emph{ağırlıklar} ele alınmadı.
-(iii)~\emph{Rastlantısal kehanet olarak maske.} ``pay'' etiketli $\Ro$ rastlantısal
+(iii)~\emph{Rastlantısal kehanet olarak maske.} ``share'' etiketli $\Ro$ rastlantısal
 bir kehanetken iki teoremin de ilk terimi $q\sqrt{Q}\;2^{-\kappa_i/4}$ mertebesindedir
 ve gerçekçi sorgu sayılarında boştur (Not~\ref{rem:qromsize}).
 Önerme~\ref{prop:pscheme}(d), $Q$ değerini rastlantısal kehanet modelinde bir kanıtla
@@ -1359,10 +1372,15 @@ Teorem~\ref{thm:qromspec} sonucunun tanımlandığı biçimiyle çözücü için
 $2^{64{,}5}\,\delta$ olur.
 
 \emph{Birlikte.} Tanımlandığı biçimiyle yapı için, sözde rastgele maskeyle,
-Teorem~\ref{thm:qromtight} ve Teorem~\ref{thm:qromspec} bu örnekte
-$2^{-94{,}0}+2^{68{,}4}\,\delta$ verir; burada sıfır alınan, bileşenlere ve maskelere
-karşı üstünlükler ilk terimin karekökünün altına girer. Bu bir güvenlik düzeyidir.
-Bedeli, maske üzerindeki varsayım ve Not~\ref{rem:qromgap} içindeki kısıtlardır.
+Teorem~\ref{thm:qromtight} ve Teorem~\ref{thm:qromspec} bu örnekte, bileşenlere ve
+maskelere karşı üstünlükler sıfırken $2^{-94{,}0}+2^{68{,}4}\,\delta$ verir. Bu
+üstünlükler sıfır değildir ve ilk terimin karekökünün altına girer: kırılmamış dört
+bileşenin her birine karşı $2^{-128}$ üstünlükle o terim $2^{-29{,}0}$ olur. Bu
+üstünlüklerdeki saldırganlar Önerme~\ref{prop:pscheme} içindeki $\mathcal B$
+saldırganını çalıştırır; onun bedeli yaklaşık $q_1\,q_D$ tane $\mathsf{Enc}$
+hesaplamasıdır. Yani sınır bir şey söylüyor; sürüm 0.3'te hiç yoktu. Bedeli, maske
+üzerindeki varsayım, üstünlükler üzerindeki karekök ve Not~\ref{rem:qromgap} içindeki
+kısıtlardır.
 \end{remark}
 
 \section{Eşiğin güvenliği}\label{sec:threshold}
@@ -1566,8 +1584,8 @@ adımlarını şu değişikliklerle korur.
   \item Paylaşımın $W$ payı vardır; eşik $1\le k\le W$ olan bir tamsayıdır.
   \item $w_i>0$ olan bir aile bir kez kapsüller. Gövdesi 256 bitlik $w_i$ bloğun art
         arda eklenmesidir; $j\in P_i$ noktasının bloğu çekirdekte
-        $s_j\oplus\Ro(\text{``pay''},x,j,k,W,K_i)$, seçilmiş şifreli metin
-        varyantında $s_j\oplus\Ro(\text{``pay''},\ctx,j,c_i,K_i)$'dir. $w_i=0$ olan
+        $s_j\oplus\Ro(\text{``share''},x,j,k,W,K_i)$, seçilmiş şifreli metin
+        varyantında $s_j\oplus\Ro(\text{``share''},\ctx,j,c_i,K_i)$'dir. $w_i=0$ olan
         aile boş bir $c_i$ ve boş bir gövde gönderir.
   \item Seçilmiş şifreli metin varyantında $w\ne\mathbf 1$ ise $\ctx=(x,k,n,p,w)$'dir.
         Biçim denetimi $i$ gövdesinde $w_i$ blok ve $w_i=0$ iken boş bir $c_i$ ister;
@@ -1649,7 +1667,7 @@ Teorem~\ref{thm:secrecy}'nin kanıtındaki oyunlardan geçip değişenleri sayı
 $H_1$: bir aile, ağırlığı ne olursa olsun tek bir $c_i$ ve tek bir $K_i$ taşır; bu
 yüzden pay başına değil, $w_i>0$ olan her $i\notin B$ ailesi başına bir seçilmiş düz
 metin indirgemesi vardır; ağırlığı $0$ olan aileler hiçbir şey göndermez. $H_2$:
-$j\in P_i$ için $w_i$ maske $\Ro(\text{``pay''},x,j,k,W,K_i)$ tekdüze olur. Bir kehanet
+$j\in P_i$ için $w_i$ maske $\Ro(\text{``share''},x,j,k,W,K_i)$ tekdüze olur. Bir kehanet
 sorgusu tek bir $j$ noktası taşır ve nokta aileyi belirler; sorgu $j$'nin maskesine
 ancak $K_i$'yi içeriyorsa denk gelir, bunun olasılığı en çok $2^{-\kappa}$'dır. Terim
 bu yüzden $q\,2^{-\kappa}$ kalır; sorgular yerine paylar sayılsaydı
@@ -1966,9 +1984,11 @@ hepsi başarılı.
         \ref{thm:qromtight} ve~\ref{thm:qromspec}, önceden sabitlenmiş sonlu bir bağlam
         kümesi ve birim ağırlıklar için, hata yapabilen bileşenlerle birlikte
         Algoritma~\ref{alg:ccadec} çözücüsünü kapsar. Açık olanlar
-        (Not~\ref{rem:qromgap}): $|\mathcal C|$ çarpanı olmadan serbest bağlamlar;
-        ağırlıklar; maske varsayımla sözde rastgele değil de rastlantısal bir
-        kehanetken bir şey söyleyen bir ilk terim.
+        (Not~\ref{rem:qromgap}): $|\mathcal C|$ çarpanı ve kabul edilen en küçük eşik
+        için $|B|\le k_{\min}-1$ koşulu olmadan serbest bağlamlar; ağırlıklar; maske
+        varsayımla sözde rastgele değil de rastlantısal bir kehanetken bir şey
+        söyleyen bir ilk terim; anahtar olmadan bulunabilen hatalar cinsinden bir
+        sınır.
   \item \textbf{Sabit zamanlı uygulama.} Prototip Python'dadır; yan kanallara açıktır.
   \item \textbf{Yetkili kurulun yönetişimi.} Önerme~\ref{prop:board} aritmetiği verir:
         günlüğe dayanmayan tek bildirimler $2t_a>N_a+f$, bildirimin varlığı

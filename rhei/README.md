@@ -12,9 +12,11 @@ published theorems, and a bound for the decoder as specified that also holds whe
 components can fail to decapsulate. All of them are for a finite set of contexts fixed
 in advance and for unit weights. With the mask function modelled as a random oracle the
 first term of the bounds is empty at realistic query counts; with the mask assumed to be
-pseudorandom the bounds give a security level (the paper's example: about
-2^-94 + 2^68.4 delta at 2^28 oracle queries of each kind and 2^20 decapsulation
-queries). The file names keep `v0_3`.
+pseudorandom the bounds say something (the paper's example, at 2^28 oracle queries of
+each kind and 2^20 decapsulation queries: 2^-94 + 2^68.4 delta when the advantages
+against the components are zero, and 2^-29 when each of them is 2^-128, because they
+enter under a square root). The search for minimal sets of families no longer walks
+every subset (Correction 14). The file names keep `v0_3`.
 
 | File | Contents |
 |---|---|
