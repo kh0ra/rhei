@@ -227,7 +227,7 @@ class Hub:
 # ------------------------------------------------------------------ log (append-only)
 class Log:
     def __init__(self):
-        self.entries = []                     # (epoch, party, session_id, G)
+        self.entries = []                     # (epoch, party, session_id, confirmation value)
         self.revoked = set()
         self._rev_votes = {}
     def post(self, epoch, party, sid, g):

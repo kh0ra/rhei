@@ -56,7 +56,7 @@
 \large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
 \author{Baturalp Güvenç}
 \date{Version 0.6, 10 December 2026\\[2pt]
-\small For review. Not peer reviewed; not for production use.}
+\small For review. Not peer reviewed; not for production use. Licensed under CC BY 4.0.}
 
 \begin{document}
 \maketitle
@@ -87,8 +87,8 @@ randomness extraction (§\ref{sec:rng}), fork detection and revocation
 (§\ref{sec:endpoint}), hub economics (§\ref{sec:hubs}), the betrayal reward
 (§\ref{sec:betrayal}) and properties of the diversity measure
 (§\ref{sec:diversity}). Version 0.5 adds a ramp variant of the threshold sharing
-(Corollary~\ref{cor:ramp}) and compares the rate of the chain with the bound of the
-note on harvesting \cite{HNDL01} (Remark~\ref{rem:rate}). A working reference protocol,
+(Corollary~\ref{cor:ramp}) and compares the rate of the chain with the bound of
+Scythe \cite{HNDL01} (Remark~\ref{rem:rate}). A working reference protocol,
 in which five path families are real KEMs, and its scenario tests are in
 §\ref{sec:protocol}. Everything that is unproven, or unprovable in principle, is
 listed separately in §\ref{sec:limits}.
@@ -103,7 +103,8 @@ listed separately in §\ref{sec:limits}.
 \subsection*{v0.5.2 $\to$ v0.6}
 
 This version turns items that §\ref{sec:limits} listed as open into mechanisms. The
-three are described here.
+three are described here. The note on harvesting that this paper cites is now called
+Scythe \cite{HNDL01}, and the title page states the licence.
 
 \paragraph{New: one confirmation pad per party, and lost epochs.}
 The key block now holds two pads, $G_A$ and $G_B$, and party $P$ writes
@@ -440,8 +441,8 @@ environments of the two editions by type, label and length found no other such g
 of an epoch with a ramp scheme \cite{BM84}: any $r$ of the $N$ shares recover $u$
 pieces, which stay secret against $r-u$ leaking channels, and every share is $u$ times
 shorter than in the threshold variant. Remark~\ref{rem:rate} compares the chain over
-this scheme with the bound $\ell(c+1)+\delta+\lambda\le N$ of Theorem~5.4 of the note
-on harvesting \cite{HNDL01}. Version 0.5 said here that the chain reaches the bound up
+this scheme with the bound $\ell(c+1)+\delta+\lambda\le N$ of Theorem~5.4 of Scythe
+\cite{HNDL01}. Version 0.5 said here that the chain reaches the bound up
 to the confirmation pad and is optimal in rate; that holds for one sender without
 extensions, not for the construction of this paper (Correction~15).
 The corollary keeps the lesson of Correction~2 of \cite{HNDL01}: all pieces of
@@ -2525,8 +2526,8 @@ applications. \emph{CRYPTO}, 2021.
 \bibitem{HJKY95} A.~Herzberg, S.~Jarecki, H.~Krawczyk, M.~Yung. Proactive secret
 sharing. \emph{CRYPTO}, 1995.
 
-\bibitem{HNDL01} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity
-under a recording budget and families that break over time. Version 0.2.3, 2026.
+\bibitem{HNDL01} B.~Güvenç. Scythe. Harvest now, decrypt later: everlasting key capacity
+under a recording budget and families that break over time. Version 0.2.4, 2026.
 
 \bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
 one-way functions. \emph{STOC}, 1989.

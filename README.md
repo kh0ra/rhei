@@ -13,7 +13,7 @@ no side-channel protection. The papers are not peer reviewed.
 
 | Directory | Paper | What it is |
 |---|---|---|
-| `fluid/` | Fluid Layered Key Establishment, version 0.5.2 | Two parties derive a key over several network paths bound to different KEM families and over relay hubs with one-time pads; a shift-register chain carries secrecy across epochs. |
+| `fluid/` | Fluid Layered Key Establishment, version 0.6 | Two parties derive a key over several network paths bound to different KEM families and over relay hubs with one-time pads; a shift-register chain carries secrecy across epochs. |
 | `rhei/` | Rhei, version 0.3.1 | A KEM combiner: the session secret is shared with a threshold scheme over several KEM families, and the threshold follows signed status bulletins about broken families. |
 | `scythe/` | Scythe (harvest now, decrypt later), version 0.2.4 | A model of an adversary who records traffic today and breaks families later: how many key symbols stay secret for ever, and how to allocate paths to families. |
 | `dualring/` | The dual-ring core, version 0.1.2 | A short note that defines the problem of one secret in two rings with opposed algebra and proves what follows from the definition: a common secret is a weakest link; the two projections of a glued secret are dependent, and whether it survives the fall of one ring is open. No absolute hardness claim. |
@@ -23,7 +23,7 @@ Every paper exists in English and in Turkish with the same statements:
 
 | Paper | English | Turkish |
 |---|---|---|
-| Fluid | `fluid/fluid_layered_key_establishment_v0_5_en.pdf` | `fluid/akiskan_katmanli_model_v0_5.pdf` |
+| Fluid | `fluid/fluid_layered_key_establishment_v0_6_en.pdf` | `fluid/akiskan_katmanli_model_v0_6.pdf` |
 | Rhei | `rhei/rhei_v0_3_en.pdf` | `rhei/rhei_v0_3.pdf` |
 | Scythe | `scythe/scythe_v0_2_en.pdf` | `scythe/scythe_v0_2.pdf` |
 | The dual-ring core | `dualring/dualring_v0_1_en.pdf` | `dualring/dualring_v0_1.pdf` |

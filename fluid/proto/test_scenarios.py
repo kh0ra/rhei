@@ -63,6 +63,7 @@ def t_all_paths_leak_tamper():
     adv.recorded_paths |= {(i, x) for i in range(len(paths))}
     adv.broken_families |= set(FAMS)
     adv.hubs.add((0, x))
+    pad_of_A = hubs[0].pad_A[0]
     run_epoch(A, B, paths, hubs, adv, log)
     width, m = (A.c + 1) * ELL, len(hubs)
     eks = [p[width:] for (k, i, ep, p) in adv.view if k == "path" and ep == x and len(p) > width]
@@ -70,7 +71,11 @@ def t_all_paths_leak_tamper():
     u_seen = next(p for (k, i, ep, p) in adv.view if k == "hub" and ep == x)
     forged = xor(u_seen, bytes([1]) + bytes(width - 1))
     assert len(eks) == len(paths)                        # the adversary has every part of the extension
+    wire = next(p for (k, i, ep, p) in adv.view if k == "net" and i == 0 and ep == x)
+    honest_tag = xor(wire, pad_of_A)[-16:]
+    assert mac(kappa0, h(0, x) + u_seen).to_bytes(16, "big") == honest_tag
     tag = mac(kappa0, h(0, x) + forged)                  # the forged tag that B would accept
+    assert tag.to_bytes(16, "big") != honest_tag
     return "limit confirmed: when every path leaks, the hub can produce a valid forged tag (Remark 7.5)"
 
 def t_tag_confidentiality():

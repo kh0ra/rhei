@@ -6,7 +6,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 PAPERS = [
     {
-        "source": "fluid/fluid_layered_key_establishment_v0_5_en.tex",
+        "source": "fluid/fluid_layered_key_establishment_v0_6_en.tex",
         "category": "Cryptographic protocols",
         "keywords": "key establishment, everlasting security, information-theoretic security, secret sharing, "
                     "hybrid key exchange, post-quantum cryptography",
