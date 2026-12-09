@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 
 use rhei_kem::oqs::{COMPONENTS, Component, SecretKey};
-use rhei_kem::{CcaCiphertext, Error, Part, SharedKey, cca_decaps, cca_encaps, cca_encrypt, decaps, encaps};
+use rhei_kem::{CcaCiphertext, Ciphertext, Error, Part, SharedKey, cca_decaps, cca_encaps, cca_encrypt, decaps, encaps};
 
 const N: usize = 5;
 
@@ -69,9 +69,10 @@ fn cpa_round_trip_tolerates_lost_components_and_a_corrupted_body() {
     for k in 1..=N {
         let (key, ct) = encaps(&p.comps, &p.pks, 1, k).unwrap();
         for down in 0..=N - k {
-            let unavailable: Vec<usize> = (0..down).collect();
-            let result = decaps(&p.comps, &p.sks, &ct, &unavailable, None);
-            assert_eq!(result.as_ref(), Ok(&key), "k={k} down={down}");
+            for unavailable in combinations(N, down) {
+                let result = decaps(&p.comps, &p.sks, &ct, &unavailable, None);
+                assert_eq!(result.as_ref(), Ok(&key), "k={k} unavailable={unavailable:?}");
+            }
         }
         let too_many: Vec<usize> = (0..=N - k).collect();
         assert_eq!(decaps(&p.comps, &p.sks, &ct, &too_many, None).err(), Some(Error::NotEnoughComponents));
@@ -105,7 +106,8 @@ fn cca_rejects_every_mutation_class_under_three_availability_sets() {
     assert_eq!(mutants.len(), 3 * N + 5);
     for unavailable in [vec![], vec![0, 1], vec![3, 4]] {
         for (index, mutant) in mutants.iter().enumerate() {
-            assert!(open(mutant, &unavailable).is_err(), "mutant {index} accepted, unavailable={unavailable:?}");
+            let expected = if N - unavailable.len() < mutant.k { Error::NotEnoughComponents } else { Error::Rejected };
+            assert_eq!(open(mutant, &unavailable).err(), Some(expected), "mutant {index}, unavailable={unavailable:?}");
         }
         assert_eq!(open(&ct, &unavailable).as_ref(), Ok(&key));
     }
@@ -245,4 +247,82 @@ fn a_component_reports_the_canonical_name_whatever_the_spelling() {
     let m = [7u8; 32];
     let canonical = cca_encrypt(&p.comps, &p.pks, 3, 3, &m).unwrap();
     assert_eq!(cca_encrypt(&respelled, &p.pks, 3, 3, &m).unwrap(), canonical);
+}
+
+#[test]
+fn empty_oversized_and_mismatched_lists_are_invalid_arguments() {
+    let p = portfolio();
+    let invalid = Some(Error::InvalidArguments);
+    let m = [5u8; 32];
+    let (_, ct) = cca_encaps(&p.comps, &p.pks, 8, 3).unwrap();
+    let (_, cpa_ct) = encaps(&p.comps, &p.pks, 8, 3).unwrap();
+
+    assert_eq!(encaps::<Vec<u8>>(&[], &[], 8, 1).err(), invalid);
+    assert_eq!(cca_encaps::<Vec<u8>>(&[], &[], 8, 1).err(), invalid);
+    assert_eq!(cca_encrypt::<Vec<u8>>(&[], &[], 8, 1, &m).err(), invalid);
+    assert_eq!(decaps(&[], &[], &cpa_ct, &[], None).err(), invalid);
+    assert_eq!(cca_decaps::<Vec<u8>>(&[], &[], &[], &ct, &[], None).err(), invalid);
+
+    assert_eq!(encaps(&p.comps, &p.pks[1..], 8, 3).err(), invalid);
+    assert_eq!(encaps(&p.comps[1..], &p.pks, 8, 3).err(), invalid);
+    assert_eq!(cca_encrypt(&p.comps, &p.pks[1..], 8, 3, &m).err(), invalid);
+    assert_eq!(cca_encrypt(&p.comps[1..], &p.pks, 8, 3, &m).err(), invalid);
+    assert_eq!(decaps(&p.comps, &p.sks[1..], &cpa_ct, &[], None).err(), invalid);
+    assert_eq!(decaps(&p.comps[1..], &p.sks, &cpa_ct, &[], None).err(), invalid);
+    assert_eq!(cca_decaps(&p.comps, &p.pks[1..], &p.sks, &ct, &[], None).err(), invalid);
+    assert_eq!(cca_decaps(&p.comps, &p.pks, &p.sks[1..], &ct, &[], None).err(), invalid);
+    assert_eq!(cca_decaps(&p.comps[1..], &p.pks, &p.sks, &ct, &[], None).err(), invalid);
+
+    let many: Vec<Component> = (0..256).map(|_| Component::new(COMPONENTS[0]).unwrap()).collect();
+    let pks = vec![p.pks[0].as_slice(); 256];
+    let sks = vec![p.sks[0].clone(); 256];
+    assert_eq!(encaps(&many, &pks, 8, 3).err(), invalid);
+    assert_eq!(cca_encaps(&many, &pks, 8, 3).err(), invalid);
+    assert_eq!(decaps(&many, &sks, &cpa_ct, &[], None).err(), invalid);
+    assert_eq!(cca_decaps(&many, &pks, &sks, &ct, &[], None).err(), invalid);
+    let (key, widest) = encaps(&many[..255], &pks[..255], 8, 255).unwrap();
+    assert_eq!(decaps(&many[..255], &sks[..255], &widest, &[], None).as_ref(), Ok(&key));
+}
+
+#[test]
+fn repeated_and_out_of_range_unavailable_indices_do_not_count() {
+    let p = portfolio();
+    let (key, ct) = cca_encaps(&p.comps, &p.pks, 8, 3).unwrap();
+    let (cpa_key, cpa_ct) = encaps(&p.comps, &p.pks, 8, 3).unwrap();
+    for unavailable in [vec![0, 0, 0], vec![usize::MAX], vec![4, usize::MAX, 4, N]] {
+        assert_eq!(open(&ct, &unavailable).as_ref(), Ok(&key), "{unavailable:?}");
+        let cpa = decaps(&p.comps, &p.sks, &cpa_ct, &unavailable, None);
+        assert_eq!(cpa.as_ref(), Ok(&cpa_key), "{unavailable:?}");
+    }
+    assert_eq!(open(&ct, &[0, 0, 1, 1, 2]).err(), Some(Error::NotEnoughComponents));
+}
+
+#[test]
+fn hostile_ciphertexts_are_refused_without_a_panic() {
+    let p = portfolio();
+    let (_, ct) = cca_encaps(&p.comps, &p.pks, 8, 3).unwrap();
+    let mut without_c = ct.clone();
+    without_c.parts[0].c.clear();
+    for (label, hostile, expected) in [
+        ("k = 0", CcaCiphertext { k: 0, ..ct.clone() }, Error::Malformed),
+        ("k = usize::MAX", CcaCiphertext { k: usize::MAX, ..ct.clone() }, Error::Malformed),
+        ("x = u64::MAX", CcaCiphertext { x: u64::MAX, ..ct.clone() }, Error::Rejected),
+        ("no parts", CcaCiphertext { parts: Vec::new(), ..ct.clone() }, Error::Malformed),
+        ("empty component ciphertext", without_c, Error::Rejected),
+    ] {
+        assert_eq!(open(&hostile, &[]).err(), Some(expected), "CCA, {label}");
+    }
+
+    let (_, cpa_ct) = encaps(&p.comps, &p.pks, 8, 3).unwrap();
+    let mut cpa_without_c = cpa_ct.clone();
+    cpa_without_c.parts[0].c.clear();
+    for (label, hostile, expected) in [
+        ("k = 0", Ciphertext { k: 0, ..cpa_ct.clone() }, Error::Malformed),
+        ("k = usize::MAX", Ciphertext { k: usize::MAX, ..cpa_ct.clone() }, Error::Malformed),
+        ("x = u64::MAX", Ciphertext { x: u64::MAX, ..cpa_ct.clone() }, Error::Rejected),
+        ("no parts", Ciphertext { parts: Vec::new(), ..cpa_ct.clone() }, Error::Malformed),
+        ("empty component ciphertext", cpa_without_c, Error::InvalidLength),
+    ] {
+        assert_eq!(decaps(&p.comps, &p.sks, &hostile, &[], None).err(), Some(expected), "CPA, {label}");
+    }
 }
