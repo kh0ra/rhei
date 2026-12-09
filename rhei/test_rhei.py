@@ -567,6 +567,39 @@ for call in (lambda: rhei_encaps(crowd, crowd_pks, 64, 2),
 assert len(rhei.share_weights(None, 255)) == 255
 print("  Correction 12: more than 255 components are refused at unit weights, as for explicit weights")
 
+class CountedSubsets:
+    def __init__(self, limit): self.left = limit
+    def combinations(self, items, size):
+        for subset in itertools.combinations(items, size):
+            self.left -= 1
+            assert self.left >= 0, "minimal_family_sets walks subsets of sizes that cannot hold a minimal set"
+            yield subset
+
+def all_sizes_minimal_sets(weights, families, k):
+    return [subset for size in range(1, len(families) + 1) for subset in itertools.combinations(families, size)
+            if sum(weights[i] for i in subset) >= k
+            and all(sum(weights[i] for i in subset) - weights[i] < k for i in subset)]
+
+rng = random.Random(14)
+compared = 0
+for _ in range(300):
+    count = rng.randrange(1, 8)
+    weights = [rng.randrange(0, 4) for _ in range(count)]
+    families = sorted(rng.sample(range(count), rng.randrange(1, count + 1)))
+    for k in range(1, sum(weights) + 2):
+        assert list(rhei.minimal_family_sets(weights, families, k)) == all_sizes_minimal_sets(weights, families, k)
+        compared += 1
+saved = rhei.itertools
+rhei.itertools = CountedSubsets(1)
+try:
+    assert list(rhei.minimal_family_sets([1] * 40, list(range(40)), 40)) == [tuple(range(40))]
+    rhei.itertools = CountedSubsets(41 * 40 // 2 + 1)
+    assert len(list(rhei.minimal_family_sets([1] * 41, list(range(41)), 39))) == 41 * 40 // 2
+finally:
+    rhei.itertools = saved
+print(f"  Correction 14: the minimal sets are the same, in the same order, as a walk over every subset "
+      f"({compared} random cases), and with unit weights only the subsets of size k are visited (n = 40 and 41)")
+
 def starts(weights, down, tau, broken=()):
     try:
         weighted_threshold(kills, weights, broken, down, tau)
