@@ -77,8 +77,8 @@ randomness extraction (§\ref{sec:rng}), fork detection and revocation
 (§\ref{sec:endpoint}), hub economics (§\ref{sec:hubs}), the betrayal reward
 (§\ref{sec:betrayal}) and properties of the diversity measure
 (§\ref{sec:diversity}). Version 0.5 adds a ramp variant of the threshold sharing
-(Corollary~\ref{cor:ramp}) and shows, with the note on harvesting \cite{HNDL01}, that
-the chain is optimal in rate (Remark~\ref{rem:rate}). A working reference protocol,
+(Corollary~\ref{cor:ramp}) and compares the rate of the chain with the bound of the
+note on harvesting \cite{HNDL01} (Remark~\ref{rem:rate}). A working reference protocol,
 in which every path family is now a real KEM, and its scenario tests are in
 §\ref{sec:protocol}. Everything that is unproven, or unprovable in principle, is
 listed separately in §\ref{sec:limits}.
@@ -133,10 +133,12 @@ environments of the two editions by type, label and length found no other such g
 \paragraph{Ramp variant and rate.} Corollary~\ref{cor:ramp} shares the fresh material
 of an epoch with a ramp scheme \cite{BM84}: any $r$ of the $N$ shares recover $u$
 pieces, which stay secret against $r-u$ leaking channels, and every share is $u$ times
-shorter than in the threshold variant. Remark~\ref{rem:rate} shows, with Theorem~5.4
-of the note on harvesting \cite{HNDL01}, that the chain over this scheme reaches the
-bound $\ell(c+1)+\delta+\lambda\le N$ up to the confirmation pad, so it is optimal in
-rate. The corollary keeps the lesson of Correction~2 of \cite{HNDL01}: all pieces of
+shorter than in the threshold variant. Remark~\ref{rem:rate} compares the chain over
+this scheme with the bound $\ell(c+1)+\delta+\lambda\le N$ of Theorem~5.4 of the note
+on harvesting \cite{HNDL01}. Version 0.5 said here that the chain reaches the bound up
+to the confirmation pad and is optimal in rate; that holds for one sender without
+extensions, not for the construction of this paper (Correction~15).
+The corollary keeps the lesson of Correction~2 of \cite{HNDL01}: all pieces of
 one sharing are protected by the same unused coefficients, and no piece is claimed to
 last longer than another.
 
@@ -951,31 +953,56 @@ five epochs, $c\le3$ and $N\le6$ (6\,677 cases in which the condition holds). Th
 scenarios of §\ref{sec:protocol} test agreement, loss tolerance and detection over
 abstract authenticated channels.
 
-\begin{remark}[The chain is optimal in rate]\label{rem:rate}
-Measure key lengths and the traffic $w$ of a channel per epoch in the same unit, and
-call an epoch \emph{within design} if at most $\lambda$ channels leak in it.
-Theorem~5.4(i) of \cite{HNDL01} proves: if at most $\delta$ channels are silenced and
-every key of $\ell_s$ secret bits must be uniform given the view and all other keys
-whenever one of the epochs $\max(1,e-c),\dots,e$ is within design, then
+\begin{remark}[Rate of the chain]\label{rem:rate}
+\status{Proved: the comparison; Known: the bound and its one-sender construction \cite{HNDL01}}
+Measure key lengths and the traffic $w$ of a channel per epoch in the same unit; $w$
+counts everything the channel carries in the epoch, in both directions. Call an epoch
+\emph{within design} if at most $\lambda$ channels leak in it. Theorem~5.4(i) of
+\cite{HNDL01} proves: if at most $\delta$ channels are silenced and every key of
+$\ell_s$ bits must be uniform given the view and all other keys whenever one of the
+epochs $\max(1,e-c),\dots,e$ is within design, then
 \[
   \ell_s\,(c+1)\;\le\;w\cdot\max(0,\,N-\delta-\lambda).
 \]
-With one symbol per channel and epoch this is $\ell_s(c+1)+\delta+\lambda\le N$, the
-bound $\ell(c+1)+s+\lambda\le n$ of \cite{HNDL01} in its notation. Pads shared in
-advance, as with the hubs, add a constant once and do not change the rate
-\cite[Remark~5.5]{HNDL01}. With $r=N-\delta$ and $u=N-\delta-\lambda$, when $u$
-divides the number of bytes of $F^x$, the sharing of one party in
-Corollary~\ref{cor:ramp} has $p=\lambda$ and shares of $w=(c+1)\ell/u$ bits, and by
-that corollary and Theorem~\ref{thm:main} the chain tolerates $c$ lost epochs. It reaches the bound up to the confirmation pad: of the $\ell$ bits of a block,
-$\ell_s=|\Khat|$ are claimed secret and $|G|$ are spent on the confirmation value (64
-and 16 bytes in the reference implementation). For one sender and one symbol per
-channel, \cite[Theorem~5.4(ii)]{HNDL01} states the same without confirmation. So the
-shift-register chain costs nothing beyond the bound but the confirmation pad, and
-tolerating $c$ lost epochs costs exactly the factor $c+1$. The threshold variant
-($u=1$) reaches the bound only at $\lambda=N-\delta-1$, and the XOR design only at
-$\delta=0$, $\lambda=N-1$. In Construction~\ref{con:chain} both parties send shares,
-which doubles the traffic of a channel; this buys the contribution of both parties to
-the randomness (§\ref{sec:rng}), not secrecy.
+Here the key of an epoch is its secret part $\Khat^e$, so $\ell_s=|\Khat|=\ell-|G|$:
+the view holds the secret parts of the other keys, and $G$ is not output
+(Definition~\ref{def:view}). Hubs enter the bound as channels and are counted in $N$.
+Their pads are consumed in every epoch, one pad bit for every bit carried, so they are
+not a secret shared once, which would add a constant to the right-hand side
+\cite[Remark~5.5]{HNDL01}. Silencing is tolerated over channels that are authenticated
+on their own (Corollary~\ref{cor:ramp}(a)).
+
+\emph{One sender.} Let one party alone share $F^x$ as in Corollary~\ref{cor:ramp}, with
+$r=N-\delta$ and $u=N-\delta-\lambda$, so that $p=\lambda$, without the extensions and
+tags of Construction~\ref{con:shareauth}, and let $u$ divide the number of bytes of
+$F^x$. A channel carries one share, $w=(c+1)\ell/u$, and the bound reads
+$\ell_s\le\ell$. Without a confirmation value this is the construction of
+\cite[Theorem~5.4(ii)]{HNDL01}, stated there for one symbol per channel, and it meets
+the bound with equality. With the confirmation value, the proof of
+Corollary~\ref{cor:ramp}(b) applies to one sender unchanged; $|G|$ of the $\ell$ bits
+of every block are spent on the pad and the chain delivers $\ell_s=\ell-|G|$, the
+fraction $(\ell-|G|)/\ell$ of the bound: $0.8$ for the 64 and 16 bytes of the reference
+implementation. In this form the shift register costs nothing beyond the bound but the
+confirmation pad, and tolerating $c$ lost epochs costs the factor $c+1$, which by the
+bound no scheme avoids. The threshold variant ($u=1$) meets the bound in this sense
+only at $\lambda=N-\delta-1$, and the XOR design only at $\delta=0$, $\lambda=N-1$.
+
+\emph{The construction of this paper.} In Construction~\ref{con:chain} and
+Corollary~\ref{cor:ramp} both parties send a share on every channel. Then
+$w\ge2(c+1)\ell/u$ and the right-hand side of the bound is at least $2(c+1)\ell$, while
+the chain still delivers $\ell_s=\ell-|G|$: at most the fraction
+\[
+  \frac{\ell-|G|}{2\ell}
+\]
+of the bound, which is $64/160=0.4$ at the reference parameters. The second share buys
+the contribution of both parties to the randomness (§\ref{sec:rng}), not secrecy. The
+extensions and tags of Construction~\ref{con:shareauth} lower the fraction further.
+With $m$ hubs every path share of $A$ carries $m|\kappa|$ more bits, where $|\kappa|$ is
+the length of one MAC key (32 bytes in the reference implementation), and every hub
+message carries a tag (16 bytes). On a path $w\ge2(c+1)\ell/u+m|\kappa|$, and the
+fraction is at most $(c+1)(\ell-|G|)\,/\,(2(c+1)\ell+u\,m\,|\kappa|)$. So the
+construction of this paper is not optimal in rate; version 0.5 said that it was
+(Correction~15).
 \end{remark}
 
 % =====================================================================
@@ -1421,7 +1448,7 @@ Real ML-KEM (512/768/1024 rotation) & Keys equal; recorded but unbroken path yie
 Real liboqs paths, one per family & Keys equal; recorded but unbroken paths yield only ciphertexts of the sizes above; bit flip on a signed path rejected \\
 Ramp, $N=7$, $r=5$, $u=3$, losses & All 29 sets of at most 2 losses recovered; 3 losses abort; too few shares, unequal lengths and a zero point rejected \\
 Ramp, modified share & With an extra share the consistency check rejects; without one, $C$ mismatch; state preserved \\
-Ramp chain, $c=2$, 8 epochs, 2 losses and 2 leaks each & Keys equal; match Lemma~\ref{lem:expand}; shares of 80 bytes instead of 240 \\
+Ramp chain, $c=2$, 8 epochs, 2 losses and 2 leaks each & Keys equal; match Lemma~\ref{lem:expand}; shares of 80 bytes instead of 240; 0.8 (one sender) and 0.4 (two senders) of the rate bound \\
 Allocation of \cite{HNDL01}, portfolio of Rhei, 6 paths & Worst single discovery reads 2 paths, the coverage; one path per family: 3 \\
 \bottomrule
 \end{longtable}

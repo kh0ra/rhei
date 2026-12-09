@@ -86,8 +86,8 @@ sıkı sınır (§\ref{sec:tradeoff}), iki kaynaklı rastgelelik çıkarımı
 (§\ref{sec:rng}), çatal tespiti ve iptal (§\ref{sec:endpoint}), düğüm ekonomisi
 (§\ref{sec:hubs}), ihanet ödülü (§\ref{sec:betrayal}) ve çeşitlilik ölçüsünün
 özellikleri (§\ref{sec:diversity}). Sürüm 0.5 eşikli paylaştırmaya bir rampa
-varyantı ekler (Sonuç~\ref{cor:ramp}) ve kaydet-sonra-kır notundan \cite{HNDL01}
-yararlanarak zincirin hızda en iyi olduğunu gösterir (Not~\ref{rem:rate}). Her yol
+varyantı ekler (Sonuç~\ref{cor:ramp}) ve zincirin hızını kaydet-sonra-kır notunun
+\cite{HNDL01} sınırıyla karşılaştırır (Not~\ref{rem:rate}). Her yol
 ailesinin artık gerçek bir KEM olduğu çalışan bir referans protokol ve senaryo
 sınamaları §\ref{sec:protocol}'tedir. Kanıtı olmayan ya da ilkesel olarak
 kanıtlanamayan her şey §\ref{sec:limits}'te ayrıca listelenmiştir.
@@ -141,10 +141,12 @@ karşılaştırılması başka böyle bir boşluk bulmadı.
 \paragraph{Rampa varyantı ve hız.} Sonuç~\ref{cor:ramp}, bir epokun taze malzemesini
 bir rampa şemasıyla \cite{BM84} paylaştırır: $N$ paydan herhangi $r$ tanesi $u$ parçayı
 geri verir, parçalar $r-u$ sızdıran kanala karşı gizli kalır ve her pay eşikli
-varyanttakinden $u$ kat kısadır. Not~\ref{rem:rate}, kaydet-sonra-kır notunun
-\cite{HNDL01} Teorem~5.4 sonucundan yararlanarak bu şema üzerindeki zincirin
-$\ell(c+1)+\delta+\lambda\le N$ sınırına onay maskesi dışında ulaştığını, dolayısıyla
-hızda en iyi olduğunu gösterir. Sonuç, \cite{HNDL01} notundaki Düzeltme~2'nin dersini
+varyanttakinden $u$ kat kısadır. Not~\ref{rem:rate}, bu şema üzerindeki zinciri
+kaydet-sonra-kır notunun \cite{HNDL01} Teorem~5.4 sonucundaki
+$\ell(c+1)+\delta+\lambda\le N$ sınırıyla karşılaştırır. Sürüm 0.5 burada zincirin
+sınıra onay maskesi dışında ulaştığını ve hızda en iyi olduğunu söylüyordu; bu, eksiz
+tek gönderenli zincir için doğrudur, bu belgenin yapısı için değil (Düzeltme~15).
+Sonuç, \cite{HNDL01} notundaki Düzeltme~2'nin dersini
 korur: tek paylaştırmanın bütün parçalarını aynı kullanılmayan katsayılar korur ve
 hiçbir parçanın ötekinden uzun yaşadığı ileri sürülmez.
 
@@ -940,31 +942,53 @@ $c\le3$ ve $N\le6$ olan 3\,600 rastgele saldırgan yapısında (koşulun sağlan
 6\,677 durum) sınar. §\ref{sec:protocol} senaryoları uzlaşmayı, kayıp toleransını ve
 değişikliğin fark edilmesini soyut, kimlik doğrulamalı kanallar üzerinde sınar.
 
-\begin{remark}[Zincir hızda en iyidir]\label{rem:rate}
+\begin{remark}[Zincirin hızı]\label{rem:rate}
+\status{Kanıtlı: karşılaştırma; Bilinen: sınır ve tek gönderenli yapısı \cite{HNDL01}}
 Anahtar uzunluklarını ve bir kanalın epok başına taşıdığı $w$ trafiğini aynı birimle
-ölçelim ve en çok $\lambda$ kanalın sızdırdığı epoka \emph{tasarım içinde} diyelim.
-\cite{HNDL01} notunda Teorem~5.4(i) şunu kanıtlar: en çok $\delta$ kanal susturuluyorsa
-ve $\ell_s$ gizli bitlik her anahtar, $\max(1,e-c),\dots,e$ epoklarından biri tasarım
-içindeyken görüş ve öteki bütün anahtarlar verildiğinde tekdüze olmak zorundaysa
+ölçelim; $w$, kanalın o epokta iki yönde taşıdığı her şeyi sayar. En çok $\lambda$
+kanalın sızdırdığı epoka \emph{tasarım içinde} diyelim. \cite{HNDL01} notunda
+Teorem~5.4(i) şunu kanıtlar: en çok $\delta$ kanal susturuluyorsa ve $\ell_s$ bitlik her
+anahtar, $\max(1,e-c),\dots,e$ epoklarından biri tasarım içindeyken görüş ve öteki
+bütün anahtarlar verildiğinde tekdüze olmak zorundaysa
 \[
   \ell_s\,(c+1)\;\le\;w\cdot\max(0,\,N-\delta-\lambda)
 \]
-olur. Kanal ve epok başına tek simgeyle bu $\ell_s(c+1)+\delta+\lambda\le N$
-demektir; \cite{HNDL01} gösterimiyle $\ell(c+1)+s+\lambda\le n$ sınırıdır. Önceden
-paylaşılmış şeritler, düğümlerdeki gibi, sayıma bir kez sabit bir terim ekler ve hızı
-değiştirmez \cite[Not~5.5]{HNDL01}. $r=N-\delta$ ve $u=N-\delta-\lambda$ ile, $u$
-sayısı $F^x$'in bayt sayısını böldüğünde, Sonuç~\ref{cor:ramp} içinde bir tarafın
-paylaştırmasında $p=\lambda$ olur ve paylar $w=(c+1)\ell/u$ bittir; o sonuç ve
-Teorem~\ref{thm:main} gereği zincir $c$ kayıp epoka dayanır. Zincir sınıra onay maskesi
-dışında ulaşır: bir bloğun $\ell$ bitinden $\ell_s=|\Khat|$ tanesinin gizli olduğu
-öne sürülür, $|G|$ tanesi onay değerine harcanır (referans uygulamada 64 ve 16 bayt).
-Tek gönderen ve kanal başına tek simge için \cite[Teorem~5.4(ii)]{HNDL01} aynısını
-onaysız olarak söyler. Yani kaydırmalı zincirin sınırın ötesindeki tek bedeli onay
-maskesidir ve $c$ kayıp epoka dayanmanın bedeli tam olarak $c+1$ çarpanıdır. Eşikli
-varyant ($u=1$) sınıra yalnızca $\lambda=N-\delta-1$ iken, XOR tasarımı ise yalnızca
-$\delta=0$, $\lambda=N-1$ iken ulaşır. Yapı~\ref{con:chain} içinde iki taraf da pay
-gönderir; bu, bir kanalın trafiğini iki katına çıkarır ve gizlilik değil, iki tarafın
-rastgeleliğe katkısını satın alır (§\ref{sec:rng}).
+olur. Burada bir epokun anahtarı gizli kısmı $\Khat^e$'dir, yani
+$\ell_s=|\Khat|=\ell-|G|$: görüş öteki anahtarların gizli kısımlarını içerir ve $G$
+çıktı olarak verilmez (Tanım~\ref{def:view}). Düğümler sınıra kanal olarak girer ve
+$N$ içinde sayılır. Şeritleri her epokta, taşınan her bit için bir şerit biti olmak
+üzere tüketilir; dolayısıyla sağ yana sabit bir terim ekleyecek, bir kez paylaşılmış
+bir sır değildirler \cite[Not~5.5]{HNDL01}. Susturmaya, kimliği kendi başına doğrulanan
+kanallar üzerinde dayanılır (Sonuç~\ref{cor:ramp}(a)).
+
+\emph{Tek gönderen.} $F^x$'i yalnızca bir taraf, Sonuç~\ref{cor:ramp} içindeki gibi
+$r=N-\delta$ ve $u=N-\delta-\lambda$ ile (yani $p=\lambda$), Yapı~\ref{con:shareauth}
+ekleri ve etiketleri olmadan paylaştırsın; $u$, $F^x$'in bayt sayısını bölsün. Bir kanal
+tek pay taşır, $w=(c+1)\ell/u$ olur ve sınır $\ell_s\le\ell$ biçimini alır. Onay değeri
+yokken bu, \cite[Teorem~5.4(ii)]{HNDL01} yapısıdır (orada kanal başına tek simge için
+ifade edilir) ve sınıra eşitlikle ulaşır. Onay değeri varken Sonuç~\ref{cor:ramp}(b)
+kanıtı tek gönderene değişmeden uygulanır; her bloğun $\ell$ bitinden $|G|$ tanesi
+maskeye harcanır ve zincir $\ell_s=\ell-|G|$ verir. Bu, sınırın $(\ell-|G|)/\ell$
+kesridir: referans uygulamanın 64 ve 16 baytı için $0{,}8$. Bu biçimde kaydırmalı
+zincirin sınırın ötesindeki tek bedeli onay maskesidir; $c$ kayıp epoka dayanmanın
+bedeli $c+1$ çarpanıdır ve sınır gereği hiçbir şema bundan kaçınamaz. Eşikli varyant
+($u=1$) sınıra bu anlamda yalnızca $\lambda=N-\delta-1$ iken, XOR tasarımı ise yalnızca
+$\delta=0$, $\lambda=N-1$ iken ulaşır.
+
+\emph{Bu belgenin yapısı.} Yapı~\ref{con:chain} ve Sonuç~\ref{cor:ramp} içinde her
+kanalda iki taraf da pay gönderir. O zaman $w\ge2(c+1)\ell/u$ olur ve sınırın sağ yanı
+en az $2(c+1)\ell$'dir; zincir ise yine $\ell_s=\ell-|G|$ verir: sınırın en çok
+\[
+  \frac{\ell-|G|}{2\ell}
+\]
+kesri, referans parametrelerde $64/160=0{,}4$. İkinci pay gizlilik değil, iki tarafın
+rastgeleliğe katkısını satın alır (§\ref{sec:rng}). Yapı~\ref{con:shareauth} ekleri ve
+etiketleri kesri daha da düşürür. $m$ düğümle $A$'nın her yol payı $m|\kappa|$ bit daha
+taşır; burada $|\kappa|$ bir MAC anahtarının uzunluğudur (referans uygulamada 32 bayt)
+ve her düğüm iletisi bir etiket taşır (16 bayt). Bir yolda
+$w\ge2(c+1)\ell/u+m|\kappa|$ olur ve kesir en çok
+$(c+1)(\ell-|G|)\,/\,(2(c+1)\ell+u\,m\,|\kappa|)$ olur. Dolayısıyla bu belgenin yapısı
+hızda en iyi değildir; sürüm 0.5 öyle olduğunu söylüyordu (Düzeltme~15).
 \end{remark}
 
 % =====================================================================
@@ -1403,7 +1427,7 @@ Gerçek ML-KEM (512/768/1024 rotasyonu) & Anahtarlar eşit; kayıtlı ama kırı
 Gerçek liboqs yolları, aile başına bir & Anahtarlar eşit; kayıtlı ama kırılmamış yollardan yalnızca yukarıdaki boyutlarda şifreli metin; imzalı yoldaki bit değişikliği reddediliyor \\
 Rampa, $N=7$, $r=5$, $u=3$, kayıplar & En çok 2 kayıplı 29 kümenin hepsi geri alınıyor; 3 kayıpta iptal; eksik pay, eşit olmayan uzunluk ve sıfır noktası reddediliyor \\
 Rampa, değiştirilmiş pay & Fazladan bir pay varken tutarlılık denetimi reddediyor; yoksa $C$ uyuşmazlığı; durum korunuyor \\
-Rampa zinciri, $c=2$, 8 epok, her birinde 2 kayıp ve 2 sızıntı & Anahtarlar eşit; Önsav~\ref{lem:expand} ile aynı; paylar 240 yerine 80 bayt \\
+Rampa zinciri, $c=2$, 8 epok, her birinde 2 kayıp ve 2 sızıntı & Anahtarlar eşit; Önsav~\ref{lem:expand} ile aynı; paylar 240 yerine 80 bayt; hız sınırının 0,8'i (tek gönderen) ve 0,4'ü (iki gönderen) \\
 \cite{HNDL01} dağıtımı, Rhei portföyü, 6 yol & En kötü tek keşif 2 yol okuyor, yani kapsamı kadar; aile başına bir yolda 3 \\
 \bottomrule
 \end{longtable}

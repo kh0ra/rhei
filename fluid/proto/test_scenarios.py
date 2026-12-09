@@ -392,9 +392,13 @@ def t_ramp_chain():
         assert len(seen["A"]) == len(seen["B"]) == recover_from - used
     share = len(next(iter(seen["A"].values())))
     assert share == ELL and (A.c + 1) + (N - recover_from) + (recover_from - used) == N
+    secret, room = (A.c + 1) * (APP + MACK), share * used
+    assert 5 * secret == 4 * room
     return (f"8 epochs, c={A.c}, {N} channels, {N - recover_from} dropped and {recover_from - used} "
             f"leaking per epoch: keys equal and equal to the closed form; shares of {share} bytes "
-            f"against {(A.c + 1) * ELL} in the threshold variant; (c+1)+delta+lambda = N")
+            f"against {(A.c + 1) * ELL} in the threshold variant; (c+1)+delta+lambda = N; the secret "
+            f"part is {secret / room} of the rate bound for one sender and {secret / (2 * room)} for "
+            f"the two senders of this run (Remark 9.5)")
 
 def t_allocation():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "hndl"))
