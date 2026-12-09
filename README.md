@@ -12,9 +12,9 @@ no side-channel protection. The papers are not peer reviewed.
 
 | Directory | Paper | What it is |
 |---|---|---|
-| `fluid/` | Fluid Layered Key Establishment, version 0.5.1 | Two parties derive a key over several network paths bound to different KEM families and over relay hubs with one-time pads; a shift-register chain carries secrecy across epochs. |
+| `fluid/` | Fluid Layered Key Establishment, version 0.5.2 | Two parties derive a key over several network paths bound to different KEM families and over relay hubs with one-time pads; a shift-register chain carries secrecy across epochs. |
 | `rhei/` | Rhei, version 0.3 | A KEM combiner: the session secret is shared with a threshold scheme over several KEM families, and the threshold follows signed status bulletins about broken families. |
-| `hndl/` | Harvest now, decrypt later, version 0.2.2 | A model of an adversary who records traffic today and breaks families later: how many key symbols stay secret for ever, and how to allocate paths to families. |
+| `hndl/` | Harvest now, decrypt later, version 0.2.3 | A model of an adversary who records traffic today and breaks families later: how many key symbols stay secret for ever, and how to allocate paths to families. |
 | `rust/rhei-kem/` | none | A Rust port of the KEM layer of Rhei (unit weights) that matches the Python reference byte for byte. |
 
 Every paper exists in English and in Turkish with the same statements:
