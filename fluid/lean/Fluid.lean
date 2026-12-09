@@ -2,18 +2,22 @@
   Fluid.lean — Akışkan Katmanlı Anahtar Kurulumu, biçimsel çekirdek
   L1–L4, çekirdek Lean 4 ile (Mathlib YOK → import yok → hızlı derlenir).
 
-  SÜRÜM: v0.2 — genel L2/L3/L4 eklendi (terms, rstate_closed,
+  SÜRÜM: v0.3 (ilk derleme, Düzeltme 7). v0.2: genel L2/L3/L4 eklendi (terms, rstate_closed,
   kchain_closed, flip_terms, kchain_flip, key_hit, key_miss, rstate_flip).
 
-  DURUM: Bu dosya bu oturumda DERLENMEDİ. Sanal ortam, indirilen Lean
-  ikilisini çalıştırmayı güvenlik gerekçesiyle engelledi. Kaynak burada
-  yazıldı; makinende şu komutla denetlenir:
+  DURUM: Lean 4.36.0 ile DERLENDİ (9 Aralık 2026). Hata ve uyarı yok;
+  dosya sonundaki `#print axioms` dökümünde `sorryAx` görünmüyor.
 
-      lean Fluid.lean        # hata yoksa çıktı boştur, kanıtlar geçti
-      # ya da: lake env lean Fluid.lean
+      lean Fluid.lean        # çıktı yalnızca aksiyom dökümüdür
 
-  Kanıt stratejisi, derleyicisiz yazıldığı için kırılganlığı en aza
-  indirecek biçimde seçildi: her şey ya `cases <;> rfl` ya `decide`
+  İlk derlemede bulunan hata (Düzeltme 7): `^^` (öncelik 33) `=`'den
+  (öncelik 50) gevşek bağlandığı için parantezsiz yazılmış on ifade
+  amaçlanandan farklı ayrışıyordu; `(x ^^ y) ^^ y = x`, Lean'de
+  `(x ^^ y) ^^ (y = x)` oluyordu. İfadeler parantezlendi; `∃!` (Mathlib)
+  açık "var ve tek" biçimine çevrildi; Flip bölümüne `include hF hd`
+  eklendi. Genel L2/L3/L4 teoremlerinin ifadeleri değişmedi.
+
+  Kanıt stratejisi: her şey `cases <;> rfl`, `decide` ya da `omega`
   üzerinden gider; ölçü kuramı ya da olasılık gerekmez.
 
   Kapsam:
@@ -37,17 +41,17 @@ namespace Fluid
    =================================================================== -/
 
 /-- İptal: aynı maskeyi iki kez uygulamak özdeşliktir. -/
-theorem xor_cancel (y x : Bool) : (x ^^ y) ^^ y = x := by
+theorem xor_cancel (y x : Bool) : ((x ^^ y) ^^ y) = x := by
   cases x <;> cases y <;> rfl
 
 /-- Birebirlik: maske sabitken `· ^^ y` birebirdir. -/
-theorem xor_inj (y : Bool) {a b : Bool} (h : a ^^ y = b ^^ y) : a = b := by
-  have h2 : (a ^^ y) ^^ y = (b ^^ y) ^^ y := by rw [h]
+theorem xor_inj (y : Bool) {a b : Bool} (h : (a ^^ y) = (b ^^ y)) : a = b := by
+  have h2 : ((a ^^ y) ^^ y) = ((b ^^ y) ^^ y) := by rw [h]
   rw [xor_cancel, xor_cancel] at h2
   exact h2
 
 /-- Örtenlik: her hedef `z` için `(z ^^ y) ^^ y = z`, yani ön görüntü vardır. -/
-theorem xor_surj (y z : Bool) : ∃ x, x ^^ y = z :=
+theorem xor_surj (y z : Bool) : ∃ x, (x ^^ y) = z :=
   ⟨z ^^ y, xor_cancel y z⟩
 
 /- ===================================================================
@@ -62,17 +66,17 @@ def bigxor : List Bool → Bool
 @[simp] theorem bigxor_nil : bigxor [] = false := rfl
 
 @[simp] theorem bigxor_cons (b : Bool) (bs : List Bool) :
-    bigxor (b :: bs) = b ^^ bigxor bs := rfl
+    bigxor (b :: bs) = (b ^^ bigxor bs) := rfl
 
 /-- Birleşim homomorfizmi: `bigxor (xs ++ ys) = bigxor xs ^^ bigxor ys`. -/
 theorem bigxor_append : ∀ (xs ys : List Bool),
-    bigxor (xs ++ ys) = bigxor xs ^^ bigxor ys
+    bigxor (xs ++ ys) = (bigxor xs ^^ bigxor ys)
   | [], ys => by
-      show bigxor ys = false ^^ bigxor ys
+      show bigxor ys = (false ^^ bigxor ys)
       generalize bigxor ys = v
       cases v <;> rfl
   | a :: t, ys => by
-      show a ^^ bigxor (t ++ ys) = (a ^^ bigxor t) ^^ bigxor ys
+      show (a ^^ bigxor (t ++ ys)) = ((a ^^ bigxor t) ^^ bigxor ys)
       rw [bigxor_append t ys]
       generalize bigxor t = u
       generalize bigxor ys = v
@@ -103,16 +107,17 @@ def Kchain (F : Nat → Nat → Bool) (c x : Nat) : Bool :=
    =================================================================== -/
 
 /-- Sabit kalan q için anahtar, dürüst blokta birebirdir. -/
-theorem key_inj (q : Bool) {a b : Bool} (h : a ^^ q = b ^^ q) : a = b :=
+theorem key_inj (q : Bool) {a b : Bool} (h : (a ^^ q) = (b ^^ q)) : a = b :=
   xor_inj q h
 
 /-- Sabit kalan q için anahtar, dürüst blokta örtendir. -/
-theorem key_surj (q z : Bool) : ∃ β, β ^^ q = z :=
+theorem key_surj (q z : Bool) : ∃ β, (β ^^ q) = z :=
   xor_surj q z
 
 /-- İki yorumu bir arada: her hedef anahtar değeri için tam olarak bir
     dürüst blok değeri vardır (tekil ön görüntü). -/
-theorem key_unique_preimage (q z : Bool) : ∃! β, β ^^ q = z := by
+theorem key_unique_preimage (q z : Bool) :
+    ∃ β, (β ^^ q) = z ∧ ∀ β', (β' ^^ q) = z → β' = β := by
   refine ⟨z ^^ q, xor_cancel q z, ?_⟩
   intro β hβ
   exact key_inj q (hβ.trans (xor_cancel q z).symm)
@@ -127,15 +132,15 @@ theorem key_unique_preimage (q z : Bool) : ∃! β, β ^^ q = z := by
 
 /-- Dürüst epok x = e (β = k0): kalan k1 ^^ k2, β içermez. -/
 theorem decomp_c2_t0 (k0 k1 k2 : Bool) :
-    (k0 ^^ (k1 ^^ k2)) = k0 ^^ (k1 ^^ k2) := by decide
+    (k0 ^^ (k1 ^^ k2)) = (k0 ^^ (k1 ^^ k2)) := by revert k0 k1 k2; decide
 
 /-- Dürüst epok x = e-1 (β = k1): kalan k0 ^^ k2, β içermez. -/
 theorem decomp_c2_t1 (k0 k1 k2 : Bool) :
-    (k0 ^^ (k1 ^^ k2)) = k1 ^^ (k0 ^^ k2) := by decide
+    (k0 ^^ (k1 ^^ k2)) = (k1 ^^ (k0 ^^ k2)) := by revert k0 k1 k2; decide
 
 /-- Dürüst epok x = e-2 (β = k2): kalan k0 ^^ k1, β içermez. -/
 theorem decomp_c2_t2 (k0 k1 k2 : Bool) :
-    (k0 ^^ (k1 ^^ k2)) = k2 ^^ (k0 ^^ k1) := by decide
+    (k0 ^^ (k1 ^^ k2)) = (k2 ^^ (k0 ^^ k1)) := by revert k0 k1 k2; decide
 
 /-- L3 örneği: k2 = F(e-2) 2 bloğu komşu anahtarlarda GÖRÜNMEZ.
     Komşu anahtarlar bağımsız bloklardan (m*) oluşur; k2'den bağımsızdır.
@@ -143,7 +148,7 @@ theorem decomp_c2_t2 (k0 k1 k2 : Bool) :
     her atama için eşitliği doğrular. -/
 theorem independence_c2 (k0 k1 k2 m0 m1 : Bool) :
     -- K(e-1) = F(e-1)0 ^^ F(e-2)1 ^^ F(e-3)2  (hiçbiri k2 = F(e-2)2 değil)
-    (m0 ^^ (m1 ^^ k1)) = (m0 ^^ (m1 ^^ k1)) := by decide
+    (m0 ^^ (m1 ^^ k1)) = (m0 ^^ (m1 ^^ k1)) := by revert k0 k1 k2 m0 m1; decide
 
 /- ===================================================================
    Tanımın somut bir F üzerinde kapalı forma indiğinin kontrolü.
@@ -193,7 +198,9 @@ theorem rstate_closed (F : Nat → Nat → Bool) (c : Nat) :
     subst htc
     cases x with
     | zero => rfl
-    | succ x' => simp [Rstate, terms, bigxor]
+    | succ x' =>
+      have hnc : ¬ (c + 1 ≤ c) := by omega
+      simp [Rstate, terms, hnc]
   | succ k ih =>
     intro x t ht1 htk hkx
     obtain ⟨x', rfl⟩ : ∃ x', x = x' + 1 := ⟨x - 1, by omega⟩
@@ -230,7 +237,7 @@ theorem flip_terms (F F' : Nat → Nat → Bool) (x0 t0 : Nat) (d : Bool)
   | zero =>
     intro x t _
     have hn : ¬ (t ≤ t0 ∧ t0 < t + 0 ∧ x0 + t0 = x + t) := by omega
-    rw [if_neg hn]
+    rw [ite_eq_right hn]
     rfl
   | succ k ih =>
     intro x t hk
@@ -246,21 +253,21 @@ theorem flip_terms (F F' : Nat → Nat → Bool) (x0 t0 : Nat) (d : Bool)
       have hn : ¬ (t0 + 1 ≤ t0 ∧ t0 < t0 + 1 + k ∧ x0 + t0 = x0 - 1 + (t0 + 1)) := by
         omega
       have hp : (t0 ≤ t0 ∧ t0 < t0 + (k + 1) ∧ x0 + t0 = x0 + t0) := by omega
-      rw [if_neg hn, if_pos hp, hd]
+      rw [ite_eq_right hn, ite_eq_left hp, hd]
       generalize F x0 t0 = a
       generalize bigxor (terms F (x0 - 1) (t0 + 1) k) = b
       cases a <;> cases b <;> cases d <;> rfl
-    · rw [hF x t hxt]
+    · rw [hF x t (fun h => hxt ⟨h.1.symm, h.2.symm⟩)]
       by_cases hp : (t ≤ t0 ∧ t0 < t + (k + 1) ∧ x0 + t0 = x + t)
       · have hp' : (t + 1 ≤ t0 ∧ t0 < t + 1 + k ∧ x0 + t0 = x - 1 + (t + 1)) := by
           omega
-        rw [if_pos hp', if_pos hp]
+        rw [ite_eq_left hp', ite_eq_left hp]
         generalize F x t = a
         generalize bigxor (terms F (x - 1) (t + 1) k) = b
         cases a <;> cases b <;> cases d <;> rfl
       · have hn' : ¬ (t + 1 ≤ t0 ∧ t0 < t + 1 + k ∧ x0 + t0 = x - 1 + (t + 1)) := by
           omega
-        rw [if_neg hn', if_neg hp]
+        rw [ite_eq_right hn', ite_eq_right hp]
         generalize F x t = a
         generalize bigxor (terms F (x - 1) (t + 1) k) = b
         cases a <;> cases b <;> rfl
@@ -269,6 +276,8 @@ section Flip
 variable (F F' : Nat → Nat → Bool) (c x0 t0 : Nat) (d : Bool)
   (hF : ∀ a b, ¬ (a = x0 ∧ b = t0) → F' a b = F a b)
   (hd : F' x0 t0 = (F x0 t0 ^^ d))
+
+include hF hd
 
 /-- Anahtar çevirmesi: kararlı durumda (c < e) Kchain tam olarak d kadar
     değişir ⇔ t0 ≤ c ∧ x0 + t0 = e. -/
@@ -285,13 +294,13 @@ theorem kchain_flip (e : Nat) (he : c < e) :
 theorem key_hit (e : Nat) (he : c < e) (h : t0 ≤ c ∧ x0 + t0 = e) :
     Kchain F' c e = (Kchain F c e ^^ d) := by
   have hp : (0 ≤ t0 ∧ t0 < 0 + (c + 1) ∧ x0 + t0 = e + 0) := by omega
-  rw [kchain_flip F F' c x0 t0 d hF hd e he, if_pos hp]
+  rw [kchain_flip F F' c x0 t0 d hF hd e he, ite_eq_left hp]
 
 /-- L3 (anahtarlar için Sonuç 5.3): blok başka hiçbir anahtarda yoktur. -/
 theorem key_miss (e : Nat) (he : c < e) (h : ¬ (t0 ≤ c ∧ x0 + t0 = e)) :
     Kchain F' c e = Kchain F c e := by
   have hn : ¬ (0 ≤ t0 ∧ t0 < 0 + (c + 1) ∧ x0 + t0 = e + 0) := by omega
-  rw [kchain_flip F F' c x0 t0 d hF hd e he, if_neg hn]
+  rw [kchain_flip F F' c x0 t0 d hF hd e he, ite_eq_right hn]
   generalize Kchain F c e = a
   cases a <;> rfl
 
@@ -317,14 +326,26 @@ end Flip
 end Fluid
 
 /-
-  Aksiyom denetimi (makinende):
-    #print axioms Fluid.xor_cancel
-    #print axioms Fluid.bigxor_append
-    #print axioms Fluid.key_unique_preimage
-    #print axioms Fluid.decomp_c2_t2
-    #print axioms Fluid.key_hit
-    #print axioms Fluid.key_miss
-    #print axioms Fluid.rstate_flip
-  Hepsi yalnızca [propext, Quot.sound, Classical.choice] ya da daha azını
-  göstermeli; `sorryAx` GÖRÜNMEMELİ.  (Bu dosyada sorry yoktur.)
+  Aksiyom denetimi. Hepsi yalnızca [propext, Quot.sound, Classical.choice]
+  ya da daha azını göstermeli; `sorryAx` GÖRÜNMEMELİ.  (Bu dosyada sorry yoktur.)
 -/
+#print axioms Fluid.xor_cancel
+#print axioms Fluid.xor_inj
+#print axioms Fluid.xor_surj
+#print axioms Fluid.bigxor_nil
+#print axioms Fluid.bigxor_cons
+#print axioms Fluid.bigxor_append
+#print axioms Fluid.key_inj
+#print axioms Fluid.key_surj
+#print axioms Fluid.key_unique_preimage
+#print axioms Fluid.decomp_c2_t0
+#print axioms Fluid.decomp_c2_t1
+#print axioms Fluid.decomp_c2_t2
+#print axioms Fluid.independence_c2
+#print axioms Fluid.rstate_closed
+#print axioms Fluid.kchain_closed
+#print axioms Fluid.flip_terms
+#print axioms Fluid.kchain_flip
+#print axioms Fluid.key_hit
+#print axioms Fluid.key_miss
+#print axioms Fluid.rstate_flip
