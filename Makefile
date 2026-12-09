@@ -2,7 +2,7 @@ PYTHON ?= python3
 VENV_PYTHON ?= .venv/bin/python
 KYBER_PYTHON ?= python3
 
-.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-hndl check-oqs check-lean check-interop
+.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-hndl check-oqs check-lean check-interop check-rust
 
 check: check-fluid check-fluid-real check-rhei check-hndl check-oqs check-lean
 
@@ -21,6 +21,9 @@ check-rhei-ideal:
 	cd rhei && RHEI_IDEAL=1 $(PYTHON) test_rhei.py
 	$(PYTHON) rhei/check/threshold_rules.py
 	$(PYTHON) rhei/check/cca_simulator.py
+	$(PYTHON) rhei/check/weighted_rules.py
+	$(PYTHON) rhei/check/board_rules.py
+	$(PYTHON) rhei/check/qrom_decoder.py
 
 check-rhei: check-rhei-ideal
 	cd rhei && ../$(VENV_PYTHON) test_rhei.py
@@ -40,3 +43,9 @@ check-lean:
 
 check-interop:
 	cd fluid/proto && $(KYBER_PYTHON) interop_kyberpy.py
+
+check-rust:
+	cd rust/rhei-kem && cargo test
+	cd rust/rhei-kem && cargo run --example interop
+	cd rust/rhei-kem && ../../$(VENV_PYTHON) tools/vectors.py check target/interop/rust_vectors.json
+	cd rust/rhei-kem && ../../$(VENV_PYTHON) tools/vectors.py check tests/vectors/python_vectors.json
