@@ -1,0 +1,204 @@
+import itertools
+import math
+from fractions import Fraction
+
+
+def hit(kill_sets, discoveries):
+    found = set(discoveries)
+    return {family for family, kills in enumerate(kill_sets) if kills & found}
+
+
+def events(kill_sets):
+    return sorted(set().union(*kill_sets)) if kill_sets else []
+
+
+def coverage(loads, kill_sets, d):
+    names = events(kill_sets)
+    return max(sum(loads[family] for family in hit(kill_sets, chosen))
+               for chosen in itertools.combinations(names, min(d, len(names))))
+
+
+def worst_case_leaks(loads, kill_sets, recorded, d):
+    return min(recorded, coverage(loads, kill_sets, d))
+
+
+def capacity(paths, silenced, leaks, burst=0):
+    return Fraction(max(0, paths - silenced - leaks), burst + 1)
+
+
+def allocations(paths, families):
+    if families == 1:
+        yield (paths,)
+        return
+    for first in range(paths + 1):
+        for rest in allocations(paths - first, families - 1):
+            yield (first,) + rest
+
+
+def maximal_hit_sets(kill_sets, d):
+    names = events(kill_sets)
+    found = {frozenset(hit(kill_sets, chosen))
+             for chosen in itertools.combinations(names, min(d, len(names)))}
+    return sorted((s for s in found if not any(s < other for other in found)), key=sorted)
+
+
+def best_allocation(paths, kill_sets, d):
+    deepest = len(events(kill_sets))
+    targets = [maximal_hit_sets(kill_sets, depth) for depth in range(min(d, deepest), deepest + 1)]
+    return min(allocations(paths, len(kill_sets)),
+               key=lambda loads: (tuple(max(sum(loads[family] for family in chosen) for chosen in sets)
+                                        for sets in targets),
+                                  sum(load * load for load in loads), loads))
+
+
+def packing_optimum(rows, variables):
+    slack = len(rows)
+    tableau = [[Fraction(int(j in row)) for j in range(variables)]
+               + [Fraction(int(i == k)) for k in range(slack)] + [Fraction(1)]
+               for i, row in enumerate(rows)]
+    objective = [Fraction(-1)] * variables + [Fraction(0)] * (slack + 1)
+    basis = list(range(variables, variables + slack))
+    while True:
+        entering = next((j for j in range(variables + slack) if objective[j] < 0), None)
+        if entering is None:
+            break
+        ratios = [(tableau[i][-1] / tableau[i][entering], basis[i], i)
+                  for i in range(slack) if tableau[i][entering] > 0]
+        if not ratios:
+            raise ValueError("unbounded packing problem: some family is never hit")
+        leaving = min(ratios)[2]
+        pivot = tableau[leaving][entering]
+        tableau[leaving] = [value / pivot for value in tableau[leaving]]
+        for i in range(slack):
+            if i != leaving and tableau[i][entering] != 0:
+                factor = tableau[i][entering]
+                tableau[i] = [a - factor * b for a, b in zip(tableau[i], tableau[leaving])]
+        factor = objective[entering]
+        objective = [a - factor * b for a, b in zip(objective, tableau[leaving])]
+        basis[leaving] = entering
+    primal = [Fraction(0)] * variables
+    for i, column in enumerate(basis):
+        if column < variables:
+            primal[column] = tableau[i][-1]
+    return objective[-1], primal, objective[variables:variables + slack]
+
+
+def game_value(kill_sets, d):
+    families = len(kill_sets)
+    safe = [family for family, kills in enumerate(kill_sets) if not kills]
+    if d == 0 or safe:
+        support = safe or list(range(families))
+        return Fraction(0), [Fraction(int(family in support), len(support)) for family in range(families)]
+    optimum, primal, _ = packing_optimum(maximal_hit_sets(kill_sets, d), families)
+    return 1 / optimum, [z / optimum for z in primal]
+
+
+def fractional_hitting_number(kill_sets):
+    optimum, _, dual = packing_optimum(maximal_hit_sets(kill_sets, 1), len(kill_sets))
+    return optimum, dual
+
+
+def hitting_number(kill_sets):
+    names = events(kill_sets)
+    for size in range(len(names) + 1):
+        if any(len(hit(kill_sets, chosen)) == len(kill_sets)
+               for chosen in itertools.combinations(names, size)):
+            return size
+    return math.inf
+
+
+def surviving(kill_sets, announced):
+    dead = hit(kill_sets, announced)
+    return [family for family in range(len(kill_sets)) if family not in dead]
+
+
+def epoch_design(paths, silenced, recorded, d, kill_sets, announced=()):
+    alive = surviving(kill_sets, announced)
+    if not alive:
+        leaks = min(recorded, paths)
+        return {"loads": {}, "leaks": leaks, "capacity": capacity(paths, silenced, leaks)}
+    remaining = [kill_sets[family] for family in alive]
+    loads = best_allocation(paths, remaining, d)
+    leaks = worst_case_leaks(loads, remaining, recorded, d)
+    return {"loads": dict(zip(alive, loads)), "leaks": leaks, "capacity": capacity(paths, silenced, leaks)}
+
+
+def durability(paths, silenced, recorded, loads, kill_sets):
+    deepest = len(events(kill_sets))
+    profile = []
+    for index in range(max(0, paths - silenced)):
+        tolerated = paths - silenced - 1 - index
+        if recorded <= tolerated or coverage(loads, kill_sets, deepest) <= tolerated:
+            profile.append(math.inf)
+        else:
+            profile.append(max(d for d in range(deepest + 1) if coverage(loads, kill_sets, d) <= tolerated))
+    return profile
+
+
+def poisson_tail(mean, d):
+    return max(0.0, 1.0 - sum(math.exp(-mean) * mean ** j / math.factorial(j) for j in range(d + 1)))
+
+
+def design_depth(mean, epsilon, held=0, limit=64):
+    for d in range(held, limit):
+        if poisson_tail(mean, d - held) <= epsilon:
+            return d
+    raise ValueError("no depth below the limit meets the target")
+
+
+def solve(matrix, vector, prime):
+    size = len(matrix)
+    rows = [list(row) + [value] for row, value in zip(matrix, vector)]
+    for column in range(size):
+        pivot = next((r for r in range(column, size) if rows[r][column] % prime), None)
+        if pivot is None:
+            raise ValueError("singular system")
+        rows[column], rows[pivot] = rows[pivot], rows[column]
+        inverse = pow(rows[column][column], prime - 2, prime)
+        rows[column] = [value * inverse % prime for value in rows[column]]
+        for r in range(size):
+            if r != column and rows[r][column] % prime:
+                factor = rows[r][column]
+                rows[r] = [(a - factor * b) % prime for a, b in zip(rows[r], rows[column])]
+    return [row[-1] for row in rows]
+
+
+def ramp_split(secret, coins, shares, prime):
+    if prime <= shares:
+        raise ValueError("the field must have more elements than there are shares")
+    coefficients = list(secret) + list(coins)
+    return [sum(c * pow(point, j, prime) for j, c in enumerate(coefficients)) % prime
+            for point in range(1, shares + 1)]
+
+
+def ramp_recover(points, secret_length, privacy, prime):
+    needed = secret_length + privacy
+    xs = sorted(points)[:needed]
+    if len(xs) < needed:
+        raise ValueError(f"not enough shares: {len(xs)} < {needed}")
+    matrix = [[pow(x, j, prime) for j in range(needed)] for x in xs]
+    return solve(matrix, [points[x] for x in xs], prime)[:secret_length]
+
+
+def chain_step(state, fresh, prime):
+    depth = len(fresh) - 1
+    add = lambda a, b: tuple((x + y) % prime for x, y in zip(a, b))
+    key = add(fresh[0], state[0]) if depth else tuple(fresh[0])
+    new_state = [add(fresh[t], state[t]) for t in range(1, depth)] + ([tuple(fresh[depth])] if depth else [])
+    return key, new_state
+
+
+def protected_epochs(good, burst):
+    return [e for e in range(1, len(good) + 1)
+            if any(good[x - 1] for x in range(max(1, e - burst), e + 1))]
+
+
+def streaming_generator(budget, uses, prime):
+    if prime < uses:
+        raise ValueError("the field must have at least as many elements as there are symbols")
+    return [[math.prod(i - t for t in range(length, uses)) % prime for i in range(length)]
+            for length in range(budget + 1, uses + 1)]
+
+
+def streaming_keys(rows, symbols, prime):
+    return [sum(g * y for g, y in zip(row, symbols)) % prime for row in rows if len(row) <= len(symbols)]
