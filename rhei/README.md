@@ -51,7 +51,7 @@ python3 -m venv .venv
 | `../.venv/bin/python test_rhei.py` | ALL TESTS PASSED (5 real components, 1 ideal) |
 | `../.venv/bin/python check/kat_oqs.py` | TOTAL 310/310 |
 | `python3 check/threshold_rules.py` | THRESHOLD RULE CHECKS PASSED |
-| `python3 check/weighted_rules.py [hndl directory]` | WEIGHTED RULE CHECKS PASSED (about 20 s; the coverage is cross-checked against `../hndl/hndl.py` unless another directory is given) |
+| `python3 check/weighted_rules.py [scythe directory]` | WEIGHTED RULE CHECKS PASSED (about 20 s; the coverage is cross-checked against `../scythe/scythe.py` unless another directory is given) |
 | `python3 check/cca_simulator.py` | CCA SIMULATOR CHECKS PASSED |
 | `python3 check/board_rules.py` | BOARD RULE CHECKS PASSED |
 | `python3 check/qrom_decoder.py` | QROM DECODER CHECKS PASSED (about 30 s; the pinned counts assume the `random` stream of CPython 3.9 or later) |

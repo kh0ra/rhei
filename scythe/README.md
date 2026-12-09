@@ -1,8 +1,8 @@
-# Harvest now, decrypt later v0.2.3: everlasting key capacity
+# Scythe v0.2.4: harvest now, decrypt later, everlasting key capacity
 
 RESEARCH CODE; not for production use (not constant time, no side-channel protection).
 
-A model of the adversary that records traffic today and reads it when the key
+Scythe is a model of the adversary that records traffic today and reads it when the key
 encapsulation family falls. Two budgets: it records at most `r` of the `n` paths of an
 epoch, and over time it obtains at most `d` discoveries, each of which breaks every
 family whose kill set contains it. The note connects the multi-path layer of Fluid
@@ -10,14 +10,14 @@ family whose kill set contains it. The note connects the multi-path layer of Flu
 
 | File | Contents |
 |---|---|
-| `hndl_v0_2_en.pdf` / `.tex` | Definitions, theorems and proofs |
-| `hndl_v0_2.pdf` / `.tex` | The same paper in Turkish |
-| `hndl.py` | The model: coverage (also for hybrid components), capacity, allocation game, price of a key symbol, ramp scheme, chain, streaming generator, lifetime |
-| `test_hndl.py` | Nine scenarios, including a 600-epoch timeline on the portfolio of Rhei |
+| `scythe_v0_2_en.pdf` / `.tex` | Definitions, theorems and proofs |
+| `scythe_v0_2.pdf` / `.tex` | The same paper in Turkish |
+| `scythe.py` | The model: coverage (also for hybrid components), capacity, allocation game, price of a key symbol, ramp scheme, chain, streaming generator, lifetime |
+| `test_scythe.py` | Nine scenarios, including a 600-epoch timeline on the portfolio of Rhei |
 | `check/secrecy_exhaustive.py` | Exhaustive and rank-based checks of the secrecy theorems on small fields |
 | `check/allocation_game.py` | Exhaustive check of the allocation theorems on small kill-set configurations |
 | `check/sizes_oqs.py` | Compares the component sizes used for prices with liboqs |
-| `lean/Hndl.lean` | Lean 4 proofs of the arithmetic core (see `lean/README.md`) |
+| `lean/Scythe.lean` | Lean 4 proofs of the arithmetic core (see `lean/README.md`) |
 
 ## Running
 
@@ -27,11 +27,11 @@ not needed).
 
 | Command (from the repository root) | Expected |
 |---|---|
-| `python3 hndl/check/secrecy_exhaustive.py` | SECRECY CHECKS PASSED |
-| `python3 hndl/check/allocation_game.py` | ALLOCATION CHECKS PASSED |
-| `python3 hndl/test_hndl.py` | ALL TESTS PASSED |
-| `.venv/bin/python hndl/check/sizes_oqs.py` | SIZES MATCH liboqs 0.16.0: 5 families (needs liboqs, see `../rhei/README.md`) |
-| `lean hndl/lean/Hndl.lean` | twelve axiom lines, no sorryAx |
+| `python3 scythe/check/secrecy_exhaustive.py` | SECRECY CHECKS PASSED |
+| `python3 scythe/check/allocation_game.py` | ALLOCATION CHECKS PASSED |
+| `python3 scythe/test_scythe.py` | ALL TESTS PASSED |
+| `.venv/bin/python scythe/check/sizes_oqs.py` | SIZES MATCH liboqs 0.16.0: 5 families (needs liboqs, see `../rhei/README.md`) |
+| `lean scythe/lean/Scythe.lean` | twelve axiom lines, no sorryAx |
 
 ## Main results
 

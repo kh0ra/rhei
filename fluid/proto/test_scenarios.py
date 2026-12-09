@@ -408,29 +408,29 @@ def t_ramp_chain():
             f"the two senders of this run (Remark 9.5)")
 
 def t_allocation():
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "hndl"))
-    import hndl
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "scythe"))
+    import scythe
     names = list(RHEI_KILL_SETS)
     kills = [RHEI_KILL_SETS[f] for f in names]
     n, silenced, depth = 6, 1, 1
-    loads = hndl.best_allocation(n, kills, depth)
+    loads = scythe.best_allocation(n, kills, depth)
     family_of = family_of_allocation(names, loads)
     assert [sum(family_of(i, 1) == f for i in range(n)) for f in names] == list(loads)
     A, B, paths, hubs, adv, log, _ = setup(n=n, m=0, c=1)
     for ch in paths:
         ch.family_of = family_of
     leaks = {}
-    for event in hndl.events(kills):
+    for event in scythe.events(kills):
         x = A.epoch + 1
         adv.recorded_paths |= {(i, x) for i in range(n)}
-        adv.broken_families = {names[f] for f in hndl.hit(kills, [event])}
+        adv.broken_families = {names[f] for f in scythe.hit(kills, [event])}
         KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
         assert KA == KB
         leaks[event] = {v[1] for v in adv.view if v[0] == "path" and v[2] == x}
     worst = max(leaks, key=lambda event: len(leaks[event]))
     lam = len(leaks[worst])
-    flat = hndl.coverage([1] * len(names), kills, depth)
-    assert lam == hndl.coverage(loads, kills, depth) < flat
+    flat = scythe.coverage([1] * len(names), kills, depth)
+    assert lam == scythe.coverage(loads, kills, depth) < flat
     recover_from, used = n - silenced, n - silenced - lam
     C, D = _pair(c=used - 1)
     quiet = next(i for i in range(n) if i not in leaks[worst])

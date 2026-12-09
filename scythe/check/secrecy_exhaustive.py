@@ -5,7 +5,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import hndl
+import scythe
 
 
 def rank(rows, prime):
@@ -31,12 +31,12 @@ def check_ramp(prime, max_paths):
     for paths in range(1, max_paths + 1):
         for silenced in range(paths):
             width = paths - silenced
-            table = [(vector, hndl.ramp_split(vector, (), paths, prime))
+            table = [(vector, scythe.ramp_split(vector, (), paths, prime))
                      for vector in itertools.product(range(prime), repeat=width)]
             for delivered in itertools.combinations(range(paths), width):
                 for vector, shares in table:
                     points = {i + 1: shares[i] for i in delivered}
-                    assert tuple(hndl.ramp_recover(points, width, 0, prime)) == vector
+                    assert tuple(scythe.ramp_recover(points, width, 0, prime)) == vector
             for privacy in range(width + 1):
                 length = width - privacy
                 for leaked in itertools.combinations(range(paths), privacy):
@@ -59,15 +59,15 @@ def check_chain_enumeration():
         for taps in itertools.product(range(paths), repeat=epochs):
             if any(tap and not fine for tap, fine in zip(taps, good)):
                 continue
-            protected = hndl.protected_epochs(good, depth)
+            protected = scythe.protected_epochs(good, depth)
             seen = collections.defaultdict(list)
             for coefficients in itertools.product(coefficient_sets, repeat=epochs):
                 view, keys, state = [], [], [(0,)] * depth
                 for x in range(epochs):
                     first, second, coin = coefficients[x]
-                    shares = hndl.ramp_split((first, second), (coin,), paths, prime)
+                    shares = scythe.ramp_split((first, second), (coin,), paths, prime)
                     view.append((shares[taps[x]],) if good[x] else tuple(shares))
-                    key, state = hndl.chain_step(state, [(first,), (second,)], prime)
+                    key, state = scythe.chain_step(state, [(first,), (second,)], prime)
                     keys.append(key)
                 seen[tuple(view)].append(keys)
             for outcomes in seen.values():
@@ -110,11 +110,11 @@ def check_chain_rank(prime, epochs, rng):
                     length = (width - privacy) // (depth + 1)
                     if length == 0:
                         continue
-                    assert hndl.capacity(paths, silenced, privacy, depth) >= length
+                    assert scythe.capacity(paths, silenced, privacy, depth) >= length
                     for good in itertools.product([True, False], repeat=epochs):
                         taps = [rng.sample(range(1, paths + 1), privacy) for _ in range(epochs)]
                         view, keys = chain_rows(prime, paths, width, length, depth, good, taps)
-                        protected = hndl.protected_epochs(good, depth)
+                        protected = scythe.protected_epochs(good, depth)
                         secret = [row for e in protected for row in keys[e]]
                         exposed = [row for e in keys if e not in protected for row in keys[e]]
                         base = rank(view, prime)
@@ -126,9 +126,9 @@ def check_chain_rank(prime, epochs, rng):
 
 def check_over_rate(prime):
     paths, width, depth, good = 4, 4, 1, (True, False, True, False)
-    assert hndl.capacity(paths, 0, 1, depth) < 2
+    assert scythe.capacity(paths, 0, 1, depth) < 2
     view, keys = chain_rows(prime, paths, width, 2, depth, good, [[1]] * len(good))
-    secret = [row for e in hndl.protected_epochs(good, depth) for row in keys[e]]
+    secret = [row for e in scythe.protected_epochs(good, depth) for row in keys[e]]
     assert rank(view + secret, prime) < rank(view, prime) + len(secret)
 
 
@@ -149,7 +149,7 @@ def linear_schemes(prime, paths, silenced, leak_sets, length, coins):
 
 
 def check_converse():
-    assert hndl.capacity(3, 1, 1) == 1 and hndl.capacity(4, 1, 1) == 2
+    assert scythe.capacity(3, 1, 1) == 1 and scythe.capacity(4, 1, 1) == 2
     assert linear_schemes(2, 3, 1, [(0,)], 2, 2) == 0 and linear_schemes(3, 3, 1, [(0,)], 2, 1) == 0
     assert linear_schemes(2, 4, 1, [(0,), (1,)], 3, 1) == 0
     return (linear_schemes(2, 3, 1, [(0,)], 1, 1), linear_schemes(3, 3, 1, [(0,)], 1, 1),
@@ -226,7 +226,7 @@ def check_tiers():
     assert tier_schemes(2, 3, 2, 1, 1, 1) == 0 and tier_schemes(3, 3, 2, 1, 1, 1) == 0
     assert tier_schemes(3, 4, 2, 1, 2, 1) == 0 and tier_schemes(3, 4, 2, 1, 1, 2) == 0
     assert tier_schemes(3, 4, 2, 1, 1, 1) > 0 and tier_schemes(3, 4, 2, 1, 2, 0) > 0
-    assert hndl.capacity(3, 0, 2) == 1 and hndl.capacity(3, 0, 1) == 2
+    assert scythe.capacity(3, 0, 2) == 1 and scythe.capacity(3, 0, 1) == 2
     assert tier_pairs(3, 2, 2, 1, 1, 2) > 0 and tier_pairs(3, 2, 2, 1, 2, 0) > 0 and tier_pairs(3, 2, 2, 1, 0, 4) > 0
     assert tier_pairs(3, 2, 2, 1, 1, 3) == 0 and tier_pairs(3, 2, 2, 1, 2, 1) == 0
 
@@ -253,7 +253,7 @@ def burst_schemes(prime, paths, leak, length):
 
 
 def check_burst_converse():
-    assert hndl.capacity(2, 0, 0, 1) == 1 and hndl.capacity(3, 0, 1, 1) == 1
+    assert scythe.capacity(2, 0, 0, 1) == 1 and scythe.capacity(3, 0, 1, 1) == 1
     assert burst_schemes(2, 2, 0, 1) > 0 and burst_schemes(3, 2, 0, 1) > 0 and burst_schemes(2, 3, 1, 1) > 0
     assert burst_schemes(2, 2, 0, 2) == 0 and burst_schemes(2, 3, 1, 2) == 0
 
@@ -267,10 +267,10 @@ def check_streaming(prime):
     cases = 0
     for budget in range(5):
         for uses in range(budget + 1, min(prime, budget + 5) + 1):
-            rows = hndl.streaming_generator(budget, uses, prime)
+            rows = scythe.streaming_generator(budget, uses, prime)
             assert [len(row) for row in rows] == list(range(budget + 1, uses + 1))
             for time in range(uses + 1):
-                assert len(hndl.streaming_keys(rows, [0] * time, prime)) == max(0, time - budget)
+                assert len(scythe.streaming_keys(rows, [0] * time, prime)) == max(0, time - budget)
             for time in range(budget + 1, uses + 1):
                 assert is_mds([row + [0] * (time - len(row)) for row in rows[:time - budget]], prime)
                 cases += 1
@@ -279,9 +279,9 @@ def check_streaming(prime):
 
 def check_streaming_enumeration():
     prime, budget, uses = 5, 2, 4
-    rows = hndl.streaming_generator(budget, uses, prime)
+    rows = scythe.streaming_generator(budget, uses, prime)
     for recorded in itertools.combinations(range(uses), budget):
-        pairs = {(tuple(symbols[i] for i in recorded), tuple(hndl.streaming_keys(rows, symbols, prime)))
+        pairs = {(tuple(symbols[i] for i in recorded), tuple(scythe.streaming_keys(rows, symbols, prime)))
                  for symbols in itertools.product(range(prime), repeat=uses)}
         assert len(pairs) == prime ** uses
     return prime ** uses

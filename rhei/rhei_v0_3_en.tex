@@ -77,7 +77,7 @@ announced breaks (the \emph{residual break depth}); this protects every epoch ag
 $\tau^*-1$ discoveries that were unannounced in that epoch, even if the ciphertext was
 recorded. Adaptation cannot rescue past epochs; and a flat safety margin that counts
 families can both under-protect and over-protect in the same portfolio. (3)~Weights
-taken from the allocation game of the harvest note \cite{HNDL02} lower the threshold:
+taken from the allocation game of Scythe \cite{HNDL02} lower the threshold:
 in the example portfolio at $\tau^*=3$ from all six shares to five of six, so that
 five of the six families may each be unavailable alone; an unavailable heavy family
 removes several shares at once. Decapsulation tries minimal sets of families, which
@@ -155,6 +155,9 @@ of size $k$ are visited, and the same decapsulation takes 13 milliseconds. Found
 while the weighted variants were ported to Rust. No statement of the paper was
 affected.
 
+\paragraph{A name.} The note on harvesting that this paper builds on is now called
+Scythe \cite{HNDL02}; the text uses that name.
+
 \subsection*{v0.2 $\to$ v0.3}
 
 \paragraph{New.}
@@ -184,7 +187,7 @@ affected.
         Components with a positive failure probability remain open, and the bound is
         too weak to give a security level (Remarks~\ref{rem:qromgap}
         and~\ref{rem:qromsize}).
-  \item The open problem ``Recorded ciphertexts'' is answered by the harvest note
+  \item The open problem ``Recorded ciphertexts'' is answered by Scythe
         \cite{HNDL02} (§\ref{sec:open}).
 \end{itemize}
 
@@ -401,7 +404,7 @@ the real counterpart of the ``Goppa distinguisher'' event of the example portfol
 \paragraph{Weights and the board.} Weighted threshold access structures are studied in
 \cite{WTSS99}; giving a participant several shares of one Shamir sharing is the
 simplest way to realise them, at the price of shares that grow with the weight. The
-weights of §\ref{sec:weighted} come from the allocation game of the harvest note
+weights of §\ref{sec:weighted} come from the allocation game of Scythe
 \cite{HNDL02}, which in turn rests on linear programming duality for hypergraphs. The
 counting behind Proposition~\ref{prop:board}, two signer sets of size $t$ meeting in
 more than $f$ authorities, is the intersection argument of Byzantine quorum systems
@@ -1571,7 +1574,7 @@ paper. \status{Open}
 
 \section{Weighted shares}\label{sec:weighted}
 
-Version 0.2 gives every family one share. The harvest note \cite{HNDL02} shows that
+Version 0.2 gives every family one share. Scythe \cite{HNDL02} shows that
 this is not the best allocation: in the example portfolio a single discovery
 (``generic lattice'') breaks half of the shares, while weights proportional to an
 optimal fractional matching of the kill sets bring this to a third. This section lets
@@ -1921,7 +1924,7 @@ vectors are in the repository under \texttt{rhei/check/kat/}.
         version 0.2 in 126\,048 cases, including all pairs $(B,F)$ of the example and
         of a disjoint portfolio; on the example portfolio with every weight vector in
         $\{0,1,2\}^6$ it is checked in 164\,352 cases. The coverage agrees with that of
-        the harvest note in 135\,872 cases, and Lemma~\ref{lem:decoder} holds in
+        Scythe in 135\,872 cases, and Lemma~\ref{lem:decoder} holds in
         39\,138 cases, 8\,664 of them with equality in Sperner's bound.
   \item Board (\texttt{check/board\_rules.py}): every signing behaviour of boards with
         up to seven authorities, 203 triples $(N,f,t)$, confirms
@@ -2029,7 +2032,7 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
         availability cost.
   \item \textbf{Where the kill sets come from.} $\tau_k$ sees known reductions only. A
         high $\tau_k$ is not a proof of independence.
-  \item \textbf{Recorded ciphertexts.} Answered by the harvest note \cite{HNDL02}. In
+  \item \textbf{Recorded ciphertexts.} Answered by Scythe \cite{HNDL02}. In
         its terms the depth rule of Rhei is a coverage, one share per family is not the
         best allocation, which led to §\ref{sec:weighted}, and the symbols used from one
         sharing fall together (Proposition ``Prefixes and used symbols''), so a key
@@ -2098,7 +2101,7 @@ epochs an end-to-end encapsulation was run with the real components; all succeed
 
 \bibitem{HKNRR05} D.~Harnik, J.~Kilian, M.~Naor, O.~Reingold, A.~Rosen. On robust combiners for oblivious transfer and other primitives. \emph{EUROCRYPT}, 2005.
 
-\bibitem{HNDL02} B.~Güvenç. Harvest now, decrypt later: everlasting key capacity under a recording budget and families that break over time. Version 0.2.1, 2026.
+\bibitem{HNDL02} B.~Güvenç. Scythe. Harvest now, decrypt later: everlasting key capacity under a recording budget and families that break over time. Version 0.2.4, 2026.
 
 \bibitem{HQCKAT} HQC team. Known answer tests, file \texttt{kats/ref/hqc-3/PQCkemKAT\_4602.rsp}. \texttt{gitlab.com/pqc-hqc/hqc}, commit \texttt{161cd4f}.
 

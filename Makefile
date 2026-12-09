@@ -2,11 +2,11 @@ PYTHON ?= python3
 VENV_PYTHON ?= .venv/bin/python
 KYBER_PYTHON ?= python3
 
-.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-hndl check-oqs check-lean check-interop check-rust check-dualring check-eprint
+.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-scythe check-oqs check-lean check-interop check-rust check-dualring check-eprint
 
-check: check-fluid check-fluid-real check-rhei check-hndl check-dualring check-eprint check-oqs check-lean
+check: check-fluid check-fluid-real check-rhei check-scythe check-dualring check-eprint check-oqs check-lean
 
-check-pure: check-fluid check-rhei-ideal check-hndl check-dualring check-eprint
+check-pure: check-fluid check-rhei-ideal check-scythe check-dualring check-eprint
 
 check-fluid:
 	$(PYTHON) -I fluid/check/mlkem_acvp.py fluid/check/acvp fluid/proto
@@ -30,10 +30,10 @@ check-rhei: check-rhei-ideal
 	cd rhei && ../$(VENV_PYTHON) test_rhei.py
 	cd rhei && ../$(VENV_PYTHON) check/kat_oqs.py
 
-check-hndl:
-	$(PYTHON) hndl/check/secrecy_exhaustive.py
-	$(PYTHON) hndl/check/allocation_game.py
-	$(PYTHON) hndl/test_hndl.py
+check-scythe:
+	$(PYTHON) scythe/check/secrecy_exhaustive.py
+	$(PYTHON) scythe/check/allocation_game.py
+	$(PYTHON) scythe/test_scythe.py
 
 check-dualring:
 	$(PYTHON) dualring/check/dual_ring.py
@@ -42,11 +42,11 @@ check-eprint:
 	$(PYTHON) eprint/make_package.py --check
 
 check-oqs:
-	$(VENV_PYTHON) hndl/check/sizes_oqs.py
+	$(VENV_PYTHON) scythe/check/sizes_oqs.py
 
 check-lean:
 	lean fluid/lean/Fluid.lean
-	lean hndl/lean/Hndl.lean
+	lean scythe/lean/Scythe.lean
 
 check-interop:
 	cd fluid/proto && $(KYBER_PYTHON) interop_kyberpy.py

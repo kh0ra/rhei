@@ -44,10 +44,10 @@
 \setlist{itemsep=2pt,topsep=4pt}
 \emergencystretch=2em
 
-\title{Harvest now, decrypt later\\[4pt]\large Everlasting key capacity under a
-recording budget\\ and families that break over time}
+\title{Scythe\\[4pt]\large Harvest now, decrypt later: everlasting key capacity\\
+under a recording budget and families that break over time}
 \author{Baturalp Güvenç}
-\date{Version 0.2.3, 9 December 2026\\[2pt]
+\date{Version 0.2.4, 10 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use. Licensed under CC BY 4.0.}
 
 \begin{document}
@@ -55,9 +55,10 @@ recording budget\\ and families that break over time}
 
 \begin{abstract}
 \noindent
-An adversary that cannot break today's key exchange can still record it and wait. We
-model this adversary for multi-path key establishment (Fluid) and for threshold
-combinations of key encapsulation mechanisms (Rhei) with two budgets: it records at
+An adversary that cannot break today's key exchange can still record it and wait.
+Scythe is a model of this adversary for multi-path key establishment (Fluid) and for
+threshold combinations of key encapsulation mechanisms (Rhei), with two budgets: it
+records at
 most $r$ of the $n$ paths of an epoch, and over time it obtains at most $d$
 cryptanalytic discoveries, each of which breaks every family whose kill set contains
 it. A path leaks only if it was recorded \emph{and} its family is broken. We give six
@@ -90,6 +91,14 @@ tested, and the arithmetic core is checked in Lean~4.
 
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.2.3 $\to$ v0.2.4}
+
+\paragraph{The name.} The model, and with it this note, is now called \emph{Scythe},
+after the tool of the one who harvests; the name was given by the owner of the project
+on 10 December 2026. The directory of the repository and its files are renamed
+accordingly (\texttt{scythe/}), and the title page states the licence. No statement
+changed.
 
 \subsection*{v0.2.2 $\to$ v0.2.3}
 
@@ -236,7 +245,8 @@ in every epoch two parties send shares over $n$ paths, and each path is protecte
 key encapsulation mechanism of some family. The adversary is the one that the phrase
 ``harvest now, decrypt later'' describes: it records traffic that it cannot read yet
 and reads it when the family falls. Recording is limited by a budget, and breaks are
-counted in \emph{discoveries} through the kill sets of \cite{Fluid04,Rhei02}.
+counted in \emph{discoveries} through the kill sets of \cite{Fluid04,Rhei02}. We call
+this model \emph{Scythe}.
 
 \paragraph{Level of claim.} All secrecy statements are proved in the ideal-channel
 model of \cite{Fluid04}: a path that does not leak shows the adversary only the length
@@ -1107,8 +1117,8 @@ depth for failure probability $\le1\%$ & 1 & 3 & 4 & 6 & 9\\
 
 \section{Prototype and numbers}\label{sec:proto}
 
-The directory \texttt{hndl/} of the repository contains the model
-(\texttt{hndl.py}), two check programs and a scenario test. All of it is research
+The directory \texttt{scythe/} of the repository contains the model
+(\texttt{scythe.py}), two check programs and a scenario test. All of it is research
 code: it is not constant time and must not be used in production.
 
 \begin{itemize}
@@ -1146,8 +1156,8 @@ code: it is not constant time and must not be used in production.
         allocations of 20 paths.
   \item \texttt{check/sizes\_oqs.py}. The sizes of Table~\ref{tab:cost} equal those
         reported by liboqs 0.16.0.
-  \item \texttt{lean/Hndl.lean}. See §\ref{sec:lean}.
-  \item \texttt{test\_hndl.py}. Nine scenarios, among them the timeline below.
+  \item \texttt{lean/Scythe.lean}. See §\ref{sec:lean}.
+  \item \texttt{test\_scythe.py}. Nine scenarios, among them the timeline below.
 \end{itemize}
 Not tested, only proved: the converses beyond the small linear cases above, the
 converse of Theorem~\ref{thm:stream} and Proposition~\ref{prop:real}.
@@ -1199,16 +1209,16 @@ Theorem~\ref{thm:life} (the first within sampling error).
 
 \paragraph{Reproducing.}
 \begin{verbatim}
-python3 hndl/check/secrecy_exhaustive.py     SECRECY CHECKS PASSED
-python3 hndl/check/allocation_game.py        ALLOCATION CHECKS PASSED
-python3 hndl/test_hndl.py                    ALL TESTS PASSED
-.venv/bin/python hndl/check/sizes_oqs.py     SIZES MATCH liboqs 0.16.0
-lean hndl/lean/Hndl.lean                     12 axiom lines, no sorryAx
+python3 scythe/check/secrecy_exhaustive.py     SECRECY CHECKS PASSED
+python3 scythe/check/allocation_game.py        ALLOCATION CHECKS PASSED
+python3 scythe/test_scythe.py                  ALL TESTS PASSED
+.venv/bin/python scythe/check/sizes_oqs.py     SIZES MATCH liboqs 0.16.0
+lean scythe/lean/Scythe.lean                   12 axiom lines, no sorryAx
 \end{verbatim}
 
 \section{Formal verification (Lean 4)}\label{sec:lean}
 
-The file \texttt{hndl/lean/Hndl.lean} checks the arithmetic skeleton of this note
+The file \texttt{scythe/lean/Scythe.lean} checks the arithmetic skeleton of this note
 with Lean 4.36.0, without Mathlib: twelve theorems, no \texttt{sorryAx}, and no axioms
 beyond \texttt{propext} and \texttt{Quot.sound}.
 \begin{itemize}

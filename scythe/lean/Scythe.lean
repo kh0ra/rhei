@@ -1,4 +1,4 @@
-namespace Hndl
+namespace Scythe
 
 def capacity (n s leaks : Nat) : Nat := n - s - leaks
 
@@ -84,17 +84,17 @@ theorem tier_line (w E V m : Nat) (P S : List Nat)
     rw [← Nat.mul_assoc, Nat.mul_comm S.length w]
   omega
 
-end Hndl
+end Scythe
 
-#print axioms Hndl.leak_count
-#print axioms Hndl.everlasting_floor
-#print axioms Hndl.dividend
-#print axioms Hndl.no_dividend_when_all_break
-#print axioms Hndl.recording_irrelevant
-#print axioms Hndl.used_symbols_safe
-#print axioms Hndl.relations_known
-#print axioms Hndl.tight_bound
-#print axioms Hndl.sum_ge
-#print axioms Hndl.sum_le
-#print axioms Hndl.later_terms_average_less
-#print axioms Hndl.tier_line
+#print axioms Scythe.leak_count
+#print axioms Scythe.everlasting_floor
+#print axioms Scythe.dividend
+#print axioms Scythe.no_dividend_when_all_break
+#print axioms Scythe.recording_irrelevant
+#print axioms Scythe.used_symbols_safe
+#print axioms Scythe.relations_known
+#print axioms Scythe.tight_bound
+#print axioms Scythe.sum_ge
+#print axioms Scythe.sum_le
+#print axioms Scythe.later_terms_average_less
+#print axioms Scythe.tier_line

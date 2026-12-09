@@ -83,7 +83,7 @@ ağırlıklar için, hata yapabilen bileşenleri de kapsayan sınırlar veriyoru
 bağımsız keşif daha gerektiren en küçük değerdir (\emph{kalan kırılma derinliği}); bu,
 her epoku, o epokta duyurulmamış $\tau^*-1$ keşfe karşı, şifreli metin kaydedilmiş olsa
 bile korur. Uyarlama geçmiş epokları kurtaramaz; aile sayan düz bir güvenlik payı ise
-aynı portföyde hem eksik hem fazla koruyabilir. (3)~Kaydet-sonra-kır notunun
+aynı portföyde hem eksik hem fazla koruyabilir. (3)~Scythe notunun
 \cite{HNDL02} dağıtım oyunundan alınan ağırlıklar eşiği düşürür: örnek portföyde
 $\tau^*=3$ için eşik altı payın altısından beşine iner; böylece altı aileden beşi her
 biri tek başına kullanım dışı kalabilir. Kullanım dışı kalan ağır bir aile ise birkaç
@@ -161,6 +161,9 @@ bu, aynı kümeleri aynı sırayla verir. Birim ağırlıklarla yalnızca $k$ bo
 altkümeler gezilir ve aynı kapsül açma 13 milisaniye sürer. Ağırlıklı varyantlar Rust'a
 taşınırken bulundu. Belgedeki hiçbir ifade etkilenmedi.
 
+\paragraph{Bir ad.} Bu belgenin dayandığı kaydet-sonra-kır notunun adı artık Scythe
+\cite{HNDL02}; metin bu adı kullanır.
+
 \subsection*{v0.2 $\to$ v0.3}
 
 \paragraph{Yeni.}
@@ -189,7 +192,7 @@ taşınırken bulundu. Belgedeki hiçbir ifade etkilenmedi.
         için kapsanır (Sonuç~\ref{cor:qromperfect}). Hata olasılığı
         sıfırdan büyük bileşenler açık kalır ve sınır bir güvenlik düzeyi veremeyecek
         kadar zayıftır (Not~\ref{rem:qromgap} ve~\ref{rem:qromsize}).
-  \item ``Kaydedilen metinler'' açık problemi kaydet-sonra-kır notuyla
+  \item ``Kaydedilen metinler'' açık problemi Scythe notuyla
         \cite{HNDL02} yanıtlandı (§\ref{sec:open}).
 \end{itemize}
 
@@ -398,7 +401,7 @@ olayının gerçek karşılığıdır.
 \paragraph{Ağırlıklar ve kurul.} Ağırlıklı eşikli erişim yapıları \cite{WTSS99}'da
 incelenir; bir katılımcıya tek bir Shamir paylaşımının birkaç payını vermek bunları
 gerçeklemenin en basit yoludur, bedeli ağırlıkla büyüyen paylardır.
-§\ref{sec:weighted}'deki ağırlıklar kaydet-sonra-kır notunun \cite{HNDL02} dağıtım
+§\ref{sec:weighted}'deki ağırlıklar Scythe notunun \cite{HNDL02} dağıtım
 oyunundan gelir; o oyun da hipergraflarda doğrusal programlama ikiliğine dayanır.
 Önerme~\ref{prop:board}'nin arkasındaki sayım, yani $t$ büyüklüğündeki iki imzacı
 kümesinin $f$'den fazla yetkilide kesişmesi, Bizans çoğunluk sistemlerinin kesişim
@@ -1554,7 +1557,7 @@ ayarlamak ayrı bir problemdir ve bu belgede ele alınmamıştır. \status{Açı
 
 \section{Ağırlıklı paylar}\label{sec:weighted}
 
-Sürüm 0.2 her aileye bir pay verir. Kaydet-sonra-kır notu \cite{HNDL02} bunun en iyi
+Sürüm 0.2 her aileye bir pay verir. Scythe notu \cite{HNDL02} bunun en iyi
 dağıtım olmadığını gösterir: örnek portföyde tek bir keşif (``genel kafes'') payların
 yarısını kırar; öldürücü kümelerin en iyi kesirli eşleşmesiyle orantılı ağırlıklar
 bunu üçte bire indirir. Bu bölüm bir ailenin birkaç pay taşımasına ya da hiç
@@ -1898,7 +1901,7 @@ liboqs'un ML-KEM-768'i ile iki yönde uyumludur (10/10). Vektörlerin adresleri 
         aramasına eşit; birim ağırlıklarla, örnek portföyün ve ayrık bir portföyün
         bütün $(B,F)$ çiftleri dahil 126\,048 durumda sürüm 0.2'nin kuralına eşit;
         örnek portföyde $\{0,1,2\}^6$'daki her ağırlık vektörüyle 164\,352 durumda
-        sınandı. Kapsam, kaydet-sonra-kır notundakiyle 135\,872 durumda aynı;
+        sınandı. Kapsam, Scythe notundakiyle 135\,872 durumda aynı;
         Önsav~\ref{lem:decoder} 39\,138 durumda sağlanıyor, bunların 8\,664'ünde
         Sperner sınırında eşitlik var.
   \item Kurul (\texttt{check/board\_rules.py}): yedi yetkiliye kadar kurulların her
@@ -2002,7 +2005,7 @@ hepsi başarılı.
         gizlilik lehine verilmiş kararlardır ve bir erişilebilirlik bedeli taşır.
   \item \textbf{Öldürücü kümelerin kaynağı.} $\tau_k$ yalnızca bilinen indirgemeleri
         görür. Yüksek $\tau_k$ bağımsızlığın kanıtı değildir.
-  \item \textbf{Kaydedilen metinler.} Kaydet-sonra-kır notuyla \cite{HNDL02}
+  \item \textbf{Kaydedilen metinler.} Scythe notuyla \cite{HNDL02}
         yanıtlandı. O notun dilinde Rhei'nin derinlik kuralı bir kapsamdır, aile başına
         bir pay en iyi dağıtım değildir (bu, §\ref{sec:weighted}'e yol açtı) ve tek bir
         paylaşımdan kullanılan simgeler birlikte düşer (``Önekler ve kullanılan
@@ -2071,7 +2074,7 @@ hepsi başarılı.
 
 \bibitem{HKNRR05} D.~Harnik, J.~Kilian, M.~Naor, O.~Reingold, A.~Rosen. On robust combiners for oblivious transfer and other primitives. \emph{EUROCRYPT}, 2005.
 
-\bibitem{HNDL02} B.~Güvenç. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler altında kalıcı anahtar kapasitesi. Sürüm 0.2.1, 2026.
+\bibitem{HNDL02} B.~Güvenç. Scythe. Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler altında kalıcı anahtar kapasitesi. Sürüm 0.2.4, 2026.
 
 \bibitem{HQCKAT} HQC team. Known answer tests, file \texttt{kats/ref/hqc-3/PQCkemKAT\_4602.rsp}. \texttt{gitlab.com/pqc-hqc/hqc}, commit \texttt{161cd4f}.
 

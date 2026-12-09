@@ -1,8 +1,8 @@
-# Lean 4 core of the harvest-now-decrypt-later note
+# Lean 4 core of Scythe
 
 RESEARCH CODE; not for production use.
 
-`Hndl.lean` checks the arithmetic skeleton of the note with Lean 4 (no Mathlib). It
+`Scythe.lean` checks the arithmetic skeleton of the note with Lean 4 (no Mathlib). It
 compiles with Lean 4.36.0 without errors or warnings; every theorem depends on at most
 `propext` and `Quot.sound`, and none on `sorryAx`.
 
@@ -28,9 +28,9 @@ rational values follow by clearing denominators, real values are not formalised.
 ```sh
 brew install elan-init
 elan default stable
-lean hndl/lean/Hndl.lean
+lean scythe/lean/Scythe.lean
 ```
 
-Expected: twelve lines of the form `'Hndl.x' depends on axioms: [propext, Quot.sound]`
+Expected: twelve lines of the form `'Scythe.x' depends on axioms: [propext, Quot.sound]`
 and no error. When the machine is offline, elan may first print a notice that it could
 not query the latest release.

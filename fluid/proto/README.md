@@ -37,7 +37,7 @@ repository root (setup in `../../rhei/README.md`).
 | `python3 -I ../check/mlkem_acvp.py ../check/acvp .` | `TOTAL 240/240` (official NIST vectors) |
 | `python3.11 interop_kyberpy.py` (a Python with kyber-py) | 25/25 three times per row |
 
-The allocation scenario imports `../../hndl/hndl.py` (pure Python).
+The allocation scenario imports `../../scythe/scythe.py` (pure Python).
 
 Without `FLUID_IDEAL=1`, importing `fluid_proto.py` raises an `ImportError` when
 liboqs-python is missing: real components are never replaced silently. With

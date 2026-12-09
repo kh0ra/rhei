@@ -52,10 +52,10 @@
 \setlist{itemsep=2pt,topsep=4pt}
 \emergencystretch=2em
 
-\title{Kaydet-sonra-kır\\[4pt]\large Kayıt bütçesi ve zamanla kırılan aileler
-altında\\ kalıcı anahtar kapasitesi}
+\title{Scythe\\[4pt]\large Kaydet-sonra-kır: kayıt bütçesi ve zamanla kırılan aileler\\
+altında kalıcı anahtar kapasitesi}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.2.3, 9 Aralık 2026\\[2pt]
+\date{Sürüm 0.2.4, 10 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.\\
 CC BY 4.0 ile lisanslıdır.}
 
@@ -65,8 +65,9 @@ CC BY 4.0 ile lisanslıdır.}
 \begin{abstract}
 \noindent
 Bugünün anahtar değişimini kıramayan bir saldırgan onu yine de kaydedip
-bekleyebilir. Bu saldırganı, çok yollu anahtar kurulumu (Fluid) ve anahtar kapsülleme
-düzeneklerinin eşikli birleşimi (Rhei) için iki bütçeyle modelliyoruz: bir epokun $n$
+bekleyebilir. Scythe, bu saldırganın çok yollu anahtar kurulumu (Fluid) ve anahtar
+kapsülleme düzeneklerinin eşikli birleşimi (Rhei) için iki bütçeli bir modelidir:
+saldırgan bir epokun $n$
 yolundan en çok $r$ tanesini kaydeder ve zaman içinde en çok $d$ kriptanaliz keşfi
 edinir; her keşif, öldürücü kümesi o keşfi içeren bütün aileleri kırar. Bir yol ancak
 hem kaydedilmiş \emph{hem de} ailesi kırılmışsa sızar. Altı sonuç veriyoruz. (1)~En
@@ -100,6 +101,13 @@ aritmetik çekirdek Lean~4 ile denetlenmiştir.
 
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.2.3 $\to$ v0.2.4}
+
+\paragraph{Ad.} Modelin, onunla birlikte bu notun adı artık \emph{Scythe} (tırpan:
+hasat edenin aracı); adı 10 Aralık 2026'da projenin sahibi verdi. Deponun dizini ve
+dosyaları buna göre yeniden adlandırıldı (\texttt{scythe/}); başlık sayfası lisansı
+belirtir. Hiçbir ifade değişmedi.
 
 \subsection*{v0.2.2 $\to$ v0.2.3}
 
@@ -241,7 +249,7 @@ iki taraf $n$ yol üzerinden pay gönderir ve her yol bir ailenin anahtar kapsü
 düzeneğiyle korunur. Saldırgan ``kaydet-sonra-kır'' deyiminin anlattığı saldırgandır:
 bugün okuyamadığı trafiği kaydeder, aile düştüğünde okur. Kayıt bir bütçeyle
 sınırlıdır; kırılmalar ise \cite{Fluid04,Rhei02} öldürücü kümeleri üzerinden
-\emph{keşif} sayısıyla ölçülür.
+\emph{keşif} sayısıyla ölçülür. Bu modele \emph{Scythe} adını veriyoruz.
 
 \paragraph{İddia düzeyi.} Bütün gizlilik ifadeleri \cite{Fluid04} ideal kanal
 modelinde kanıtlanır: sızmayan bir yol saldırgana yalnızca taşıdığı şeyin uzunluğunu
@@ -1108,7 +1116,7 @@ başarısızlık olasılığı $\le\%1$ için derinlik & 1 & 3 & 4 & 6 & 9\\
 
 \section{Prototip ve sayılar}\label{sec:proto}
 
-Deponun \texttt{hndl/} dizininde model (\texttt{hndl.py}), iki sınama programı ve bir
+Deponun \texttt{scythe/} dizininde model (\texttt{scythe.py}), iki sınama programı ve bir
 senaryo sınaması vardır. Hepsi araştırma kodudur: sabit zamanlı değildir ve üretimde
 kullanılmamalıdır.
 
@@ -1146,8 +1154,8 @@ kullanılmamalıdır.
         dahil, doğrulanır.
   \item \texttt{check/sizes\_oqs.py}. Çizelge~\ref{tab:cost} boyutları liboqs
         0.16.0'ın bildirdikleriyle aynıdır.
-  \item \texttt{lean/Hndl.lean}. Bkz.~§\ref{sec:lean}.
-  \item \texttt{test\_hndl.py}. Dokuz senaryo; biri aşağıdaki zaman çizgisidir.
+  \item \texttt{lean/Scythe.lean}. Bkz.~§\ref{sec:lean}.
+  \item \texttt{test\_scythe.py}. Dokuz senaryo; biri aşağıdaki zaman çizgisidir.
 \end{itemize}
 Sınanmayan, yalnızca kanıtlı olanlar: yukarıdaki küçük doğrusal durumların ötesindeki
 ters yönler, Teorem~\ref{thm:stream} ters yönü ve Önerme~\ref{prop:real}.
@@ -1198,16 +1206,16 @@ $0{,}632$, $0{,}264$ ve $0{,}080$'dir (ilki örnekleme hatası içinde).
 
 \paragraph{Yeniden üretmek.}
 \begin{verbatim}
-python3 hndl/check/secrecy_exhaustive.py     SECRECY CHECKS PASSED
-python3 hndl/check/allocation_game.py        ALLOCATION CHECKS PASSED
-python3 hndl/test_hndl.py                    ALL TESTS PASSED
-.venv/bin/python hndl/check/sizes_oqs.py     SIZES MATCH liboqs 0.16.0
-lean hndl/lean/Hndl.lean                     12 axiom lines, no sorryAx
+python3 scythe/check/secrecy_exhaustive.py     SECRECY CHECKS PASSED
+python3 scythe/check/allocation_game.py        ALLOCATION CHECKS PASSED
+python3 scythe/test_scythe.py                  ALL TESTS PASSED
+.venv/bin/python scythe/check/sizes_oqs.py     SIZES MATCH liboqs 0.16.0
+lean scythe/lean/Scythe.lean                   12 axiom lines, no sorryAx
 \end{verbatim}
 
 \section{Biçimsel doğrulama (Lean 4)}\label{sec:lean}
 
-\texttt{hndl/lean/Hndl.lean} dosyası bu notun aritmetik iskeletini Lean 4.36.0 ile,
+\texttt{scythe/lean/Scythe.lean} dosyası bu notun aritmetik iskeletini Lean 4.36.0 ile,
 Mathlib olmadan denetler: on iki teorem, \texttt{sorryAx} yok, \texttt{propext} ve
 \texttt{Quot.sound} dışında aksiyom yok.
 \begin{itemize}

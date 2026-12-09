@@ -18,7 +18,7 @@ PAPERS = [
                     "quantum random oracle model, cryptographic agility, post-quantum cryptography",
     },
     {
-        "source": "hndl/hndl_v0_2_en.tex",
+        "source": "scythe/scythe_v0_2_en.tex",
         "category": "Foundations",
         "keywords": "harvest now decrypt later, everlasting security, secret sharing, wiretap channel, "
                     "key capacity, post-quantum cryptography",

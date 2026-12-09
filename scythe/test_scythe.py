@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "rhei"))
 os.environ["RHEI_IDEAL"] = "1"
-import hndl
+import scythe
 import rhei
 
 NAMES = [component.name for component, _ in rhei.PORTFOLIO]
@@ -30,28 +30,28 @@ def expect_failure(action, error=ValueError):
 
 
 def scenario_capacity(rng):
-    design = hndl.epoch_design(PATHS, SILENCED, RECORDED, 2, KILL_SETS)
+    design = scythe.epoch_design(PATHS, SILENCED, RECORDED, 2, KILL_SETS)
     length, privacy = int(design["capacity"]), design["leaks"]
     assert (length, privacy) == (2, 8)
     for _ in range(200):
         key = [rng.randrange(PRIME) for _ in range(length)]
         coins = [rng.randrange(PRIME) for _ in range(privacy)]
-        shares = hndl.ramp_split(key, coins, PATHS, PRIME)
+        shares = scythe.ramp_split(key, coins, PATHS, PRIME)
         delivered = rng.sample(range(PATHS), PATHS - SILENCED)
-        assert hndl.ramp_recover({i + 1: shares[i] for i in delivered}, length, privacy, PRIME) == key
+        assert scythe.ramp_recover({i + 1: shares[i] for i in delivered}, length, privacy, PRIME) == key
     short = {i + 1: shares[i] for i in range(PATHS - SILENCED - 1)}
-    expect_failure(lambda: hndl.ramp_recover(short, length, privacy, PRIME))
-    shares = hndl.ramp_split(key, coins[:-1] + [1], PATHS, PRIME)
+    expect_failure(lambda: scythe.ramp_recover(short, length, privacy, PRIME))
+    shares = scythe.ramp_split(key, coins[:-1] + [1], PATHS, PRIME)
     everything = {i + 1: share for i, share in enumerate(shares)}
-    assert hndl.ramp_recover(everything, length, privacy, PRIME) == key
-    expect_failure(lambda: hndl.ramp_recover(everything, length, privacy - 1, PRIME))
-    expect_failure(lambda: hndl.ramp_recover({**everything, 1: (shares[0] + 1) % PRIME}, length, privacy, PRIME))
-    expect_failure(lambda: hndl.ramp_split(key, coins, PATHS, 255))
-    expect_failure(lambda: hndl.hit(KILL_SETS, "generic-lattice"), TypeError)
-    expect_failure(lambda: hndl.hit(["generic-lattice"], ["generic-lattice"]), TypeError)
-    expect_failure(lambda: hndl.hit([{()}], []))
-    expect_failure(lambda: hndl.coverage([1] * 5, KILL_SETS, 1))
-    expect_failure(lambda: hndl.cost_per_symbol([1] * 5 + [0], KILL_SETS, 1))
+    assert scythe.ramp_recover(everything, length, privacy, PRIME) == key
+    expect_failure(lambda: scythe.ramp_recover(everything, length, privacy - 1, PRIME))
+    expect_failure(lambda: scythe.ramp_recover({**everything, 1: (shares[0] + 1) % PRIME}, length, privacy, PRIME))
+    expect_failure(lambda: scythe.ramp_split(key, coins, PATHS, 255))
+    expect_failure(lambda: scythe.hit(KILL_SETS, "generic-lattice"), TypeError)
+    expect_failure(lambda: scythe.hit(["generic-lattice"], ["generic-lattice"]), TypeError)
+    expect_failure(lambda: scythe.hit([{()}], []))
+    expect_failure(lambda: scythe.coverage([1] * 5, KILL_SETS, 1))
+    expect_failure(lambda: scythe.cost_per_symbol([1] * 5 + [0], KILL_SETS, 1))
     loads = {NAMES[family]: load for family, load in design["loads"].items()}
     print(f"[1] epoch capacity: {PATHS} paths, {SILENCED} silenced, {RECORDED} recorded, depth 2")
     print(f"    loads {loads}")
@@ -63,16 +63,16 @@ def scenario_allocation():
     print("    paths  depth  one per family  optimal  game value")
     for paths in (6, 12):
         for d in (1, 2):
-            uniform = hndl.coverage([paths // 6] * 6, KILL_SETS, d)
-            best = hndl.coverage(hndl.best_allocation(paths, KILL_SETS, d), KILL_SETS, d)
-            value, _ = hndl.game_value(KILL_SETS, d)
+            uniform = scythe.coverage([paths // 6] * 6, KILL_SETS, d)
+            best = scythe.coverage(scythe.best_allocation(paths, KILL_SETS, d), KILL_SETS, d)
+            value, _ = scythe.game_value(KILL_SETS, d)
             assert best == paths * value < uniform
             print(f"    {paths:<6} {d:<6} {uniform:<15} {best:<8} {value}")
 
 
 def scenario_usage():
-    loads = hndl.best_allocation(PATHS, KILL_SETS, 1)
-    profile = hndl.durability(PATHS, SILENCED, RECORDED, loads, KILL_SETS)
+    loads = scythe.best_allocation(PATHS, KILL_SETS, 1)
+    profile = scythe.durability(PATHS, SILENCED, RECORDED, loads, KILL_SETS)
     assert profile == [math.inf, 2, 1, 1, 1, 1, 0, 0, 0, 0]
     print(f"[3] discoveries survived by an epoch key that uses 1, 2, ..., {len(profile)} symbols")
     print(f"    {profile}")
@@ -85,11 +85,11 @@ def uniform_loads(alive):
 
 def plan(announced, depth, uniform):
     if not uniform:
-        design = hndl.epoch_design(PATHS, SILENCED, RECORDED, depth, KILL_SETS, announced)
+        design = scythe.epoch_design(PATHS, SILENCED, RECORDED, depth, KILL_SETS, announced)
         return design["loads"], design["leaks"], PATHS - SILENCED - design["leaks"]
-    alive = hndl.surviving(KILL_SETS, announced)
+    alive = scythe.surviving(KILL_SETS, announced)
     loads = uniform_loads(alive)
-    privacy = hndl.worst_case_leaks([loads[family] for family in alive],
+    privacy = scythe.worst_case_leaks([loads[family] for family in alive],
                                     [KILL_SETS[family] for family in alive], RECORDED, depth)
     return loads, privacy, PATHS - SILENCED - privacy
 
@@ -133,7 +133,7 @@ def scenario_timeline():
 
 def scenario_chain(rng):
     paths, silenced, privacy, depth, epochs = 6, 1, 2, 2, 30
-    length = int(hndl.capacity(paths, silenced, privacy, depth))
+    length = int(scythe.capacity(paths, silenced, privacy, depth))
     bad = {5, 6, 12, 13, 14, 20, 21, 22, 23}
     good = [x not in bad for x in range(1, epochs + 1)]
     sender = receiver = [(0,) * length] * depth
@@ -141,12 +141,12 @@ def scenario_chain(rng):
     for x in range(1, epochs + 1):
         fresh = [tuple(rng.randrange(PRIME) for _ in range(length)) for _ in range(depth + 1)]
         secret = [symbol for block in fresh for symbol in block]
-        shares = hndl.ramp_split(secret, [rng.randrange(PRIME) for _ in range(privacy)], paths, PRIME)
+        shares = scythe.ramp_split(secret, [rng.randrange(PRIME) for _ in range(privacy)], paths, PRIME)
         delivered = rng.sample(range(paths), paths - silenced)
-        recovered = hndl.ramp_recover({i + 1: shares[i] for i in delivered}, len(secret), privacy, PRIME)
+        recovered = scythe.ramp_recover({i + 1: shares[i] for i in delivered}, len(secret), privacy, PRIME)
         blocks = [tuple(recovered[t * length:(t + 1) * length]) for t in range(depth + 1)]
-        sent_key, sender = hndl.chain_step(sender, fresh, PRIME)
-        received_key, receiver = hndl.chain_step(receiver, blocks, PRIME)
+        sent_key, sender = scythe.chain_step(sender, fresh, PRIME)
+        received_key, receiver = scythe.chain_step(receiver, blocks, PRIME)
         assert sent_key == received_key
         if not good[x - 1]:
             known[x] = fresh
@@ -156,26 +156,26 @@ def scenario_chain(rng):
                           for symbol in range(length))
             assert guess == sent_key
             exposed.append(x)
-    protected = hndl.protected_epochs(good, depth)
+    protected = scythe.protected_epochs(good, depth)
     assert exposed == [x for x in range(1, epochs + 1) if x not in protected] == [14, 22, 23]
-    expect_failure(lambda: hndl.chain_step(sender[:1], fresh, PRIME))
-    expect_failure(lambda: hndl.chain_step(sender, fresh[:-1] + [fresh[-1] + (0,)], PRIME))
+    expect_failure(lambda: scythe.chain_step(sender[:1], fresh, PRIME))
+    expect_failure(lambda: scythe.chain_step(sender, fresh[:-1] + [fresh[-1] + (0,)], PRIME))
     print(f"[5] chain of depth {depth}: {epochs} epochs, {len(bad)} fully recorded; keys agree in {epochs}/{epochs}")
     print(f"    exposed epochs {exposed} as predicted; rate {length} symbol per epoch instead of {depth + 1}")
 
 
 def scenario_streaming(rng):
     budget, uses = 40, 100
-    rows = hndl.streaming_generator(budget, uses, PRIME)
+    rows = scythe.streaming_generator(budget, uses, PRIME)
     symbols = [rng.randrange(PRIME) for _ in range(uses)]
     times = (40, 41, 70, 100)
-    counts = [len(hndl.streaming_keys(rows, symbols[:time], PRIME)) for time in times]
+    counts = [len(scythe.streaming_keys(rows, symbols[:time], PRIME)) for time in times]
     assert counts == [0, 1, 30, 60]
     tapes = [list(range(budget)), list(range(uses - budget, uses))]
     tapes += [rng.sample(range(uses), budget) for _ in range(6)]
     for tape in tapes:
         unseen = [i for i in range(uses) if i not in tape]
-        hndl.solve([[row[i] if i < len(row) else 0 for i in unseen] for row in rows], [0] * len(rows), PRIME)
+        scythe.solve([[row[i] if i < len(row) else 0 for i in unseen] for row in rows], [0] * len(rows), PRIME)
     print(f"[6] total recording budget {budget} of {uses} symbols: keys ready at times {times}: {counts}")
     print(f"    {len(rows)} keys independent of each of {len(tapes)} tapes (first, last, random)")
 
@@ -183,26 +183,26 @@ def scenario_streaming(rng):
 def scenario_lifetime(rng):
     print("[7] design depth for a secrecy lifetime (expected number of discoveries mu)")
     print("    mu     eps=0.05  eps=0.01")
-    table = {mean: (hndl.design_depth(mean, 0.05), hndl.design_depth(mean, 0.01)) for mean in (0.1, 0.5, 1.0, 2.0, 4.0)}
+    table = {mean: (scythe.design_depth(mean, 0.05), scythe.design_depth(mean, 0.01)) for mean in (0.1, 0.5, 1.0, 2.0, 4.0)}
     assert table == {0.1: (1, 1), 0.5: (2, 3), 1.0: (3, 4), 2.0: (5, 6), 4.0: (8, 9)}
     for mean, (loose, strict) in table.items():
         print(f"    {mean:<6} {loose:<9} {strict}")
-    assert hndl.design_depth(1.0, 0.05, held=1) == 4
-    loads = hndl.best_allocation(PATHS, KILL_SETS, 1)
-    names, trials, mean = hndl.events(KILL_SETS), 20000, 1.0
+    assert scythe.design_depth(1.0, 0.05, held=1) == 4
+    loads = scythe.best_allocation(PATHS, KILL_SETS, 1)
+    names, trials, mean = scythe.events(KILL_SETS), 20000, 1.0
     print(f"    {trials} sampled futures with mu = {mean}: depth, bound, observed exposure")
     for d in (0, 1, 2):
-        privacy = hndl.worst_case_leaks(loads, KILL_SETS, RECORDED, d)
+        privacy = scythe.worst_case_leaks(loads, KILL_SETS, RECORDED, d)
         exposed = 0
         for _ in range(trials):
             arrivals, clock = 0, rng.expovariate(1.0)
             while clock <= mean:
                 arrivals, clock = arrivals + 1, clock + rng.expovariate(1.0)
             found = rng.sample(names, min(arrivals, len(names)))
-            leaks = min(RECORDED, sum(loads[family] for family in hndl.hit(KILL_SETS, found)))
+            leaks = min(RECORDED, sum(loads[family] for family in scythe.hit(KILL_SETS, found)))
             assert arrivals > d or leaks <= privacy
             exposed += leaks > privacy
-        bound = hndl.poisson_tail(mean, d)
+        bound = scythe.poisson_tail(mean, d)
         assert exposed / trials <= bound + 4 * math.sqrt(bound * (1 - bound) / trials)
         print(f"    {d}      {bound:.4f}  {exposed / trials:.4f}")
 
@@ -211,11 +211,11 @@ def scenario_costs():
     real = [index for index, name in enumerate(NAMES) if name in SIZES]
     costs = [sum(SIZES[NAMES[index]]) for index in real]
     kills = [KILL_SETS[index] for index in real]
-    price, loads = hndl.cost_per_symbol(costs, kills, 1)
+    price, loads = scythe.cost_per_symbol(costs, kills, 1)
     chosen = {NAMES[real[position]]: int(load) for position, load in enumerate(loads) if load}
     assert price == 15689 and chosen == {"sntrup761": 1, "HQC-3": 1}
-    assert hndl.cost_per_symbol(costs, kills, 2)[0] == math.inf
-    even = Fraction(sum(costs), len(real) - hndl.coverage([1] * len(real), kills, 1))
+    assert scythe.cost_per_symbol(costs, kills, 2)[0] == math.inf
+    even = Fraction(sum(costs), len(real) - scythe.coverage([1] * len(real), kills, 1))
     assert even == Fraction(573701, 2)
     print("[8] bytes of public key and ciphertext per key symbol and epoch, five real families, depth 1")
     print(f"    cheapest allocation {chosen}: {price}; one path per family: {float(even):.1f}")
@@ -225,12 +225,12 @@ def scenario_costs():
 def scenario_structures():
     hybrids = [{("generic-lattice", "generic-code")}, {("generic-lattice", "isogeny-structure")},
                {("generic-code", "isogeny-structure")}]
-    values = [hndl.game_value(hybrids, d)[0] for d in range(4)]
+    values = [scythe.game_value(hybrids, d)[0] for d in range(4)]
     assert values == [0, 0, Fraction(1, 3), 1]
     example = [frozenset([0]), frozenset([1, 2]), frozenset([1, 3]), frozenset([2, 3])]
-    ratio, weights = hndl.universal_weight(example)
+    ratio, weights = scythe.universal_weight(example)
     assert ratio == Fraction(19, 20)
-    assert hndl.best_allocation(20, example, 1) == (8, 4, 4, 4) and hndl.best_allocation(20, example, 2) == (5, 5, 5, 5)
+    assert scythe.best_allocation(20, example, 1) == (8, 4, 4, 4) and scythe.best_allocation(20, example, 2) == (5, 5, 5, 5)
     print(f"[9] three hybrid pairs: fraction read by 0..3 discoveries {[str(v) for v in values]}")
     print(f"    no allocation fits every depth: best for depth 1 is (8, 4, 4, 4), for depth 2 (5, 5, 5, 5); "
           f"best compromise is within a factor {1 / ratio} of both")

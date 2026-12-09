@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "rhei"))
 os.environ["RHEI_IDEAL"] = "1"
-import hndl
+import scythe
 import rhei
 
 
@@ -24,25 +24,25 @@ def all_configurations(families, universe):
 
 
 def check_configuration(kill_sets, allocation_paths):
-    families, names = len(kill_sets), hndl.events(kill_sets)
-    tau = hndl.hitting_number(kill_sets)
-    tau_star, cover = hndl.fractional_hitting_number(kill_sets)
-    singles = hndl.maximal_hit_sets(kill_sets, 1)
-    _, matching, _ = hndl.packing_optimum(singles, families)
+    families, names = len(kill_sets), scythe.events(kill_sets)
+    tau = scythe.hitting_number(kill_sets)
+    tau_star, cover = scythe.fractional_hitting_number(kill_sets)
+    singles = scythe.maximal_hit_sets(kill_sets, 1)
+    _, matching, _ = scythe.packing_optimum(singles, families)
     assert sum(cover) == sum(matching) == tau_star <= tau
     assert min(cover) >= 0 and min(matching) >= 0
     assert all(sum(weight for weight, chosen in zip(cover, singles) if family in chosen) >= 1
                for family in range(families))
-    assert all(sum(matching[family] for family in hndl.hit(kill_sets, [name])) <= 1 for name in names)
+    assert all(sum(matching[family] for family in scythe.hit(kill_sets, [name])) <= 1 for name in names)
     previous = Fraction(0)
     for d in range(len(names) + 1):
-        value, weights = hndl.game_value(kill_sets, d)
+        value, weights = scythe.game_value(kill_sets, d)
         assert sum(weights) == 1 and min(weights) >= 0
-        assert value == max(sum(weights[family] for family in hndl.hit(kill_sets, chosen))
+        assert value == max(sum(weights[family] for family in scythe.hit(kill_sets, chosen))
                             for chosen in subsets_up_to(names, d))
         if d:
-            sets = hndl.maximal_hit_sets(kill_sets, d)
-            optimum, _, mixed = hndl.packing_optimum(sets, families)
+            sets = scythe.maximal_hit_sets(kill_sets, d)
+            optimum, _, mixed = scythe.packing_optimum(sets, families)
             assert min(mixed) >= 0 and sum(mixed) == optimum == 1 / value
             assert all(sum(weight for weight, chosen in zip(mixed, sets) if family in chosen) >= 1
                        for family in range(families))
@@ -54,31 +54,31 @@ def check_configuration(kill_sets, allocation_paths):
         previous = value
         if allocation_paths:
             for paths in range(1, allocation_paths + 1):
-                best = min(hndl.coverage(loads, kill_sets, d) for loads in hndl.allocations(paths, families))
-                assert hndl.coverage(hndl.best_allocation(paths, kill_sets, d), kill_sets, d) == best
+                best = min(scythe.coverage(loads, kill_sets, d) for loads in scythe.allocations(paths, families))
+                assert scythe.coverage(scythe.best_allocation(paths, kill_sets, d), kill_sets, d) == best
                 assert paths * value <= best <= paths * value + families - 1
 
 
 def check_leak_lemma(kill_sets, rng):
-    families, names = len(kill_sets), hndl.events(kill_sets)
+    families, names = len(kill_sets), scythe.events(kill_sets)
     paths = rng.randrange(1, 6)
     binding = [rng.randrange(families) for _ in range(paths)]
     loads = [binding.count(family) for family in range(families)]
     for recorded in range(paths + 1):
         for d in range(len(names) + 1):
-            brute = max(len([path for path in tapped if binding[path] in hndl.hit(kill_sets, chosen)])
+            brute = max(len([path for path in tapped if binding[path] in scythe.hit(kill_sets, chosen)])
                         for tapped in subsets_up_to(range(paths), recorded)
                         for chosen in subsets_up_to(names, d))
-            assert brute == hndl.worst_case_leaks(loads, kill_sets, recorded, d)
+            assert brute == scythe.worst_case_leaks(loads, kill_sets, recorded, d)
 
 
 def check_remarks(kill_sets, rng):
-    families, names = len(kill_sets), hndl.events(kill_sets)
-    tau = hndl.hitting_number(kill_sets)
+    families, names = len(kill_sets), scythe.events(kill_sets)
+    tau = scythe.hitting_number(kill_sets)
     loads = [rng.randrange(1, 4) for _ in range(families)]
     for d in range(len(names) + 1):
-        assert (hndl.coverage(loads, kill_sets, d) == sum(loads)) == (d >= tau)
-        reached = hndl.coverage([1] * families, kill_sets, d)
+        assert (scythe.coverage(loads, kill_sets, d) == sum(loads)) == (d >= tau)
+        reached = scythe.coverage([1] * families, kill_sets, d)
         for k in range(1, families + 1):
             assert (reached >= k) == (rhei.tau_k(kill_sets, k) <= d)
 
@@ -89,32 +89,32 @@ def check_dividend():
         for silenced in range(paths + 1):
             for recorded in range(paths + 1):
                 for covered in range(paths + 1):
-                    floor = hndl.capacity(paths, silenced, recorded)
-                    total = hndl.capacity(paths, silenced, min(recorded, covered))
+                    floor = scythe.capacity(paths, silenced, recorded)
+                    total = scythe.capacity(paths, silenced, min(recorded, covered))
                     assert total - floor == max(0, min(recorded, paths - silenced) - covered)
                     cases += 1
     return cases
 
 
 def check_general(kill_sets, rng):
-    families, names = len(kill_sets), hndl.events(kill_sets)
-    tau = hndl.hitting_number(kill_sets)
+    families, names = len(kill_sets), scythe.events(kill_sets)
+    tau = scythe.hitting_number(kill_sets)
     previous = Fraction(0)
     for d in range(len(names) + 1):
-        value, weights = hndl.game_value(kill_sets, d)
+        value, weights = scythe.game_value(kill_sets, d)
         assert sum(weights) == 1 and min(weights) >= 0
-        assert value == max(sum(weights[family] for family in hndl.hit(kill_sets, chosen))
+        assert value == max(sum(weights[family] for family in scythe.hit(kill_sets, chosen))
                             for chosen in subsets_up_to(names, d))
         if value:
-            sets = hndl.maximal_hit_sets(kill_sets, d)
-            optimum, _, mixed = hndl.packing_optimum(sets, families)
+            sets = scythe.maximal_hit_sets(kill_sets, d)
+            optimum, _, mixed = scythe.packing_optimum(sets, families)
             assert min(mixed) >= 0 and sum(mixed) == optimum == 1 / value
             assert all(sum(weight for weight, chosen in zip(mixed, sets) if family in chosen) >= 1
                        for family in range(families))
         assert previous <= value and (value == 1) == (d >= tau)
         previous = value
         for paths in range(1, 4):
-            best = min(hndl.coverage(loads, kill_sets, d) for loads in hndl.allocations(paths, families))
+            best = min(scythe.coverage(loads, kill_sets, d) for loads in scythe.allocations(paths, families))
             assert paths * value <= best <= paths * value + families - 1
     check_leak_lemma(kill_sets, rng)
 
@@ -122,43 +122,43 @@ def check_general(kill_sets, rng):
 def check_costs(kill_sets, rng):
     families = len(kill_sets)
     costs = [rng.randrange(1, 9) for _ in range(families)]
-    tau = hndl.hitting_number(kill_sets)
-    for d in range(len(hndl.events(kill_sets)) + 1):
-        optimum, loads = hndl.cost_per_symbol(costs, kill_sets, d)
+    tau = scythe.hitting_number(kill_sets)
+    for d in range(len(scythe.events(kill_sets)) + 1):
+        optimum, loads = scythe.cost_per_symbol(costs, kill_sets, d)
         if d >= tau:
             assert optimum == math.inf and loads is None
             continue
-        sets = hndl.maximal_hit_sets(kill_sets, d)
+        sets = scythe.maximal_hit_sets(kill_sets, d)
         rows = [{index for index, chosen in enumerate(sets) if family not in chosen} for family in range(families)]
-        _, packing, _ = hndl.packing_optimum(rows, len(sets), bounds=costs)
+        _, packing, _ = scythe.packing_optimum(rows, len(sets), bounds=costs)
         assert min(loads) >= 0 and sum(cost * load for cost, load in zip(costs, loads)) == optimum
         assert all(sum(loads[family] for family in range(families) if family not in chosen) >= 1 for chosen in sets)
         assert min(packing) >= 0 and sum(packing) == optimum
         assert all(sum(packing[index] for index in rows[family]) <= costs[family] for family in range(families))
-        flat, _ = hndl.cost_per_symbol([1] * families, kill_sets, d)
-        assert flat == 1 / (1 - hndl.game_value(kill_sets, d)[0])
+        flat, _ = scythe.cost_per_symbol([1] * families, kill_sets, d)
+        assert flat == 1 / (1 - scythe.game_value(kill_sets, d)[0])
 
 
 def check_universal():
     example = [frozenset([0]), frozenset([1, 2]), frozenset([1, 3]), frozenset([2, 3])]
-    ratio, weights = hndl.universal_weight(example)
+    ratio, weights = scythe.universal_weight(example)
     assert ratio == Fraction(19, 20) and weights == [Fraction(7, 19)] + [Fraction(4, 19)] * 3
-    assert [hndl.game_value(example, d)[0] for d in (1, 2)] == [Fraction(2, 5), Fraction(3, 4)]
+    assert [scythe.game_value(example, d)[0] for d in (1, 2)] == [Fraction(2, 5), Fraction(3, 4)]
     optimal = {}
     for d in (1, 2):
-        table = {loads: hndl.coverage(loads, example, d) for loads in hndl.allocations(20, 4)}
+        table = {loads: scythe.coverage(loads, example, d) for loads in scythe.allocations(20, 4)}
         optimal[d] = {loads for loads, covered in table.items() if covered == min(table.values())}
     assert optimal[1] == {(8, 4, 4, 4)} and optimal[2] == {(5, 5, 5, 5)}
-    assert hndl.universal_weight([set(kills) for _, kills in rhei.PORTFOLIO])[0] == 1
+    assert scythe.universal_weight([set(kills) for _, kills in rhei.PORTFOLIO])[0] == 1
 
 
 def check_hybrid_example():
     hybrids = [{("generic-lattice", "generic-code")}, {("generic-lattice", "isogeny-structure")},
                {("generic-code", "isogeny-structure")}]
     plain = [{"generic-lattice"}, {"generic-code"}, {"isogeny-structure"}]
-    assert [hndl.game_value(hybrids, d)[0] for d in range(4)] == [0, 0, Fraction(1, 3), 1]
-    assert [hndl.game_value(plain, d)[0] for d in range(4)] == [0, Fraction(1, 3), Fraction(2, 3), 1]
-    assert hndl.hitting_number(hybrids) == hndl.hitting_number(plain) == 3
+    assert [scythe.game_value(hybrids, d)[0] for d in range(4)] == [0, 0, Fraction(1, 3), 1]
+    assert [scythe.game_value(plain, d)[0] for d in range(4)] == [0, Fraction(1, 3), Fraction(2, 3), 1]
+    assert scythe.hitting_number(hybrids) == scythe.hitting_number(plain) == 3
 
 
 def check_rhei_rule(kill_sets, rng):
@@ -166,7 +166,7 @@ def check_rhei_rule(kill_sets, rng):
     broken = {family for family in range(families) if rng.random() < 0.3}
     unbroken = [int(family not in broken) for family in range(families)]
     for tau_star in range(1, 4):
-        expected = len(broken) + hndl.coverage(unbroken, kill_sets, tau_star - 1) + 1
+        expected = len(broken) + scythe.coverage(unbroken, kill_sets, tau_star - 1) + 1
         try:
             assert rhei.depth_threshold(kill_sets, broken, (), tau_star) == expected
         except rhei.NoSafeThreshold:
@@ -175,20 +175,20 @@ def check_rhei_rule(kill_sets, rng):
 
 def check_examples():
     portfolio = [set(kills) for _, kills in rhei.PORTFOLIO]
-    assert hndl.hitting_number(portfolio) == 3 and hndl.fractional_hitting_number(portfolio)[0] == 3
-    assert [hndl.game_value(portfolio, d)[0] for d in range(4)] == [0, Fraction(1, 3), Fraction(2, 3), 1]
-    assert [hndl.coverage([1] * 6, portfolio, d) for d in (1, 2)] == [3, 5]
-    best = hndl.best_allocation(6, portfolio, 1)
-    assert [hndl.coverage(best, portfolio, d) for d in (1, 2)] == [2, 4]
+    assert scythe.hitting_number(portfolio) == 3 and scythe.fractional_hitting_number(portfolio)[0] == 3
+    assert [scythe.game_value(portfolio, d)[0] for d in range(4)] == [0, Fraction(1, 3), Fraction(2, 3), 1]
+    assert [scythe.coverage([1] * 6, portfolio, d) for d in (1, 2)] == [3, 5]
+    best = scythe.best_allocation(6, portfolio, 1)
+    assert [scythe.coverage(best, portfolio, d) for d in (1, 2)] == [2, 4]
     disjoint = [{family} for family in range(5)]
-    assert [hndl.game_value(disjoint, d)[0] for d in range(6)] == [Fraction(d, 5) for d in range(6)]
+    assert [scythe.game_value(disjoint, d)[0] for d in range(6)] == [Fraction(d, 5) for d in range(6)]
     triangle = [{0, 1}, {1, 2}, {0, 2}]
-    assert hndl.hitting_number(triangle) == 2
-    assert hndl.fractional_hitting_number(triangle)[0] == Fraction(3, 2)
-    assert [hndl.game_value(triangle, d)[0] for d in range(3)] == [0, Fraction(2, 3), 1]
+    assert scythe.hitting_number(triangle) == 2
+    assert scythe.fractional_hitting_number(triangle)[0] == Fraction(3, 2)
+    assert [scythe.game_value(triangle, d)[0] for d in range(3)] == [0, Fraction(2, 3), 1]
     witness = portfolio + [set()]
-    assert hndl.hitting_number(witness) == math.inf
-    assert hndl.game_value(witness, 3) == (0, [0] * 6 + [1])
+    assert scythe.hitting_number(witness) == math.inf
+    assert scythe.game_value(witness, 3) == (0, [0] * 6 + [1])
     return best
 
 
@@ -201,7 +201,7 @@ if __name__ == "__main__":
             check_rhei_rule(list(kill_sets), rng)
             check_remarks(list(kill_sets), rng)
             check_costs(list(kill_sets), rng)
-            split += hndl.universal_weight(list(kill_sets))[0] < 1
+            split += scythe.universal_weight(list(kill_sets))[0] < 1
             if families <= 3:
                 check_leak_lemma(list(kill_sets), rng)
                 leak_cases += 1

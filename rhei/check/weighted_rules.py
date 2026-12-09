@@ -140,9 +140,9 @@ def check_decoder(weights, every_available_set):
 
 def main():
     started = time.time()
-    hndl_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "hndl")
-    sys.path.insert(0, os.path.abspath(hndl_dir))
-    import hndl
+    scythe_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "scythe")
+    sys.path.insert(0, os.path.abspath(scythe_dir))
+    import scythe
 
     digest = unit_weight_digest()
     assert digest == UNIT_WEIGHT_DIGEST, digest
@@ -158,7 +158,7 @@ def main():
                 rule_cases += check_rule(kill_sets, weights, (1, 2, 3, 4), all_unavailable, hits)
             for weights in weight_vectors(families, 3):
                 for d in range(4):
-                    assert coverage(weights, kill_sets, d) == hndl.coverage(weights, kill_sets, d)
+                    assert coverage(weights, kill_sets, d) == scythe.coverage(weights, kill_sets, d)
                     coverage_cases += 1
             unit_cases += check_unit_weights(kill_sets, (1, 2, 3))
     print(f"(a) weighted rule = brute force: {rule_cases} cases on {configurations_seen} kill-set "
@@ -174,14 +174,14 @@ def main():
     for weights in weight_vectors(6, 2):
         portfolio_cases += check_rule(paper, weights, (1, 2, 3), [()], hits)
         for d in range(4):
-            assert coverage(weights, paper, d) == hndl.coverage(weights, paper, d)
+            assert coverage(weights, paper, d) == scythe.coverage(weights, paper, d)
             coverage_cases += 1
     every_unavailable = list(subsets(range(6)))
     for weights in ([1] * 6, EXAMPLE_WEIGHTS):
         portfolio_cases += check_rule(paper, weights, (1, 2, 3), every_unavailable, hits)
     print(f"    paper and disjoint portfolios: {unit_cases} unit-weight cases in total; paper portfolio "
           f"with every weight vector in {{0,1,2}}^6: {portfolio_cases} cases")
-    print(f"(c) coverage = hndl.coverage ({os.path.relpath(os.path.abspath(hndl_dir))}): "
+    print(f"(c) coverage = scythe.coverage ({os.path.relpath(os.path.abspath(scythe_dir))}): "
           f"{coverage_cases} cases")
 
     decoder_cases = tight = 0
