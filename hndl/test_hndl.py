@@ -48,6 +48,10 @@ def scenario_capacity(rng):
     expect_failure(lambda: hndl.ramp_recover({**everything, 1: (shares[0] + 1) % PRIME}, length, privacy, PRIME))
     expect_failure(lambda: hndl.ramp_split(key, coins, PATHS, 255))
     expect_failure(lambda: hndl.hit(KILL_SETS, "generic-lattice"), TypeError)
+    expect_failure(lambda: hndl.hit(["generic-lattice"], ["generic-lattice"]), TypeError)
+    expect_failure(lambda: hndl.hit([{()}], []))
+    expect_failure(lambda: hndl.coverage([1] * 5, KILL_SETS, 1))
+    expect_failure(lambda: hndl.cost_per_symbol([1] * 5 + [0], KILL_SETS, 1))
     loads = {NAMES[family]: load for family, load in design["loads"].items()}
     print(f"[1] epoch capacity: {PATHS} paths, {SILENCED} silenced, {RECORDED} recorded, depth 2")
     print(f"    loads {loads}")

@@ -4,8 +4,13 @@ from fractions import Fraction
 
 
 def clauses(kills):
-    return [frozenset(clause) if isinstance(clause, (set, frozenset, tuple, list)) else frozenset([clause])
-            for clause in kills]
+    if isinstance(kills, str):
+        raise TypeError("a kill set must be a collection of discoveries or clauses, not a single string")
+    found = [frozenset(clause) if isinstance(clause, (set, frozenset, tuple, list)) else frozenset([clause])
+             for clause in kills]
+    if not all(found):
+        raise ValueError("a clause must name at least one discovery")
+    return found
 
 
 def hit(kill_sets, discoveries):
@@ -21,6 +26,8 @@ def events(kill_sets):
 
 
 def coverage(loads, kill_sets, d):
+    if len(loads) != len(kill_sets):
+        raise ValueError("one load per family is required")
     names = events(kill_sets)
     return max(sum(loads[family] for family in hit(kill_sets, chosen))
                for chosen in itertools.combinations(names, min(d, len(names))))
@@ -63,6 +70,8 @@ def packing_optimum(rows, variables, bounds=None, scales=None):
     slack = len(rows)
     bounds = bounds or [1] * slack
     scales = scales or [1] * slack
+    if len(bounds) != slack or len(scales) != slack or any(bound < 0 for bound in bounds):
+        raise ValueError("one nonnegative bound and one scale per row are required")
     tableau = [[Fraction(scales[i]) * int(j in row) for j in range(variables)]
                + [Fraction(int(i == k)) for k in range(slack)] + [Fraction(bounds[i])]
                for i, row in enumerate(rows)]
@@ -118,6 +127,8 @@ def universal_weight(kill_sets):
 
 def cost_per_symbol(costs, kill_sets, d):
     families = len(kill_sets)
+    if len(costs) != families or any(cost <= 0 for cost in costs):
+        raise ValueError("one positive cost per family is required")
     sets = maximal_hit_sets(kill_sets, d)
     if any(len(chosen) == families for chosen in sets):
         return math.inf, None

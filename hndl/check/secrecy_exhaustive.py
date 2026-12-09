@@ -190,11 +190,45 @@ def tier_schemes(prime, paths, recorded, leak, everlasting, dividend):
     return found
 
 
+def subspaces(dimension, length):
+    for pivots in itertools.combinations(range(length), dimension):
+        free = [[column for column in range(pivot + 1, length) if column not in pivots] for pivot in pivots]
+        for bits in itertools.product(*(itertools.product(range(2), repeat=len(columns)) for columns in free)):
+            basis = []
+            for pivot, columns, values in zip(pivots, free, bits):
+                row = [0] * length
+                row[pivot] = 1
+                for column, value in zip(columns, values):
+                    row[column] = value
+                basis.append(row)
+            yield basis
+
+
+def tier_pairs(paths, width, recorded, leak, everlasting, dividend):
+    total = paths * width
+    units = [[int(j == i) for j in range(total)] for i in range(total)]
+    views = {size: [[units[path * width + k] for path in chosen for k in range(width)]
+                    for chosen in itertools.combinations(range(paths), size)] for size in (leak, recorded)}
+    payers = list(subspaces(dividend, total))
+    found = 0
+    for lasting in subspaces(everlasting, total):
+        for paying in payers:
+            keys = lasting + paying
+            if all(rank(view + keys, 2) == len(view) + len(keys) for view in views[leak]) \
+               and all(rank(view + paying + lasting, 2) == rank(view + paying, 2) + everlasting
+                       for view in views[recorded]):
+                found += 1
+    return found
+
+
 def check_tiers():
     assert tier_schemes(2, 3, 2, 1, 1, 0) > 0 and tier_schemes(3, 3, 2, 1, 1, 0) > 0
     assert tier_schemes(2, 3, 2, 1, 1, 1) == 0 and tier_schemes(3, 3, 2, 1, 1, 1) == 0
     assert tier_schemes(3, 4, 2, 1, 2, 1) == 0 and tier_schemes(3, 4, 2, 1, 1, 2) == 0
     assert tier_schemes(3, 4, 2, 1, 1, 1) > 0 and tier_schemes(3, 4, 2, 1, 2, 0) > 0
+    assert hndl.capacity(3, 0, 2) == 1 and hndl.capacity(3, 0, 1) == 2
+    assert tier_pairs(3, 2, 2, 1, 1, 2) > 0 and tier_pairs(3, 2, 2, 1, 2, 0) > 0 and tier_pairs(3, 2, 2, 1, 0, 4) > 0
+    assert tier_pairs(3, 2, 2, 1, 1, 3) == 0 and tier_pairs(3, 2, 2, 1, 2, 1) == 0
 
 
 def burst_schemes(prime, paths, leak, length):
@@ -270,8 +304,9 @@ if __name__ == "__main__":
     check_burst_converse()
     print("burst converse: with 2 and 3 paths and two epochs no linear scheme exceeds the rate bound")
     check_tiers()
-    print("tiers: with 3 and 4 paths over F_2 and F_3 no linear scheme with one symbol per path "
-          "lies beyond the line of separate sharings")
+    print("tiers: no linear scheme beyond the line of separate sharings (3 and 4 paths with one symbol "
+          "per path over F_2 and F_3; 3 paths with two symbols per path over F_2, all pairs of key "
+          "subspaces); points on the line exist, a mixed one included")
     stream = sum(check_streaming(prime) for prime in (7, 11, 13))
     print(f"streaming generator: {stream} prefixes are MDS and causal")
     print(f"streaming, enumeration: {check_streaming_enumeration()} inputs, keys independent of any 2 recorded")

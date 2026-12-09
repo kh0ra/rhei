@@ -18,6 +18,10 @@ theorem no_dividend_when_all_break (n s r cov : Nat) (all : r ≤ cov) :
     capacity n s (min r cov) = capacity n s r := by
   unfold capacity; omega
 
+theorem recording_irrelevant (n s r cov : Nat) (all_recorded : cov ≤ r) :
+    capacity n s (min r cov) = capacity n s cov := by
+  unfold capacity; omega
+
 theorem used_symbols_safe (n s used leaks : Nat) (room : leaks ≤ n - s - used) (fits : used ≤ n - s) :
     used ≤ capacity n s leaks := by
   unfold capacity; omega
@@ -26,10 +30,14 @@ theorem relations_known (n s used leaks : Nat) (fits : used ≤ n - s) (bounded 
     used - capacity n s leaks = leaks - (n - s - used) := by
   unfold capacity; omega
 
-theorem tight_bound (n s leaks l c : Nat) (positive : 1 ≤ l)
-    (rate : l * (c + 1) ≤ capacity n s leaks) : s + leaks < n := by
-  unfold capacity at rate
+theorem tight_bound (n s leaks l c w : Nat) (positive : 1 ≤ l)
+    (rate : l * (c + 1) ≤ w * capacity n s leaks) : s + leaks < n := by
   have one : 1 ≤ l * (c + 1) := Nat.mul_le_mul positive (Nat.succ_le_succ (Nat.zero_le c))
+  have room : 0 < capacity n s leaks := by
+    cases h : capacity n s leaks with
+    | zero => rw [h, Nat.mul_zero] at rate; omega
+    | succ k => exact Nat.succ_pos k
+  unfold capacity at room
   omega
 
 theorem sum_ge (m : Nat) : ∀ (L : List Nat), (∀ x ∈ L, m ≤ x) → L.length * m ≤ L.sum
@@ -82,6 +90,7 @@ end Hndl
 #print axioms Hndl.everlasting_floor
 #print axioms Hndl.dividend
 #print axioms Hndl.no_dividend_when_all_break
+#print axioms Hndl.recording_irrelevant
 #print axioms Hndl.used_symbols_safe
 #print axioms Hndl.relations_known
 #print axioms Hndl.tight_bound
