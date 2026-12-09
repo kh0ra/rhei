@@ -1,9 +1,9 @@
-# Reference protocol (v0.5.2)
+# Reference protocol (v0.6)
 
 This is research code and is not for production use (it is not constant time and has no side-channel protection).
 
-The paper is `../fluid_layered_key_establishment_v0_5_en.pdf` (Turkish edition
-`../akiskan_katmanli_model_v0_5.pdf`); numbers in the code refer to it. On a real
+The paper is `../fluid_layered_key_establishment_v0_6_en.pdf` (Turkish edition
+`../akiskan_katmanli_model_v0_6.pdf`); numbers in the code refer to it. On a real
 path the prototype signs messages M1 and M2 of the paper: the receiver signs the
 ephemeral public key, the sender signs the ciphertext with the masked share
 (Correction 10 of the paper). A real path costs four one-time signatures per epoch,
@@ -11,13 +11,24 @@ two for each party (one M1 as receiver, one M2 as sender); an ideal path costs t
 A `hashsig.Signer` of height 7 has 128 one-time keys; when a signer is exhausted the
 exchange aborts with the state unchanged.
 
+Since version 0.6 a key block has 96 bytes: 32 (application key), 32 (MAC key) and one
+16-byte confirmation pad for each party. Each party writes its own confirmation value to
+the log and compares the value of its counterpart with what it computes from its own key
+and state (Construction 5.1 of the paper). A check that fails before the confirmation
+aborts the exchange with the state unchanged. A confirmation mismatch does not: each
+party takes the step that its own comparison gives (commit, or the lost-epoch step with
+zero fresh material), the counters advance, and `run_epoch` raises `Abort` with a message
+that names the parties for which the epoch is lost. `read_log` lets a party that did not
+take part in an exchange take the lost-epoch step when the log holds a record for its
+next epoch, and returns an alarm for every record in its own name that it did not write.
+
 | File | Contents |
 |---|---|
 | `fluid_proto.py` | Chain, path and hub channels, MAC, commit rule, log, fork detection, revocation, audit, threshold Shamir, ramp sharing over GF(2^8), binding of paths to families from an allocation |
 | `mlkem.py` | ML-KEM (FIPS 203) 512/768/1024, `hashlib` only; NIST ACVP 240/240 |
 | `oqs_components.py` | liboqs wrapper: FrodoKEM-976-SHAKE, sntrup761, HQC-3, Classic-McEliece-460896 |
 | `hashsig.py` | Lamport + Merkle stateful hash-based signature, `hashlib` only |
-| `test_scenarios.py` | 25 scenario tests |
+| `test_scenarios.py` | 27 scenario tests |
 | `interop_kyberpy.py` | Cross-test of `mlkem.py` against kyber-py |
 
 Copy pairs: `mlkem.py`, `hashsig.py` and `oqs_components.py` are byte-identical copies
@@ -30,10 +41,10 @@ repository root (setup in `../../rhei/README.md`).
 
 | Command (inside `fluid/proto/`) | Expected |
 |---|---|
-| `../../.venv/bin/python test_scenarios.py` | 25 `[PASS]`, liboqs paths real (146 s to 188 s in three runs) |
-| `FLUID_IDEAL=1 python3 test_scenarios.py` | 25 `[PASS]` without liboqs, liboqs families ideal |
+| `../../.venv/bin/python test_scenarios.py` | 27 `[PASS]`, liboqs paths real (279 s in one run, with other jobs on the machine) |
+| `FLUID_IDEAL=1 python3 test_scenarios.py` | 27 `[PASS]` without liboqs, liboqs families ideal |
 | `python3 ../check/ramp_rank.py` | `RAMP CHECKS PASSED` (rank, detection and two-sharing checks of the ramp variant) |
-| `python3 ../check/view_scope.py` | `VIEW SCOPE CHECKS PASSED` (scope of the view, Correction 12 of the paper) |
+| `python3 ../check/view_scope.py` | `VIEW SCOPE CHECKS PASSED` (scope of the view, Correction 12 of the paper; one pad per party and lost epochs, Remark 6.8) |
 | `python3 -I ../check/mlkem_acvp.py ../check/acvp .` | `TOTAL 240/240` (official NIST vectors) |
 | `python3.11 interop_kyberpy.py` (a Python with kyber-py) | 25/25 three times per row |
 
@@ -48,14 +59,16 @@ does not become an ideal channel.
 
 Adversary of the simulation: `recorded_paths`, `broken_families`, `hubs`, `tamper`
 (a malicious hub), `modify` (a bit flip on a path) and `replace_key` (the ephemeral
-public key of a real path is replaced in transit). In the ramp harness
+public key of a real path is replaced in transit). Test hooks flip one bit of the fresh
+material of B: `corrupt_B` (application key), `corrupt_B_pad` (confirmation pad of A)
+and `corrupt_B_future` (last block). In the ramp harness
 (`run_epoch_ramp`) the `tamper` argument modifies shares in the A to B direction only.
 The delivery audit commits to the ciphertext a hub sends on, never to the share
 (Correction 13 of the paper); it does not detect a hub that modifies the share, which
 the tag catches (Correction 18), and `h` encodes every part with a type byte and its
 length (Correction 16).
 
-`run_epoch` returns the whole keys, confirmation pad included, and the fresh material,
+`run_epoch` returns the whole keys, confirmation pads included, and the fresh material,
 because the scenarios compare them. An application would be given only the secret part
 of a key (Definition 4.5 of the paper).
 

@@ -1,9 +1,9 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.5.2)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.6)
 
 RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
 Numbers of definitions, constructions and results refer to the paper of the same version
-(../fluid_layered_key_establishment_v0_5_en.pdf).
+(../fluid_layered_key_establishment_v0_6_en.pdf).
 - Paths bound to an ML-KEM parameter set (mlkem.py, FIPS 203) or to one of
   LIBOQS_FAMILIES (FrodoKEM-976-SHAKE, sntrup761, HQC-3, Classic-McEliece-460896;
   liboqs through oqs_components.py) are real path channels (Construction 8.1).
@@ -42,8 +42,8 @@ if not IDEAL_ONLY:
         ) from missing
 
 # ------------------------------------------------------------------ parameters
-APP, MACK, G = 32, 32, 16          # K = app | mac | confirmation pad G
-ELL = APP + MACK + G               # block length (bytes)
+APP, MACK, G = 32, 32, 16          # K = app | mac | confirmation pad of A | confirmation pad of B
+ELL = APP + MACK + 2 * G           # block length (bytes)
 EK = 32                            # path extension for hub share verification (per hub)
 P127 = (1 << 127) - 1              # field of the one-time polynomial MAC
 
@@ -247,6 +247,10 @@ class PartyState:
         self.R = newR                         # the old state is erased only after confirmation
         self.epoch += 1
 
+    def lose(self):
+        self.R = self.R[:1] + self.R[2:] + [bytes(ELL)] * min(self.c, 1)
+        self.epoch += 1
+
     def step(self, F: bytes):
         c, blk = self.c, [F[t * ELL:(t + 1) * ELL] for t in range(self.c + 1)]
         K = xor(blk[0], self.R[1]) if c >= 1 else blk[0]
@@ -260,18 +264,33 @@ class PartyState:
         return K
 
 def split_key(K, newR=None):
-    """The third item is the confirmation value written to the log.
-    v0.4: C = G xor H(app | mac | new state)[:16]. Because G acts as a one-time pad,
-    C leaks nothing information-theoretically; it catches divergence immediately,
-    in the key and in the next state alike (Correction 6)."""
-    app, mk, g = K[:APP], K[APP:APP + MACK], K[APP + MACK:]
+    """The third item holds the two confirmation values, one per party (Construction 5.1).
+    v0.6: C_P = G_P xor H("confirm" | P | app | mac | new state)[:16]. Each party writes its own
+    value, masked by its own pad, and compares the value of its counterpart with what it computes
+    from its own key and state. Because a pad is used once, a value leaks nothing
+    information-theoretically; it catches divergence immediately, in the key and in the next
+    state alike (Correction 6)."""
+    app, mk = K[:APP], K[APP:APP + MACK]
+    pads = {"A": K[APP + MACK:APP + MACK + G], "B": K[APP + MACK + G:]}
     state = b"".join(newR[1:]) if newR else b""
-    conf = xor(g, h("confirm", app, mk, state)[:16])
+    conf = {party: xor(pad, h("confirm", party, app, mk, state)[:G]) for party, pad in pads.items()}
     return app, mk, conf
 
 # ------------------------------------------------------------------ one epoch
 class Abort(Exception):
     pass
+
+def settle(A, B, side_A, side_B, x):
+    (conf_A, nR_A), (conf_B, nR_B) = side_A, side_B
+    kept = {A.name: conf_B[B.name] == conf_A[B.name], B.name: conf_A[A.name] == conf_B[A.name]}
+    for party, new_state in ((A, nR_A), (B, nR_B)):
+        if kept[party.name]:
+            party.commit(new_state)
+        else:
+            party.lose()
+    if not all(kept.values()):
+        lost = " and ".join(name for name in kept if not kept[name])
+        raise Abort(f"confirmation value mismatch (epoch {x}): epoch lost for {lost}, counters advanced to {x}")
 
 def _adversary_entries(adv, n, m):
     on_paths = adv.recorded_paths | adv.modify | adv.replace_key
@@ -281,7 +300,9 @@ def _adversary_entries(adv, n, m):
 
 def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
               initiator="A", sid=None):
-    """One key exchange. Returns (K_A, K_B). Raises Abort on a verification failure."""
+    """One key exchange. Returns (K_A, K_B, F_A). Raises Abort when a check before the confirmation
+    fails (nothing is written to the log, the state is unchanged) and when a confirmation value does
+    not match (the epoch is lost for the party that saw the mismatch: lost-epoch step, counter advanced)."""
     _adversary_entries(adv, len(paths), len(hubs))
     if initiator in log.revoked or B.name in log.revoked:
         raise Abort(f"revoked identity: {initiator}")
@@ -330,15 +351,16 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     if x in getattr(adv, "corrupt_B_future", set()):   # last block only (forward state)
         pos = A.c * ELL
         F_B = F_B[:pos] + bytes([F_B[pos] ^ 1]) + F_B[pos + 1:]
+    if x in getattr(adv, "corrupt_B_pad", set()):
+        F_B = F_B[:APP + MACK] + bytes([F_B[APP + MACK] ^ 1]) + F_B[APP + MACK + 1:]
     (K_A, nR_A), (K_B, nR_B) = A.compute(F_A), B.compute(F_B)
 
-    # 4) log: evidence block + session identifier; commit rule (v0.3)
-    g_A, g_B = split_key(K_A, nR_A)[2], split_key(K_B, nR_B)[2]
-    log.post(x, initiator, sid, g_A); log.post(x, B.name, sid, g_B)
-    if g_A != g_B:
-        raise Abort(f"confirmation value C mismatch (epoch {x}): state preserved")
-    A.commit(nR_A); B.commit(nR_B)
+    # 4) log: one confirmation value per party + session identifier; commit or lost epoch (v0.6)
+    conf_A, conf_B = split_key(K_A, nR_A)[2], split_key(K_B, nR_B)[2]
+    log.post(x, initiator, sid, conf_A[A.name]); log.post(x, B.name, sid, conf_B[B.name])
     A.sessions.add(sid) if initiator == A.name else None
+    B.sessions.add(sid)
+    settle(A, B, (conf_A, nR_A), (conf_B, nR_B), x)
     return K_A, K_B, F_A
 
 def audit_hub(hub: Hub, epoch, received_wire, p_draw: float, seed: bytes, slash=200):
@@ -351,20 +373,16 @@ def audit_hub(hub: Hub, epoch, received_wire, p_draw: float, seed: bytes, slash=
     return "clean"
 
 def check_fork(log: Log, party: str, my_sessions: set, upto: int):
-    """The party looks for a session it did not take part in, or for a conflicting G."""
+    """The party looks for records in its own name that it did not write."""
+    return [f"epoch {ep}: session {e[2]} I did not take part in"
+            for ep in range(1, upto + 1) for e in log.at(ep) if e[1] == party and e[2] not in my_sessions]
+
+def read_log(party: PartyState, log: Log):
     alarms = []
-    for ep in range(1, upto + 1):
-        entries = log.at(ep)
-        mine = [e for e in entries if e[1] == party]
-        for e in mine:
-            if e[2] not in my_sessions:
-                alarms.append(f"epoch {ep}: session {e[2]} I did not take part in")
-        by_sid = {}
-        for e in entries:
-            by_sid.setdefault(e[2], set()).add(e[3])
-        for sid, gs in by_sid.items():
-            if len(gs) > 1:
-                alarms.append(f"epoch {ep}: conflicting G for session {sid}")
+    while log.at(party.epoch + 1):
+        alarms += [f"epoch {e[0]}: record in my name that I did not write (session {e[2]})"
+                   for e in log.at(party.epoch + 1) if e[1] == party.name and e[2] not in party.sessions]
+        party.lose()
     return alarms
 
 
@@ -423,9 +441,7 @@ def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
         raise Abort("recovered material has the wrong length")
     F_A, F_B = xor(SA, fromB), xor(fromA, SB)
     (K_A, nA), (K_B, nB) = A.compute(F_A), B.compute(F_B)
-    if split_key(K_A, nA)[2] != split_key(K_B, nB)[2]:
-        raise Abort("confirmation value C mismatch")
-    A.commit(nA); B.commit(nB)
+    settle(A, B, (split_key(K_A, nA)[2], nA), (split_key(K_B, nB)[2], nB), A.epoch + 1)
     return K_A, K_B, seen, (SA, SB)
 
 
@@ -509,9 +525,7 @@ def run_epoch_ramp(A, B, N, recover_from, used, drop=frozenset(), leak=frozenset
         raise Abort("recovered material has the wrong length")
     F_A, F_B = xor(SA, fromB), xor(fromA, SB)
     (K_A, nA), (K_B, nB) = A.compute(F_A), B.compute(F_B)
-    if split_key(K_A, nA)[2] != split_key(K_B, nB)[2]:
-        raise Abort("confirmation value C mismatch")
-    A.commit(nA); B.commit(nB)
+    settle(A, B, (split_key(K_A, nA)[2], nA), (split_key(K_B, nB)[2], nB), A.epoch + 1)
     return K_A, K_B, seen, (SA, SB)
 
 def family_of_allocation(families, loads):

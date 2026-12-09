@@ -2,8 +2,8 @@
 
 The algebraic core of the formal model of Fluid Layered Key Establishment.
 Mathlib is **not** needed (no imports, compiles in seconds). Lemma, construction and
-theorem numbers below refer to the paper `../fluid_layered_key_establishment_v0_5_en.pdf`
-(Turkish edition `../akiskan_katmanli_model_v0_5.pdf`).
+theorem numbers below refer to the paper `../fluid_layered_key_establishment_v0_6_en.pdf`
+(Turkish edition `../akiskan_katmanli_model_v0_6.pdf`).
 
 RESEARCH CODE; not for production use.
 
@@ -33,9 +33,9 @@ three root causes:
    says. Ten statements were parenthesised: `xor_cancel`, `xor_inj`, `xor_surj`,
    `bigxor_cons`, `bigxor_append`, `key_inj`, `key_surj`, `decomp_c2_t0`, `decomp_c2_t1`,
    `decomp_c2_t2`.
-2. **The `∃!` notation** is not in core Lean (it comes from Mathlib). The eleventh
+2. **The `exists!` notation** is not in core Lean (it comes from Mathlib). The eleventh
    statement, `key_unique_preimage`, was written out explicitly:
-   `∃ β, (β ^^ q) = z ∧ ∀ β', (β' ^^ q) = z → β' = β`.
+   `exists b, (b ^^ q) = z /\ forall b', (b' ^^ q) = z -> b' = b`.
 3. **Section variables.** Current Lean does not add section hypotheses to a theorem when
    they appear only in its proof. `include hF hd` was added to the Flip section.
 
@@ -72,7 +72,7 @@ elan default stable
 | `key_inj`, `key_surj`, `key_unique_preimage` | Core of L4 (consequence of Theorem 6.1) | from L1 |
 | `decomp_c2_t0/t1/t2` | L2 decomposition, c=2 | `revert` + `decide` |
 | `independence_c2` | L3 independence, an instance | `revert` + `decide` |
-| `example … Kchain Fex …` | the definition reduces to the closed form | `decide` |
+| `example ... Kchain Fex ...` | the definition reduces to the closed form | `decide` |
 | `terms`, `rstate_closed`, `kchain_closed` | L2 in general (any `c`, steady state `c < e`) | induction + `omega` |
 | `flip_terms`, `kchain_flip`, `key_hit`, `key_miss`, `rstate_flip` | L3 and L4 in general | induction + `omega` |
 
