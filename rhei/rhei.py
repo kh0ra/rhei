@@ -121,15 +121,42 @@ PORTFOLIO = [
     (IdealComponent("isogeny"),     {"isogeny-structure"}),
 ]
 
+def hit(kill_sets, discoveries):
+    found = set(discoveries)
+    return {i for i, kills in enumerate(kill_sets) if kills & found}
+
+def residual_depth(kill_sets, broken, k):
+    events = sorted(set().union(*kill_sets))
+    already = set(broken)
+    for size in range(0, len(events) + 1):
+        for D in itertools.combinations(events, size):
+            if len(already | hit(kill_sets, D)) >= k:
+                return size
+    return math.inf
+
 def tau_k(kill_sets, k):
     """Threshold break depth: the size of the smallest discovery set that hits the kill
     sets of at least k families (brute force; for small portfolios)."""
-    events = sorted(set().union(*kill_sets))
-    for size in range(0, len(events) + 1):
-        for D in itertools.combinations(events, size):
-            if sum(1 for K in kill_sets if K & set(D)) >= k:
-                return size
-    return math.inf
+    return residual_depth(kill_sets, (), k)
+
+class NoSafeThreshold(RuntimeError):
+    pass
+
+def depth_threshold(kill_sets, broken, unavailable, tau_star):
+    cap = len(kill_sets) - len(set(unavailable))
+    for k in range(1, cap + 1):
+        if residual_depth(kill_sets, broken, k) >= tau_star:
+            return k
+    raise NoSafeThreshold(
+        f"no usable threshold has residual depth {tau_star}: {len(set(broken))} broken, {cap} usable")
+
+def margin_threshold(n, k_min, mu, broken_count, unavailable_count):
+    cap = n - unavailable_count
+    k = max(k_min, broken_count + mu + 1)
+    if k > cap:
+        raise NoSafeThreshold(
+            f"no usable threshold keeps margin {mu}: {broken_count} broken, {cap} usable")
+    return k
 
 # ------------------------------------------------------------------ Rhei KEM
 @dataclass
@@ -201,6 +228,39 @@ def verify_signal(sig, roots, t):
     good = {j for j, s in sig.get("signatures", [])
             if 0 <= j < len(roots) and hashsig.verify(roots[j], msg, s)}
     return len(good) >= t
+
+GENESIS = sha3(b"rhei-bulletin-genesis")
+
+def bulletin_digest(x, broken, unavailable, previous):
+    return sha3(b"rhei-bulletin", x, tuple(sorted(broken)), tuple(sorted(unavailable)), previous)
+
+def sign_bulletin(authorities, x, broken, unavailable, previous, who=None):
+    digest = bulletin_digest(x, broken, unavailable, previous)
+    signers = who if who is not None else range(authorities.t)
+    return {"x": x, "broken": tuple(sorted(broken)), "unavailable": tuple(sorted(unavailable)),
+            "previous": previous,
+            "signatures": [(j, authorities.signers[j].sign(digest)) for j in signers]}
+
+class BulletinChain:
+    def __init__(self, roots, t):
+        self.roots, self.t = roots, t
+        self.head, self.bulletins = GENESIS, []
+
+    def accept(self, bulletin):
+        digest = bulletin_digest(bulletin["x"], bulletin["broken"], bulletin["unavailable"],
+                                 bulletin["previous"])
+        signers = {j for j, s in bulletin["signatures"]
+                   if 0 <= j < len(self.roots) and hashsig.verify(self.roots[j], digest, s)}
+        if (bulletin["x"] != len(self.bulletins) + 1 or bulletin["previous"] != self.head
+                or len(signers) < self.t):
+            return False
+        self.bulletins.append(bulletin)
+        self.head = digest
+        return True
+
+    def status(self, x):
+        bulletin = self.bulletins[x - 1]
+        return set(bulletin["broken"]), set(bulletin["unavailable"])
 
 # ------------------------------------------------------------------ learned threshold
 @dataclass

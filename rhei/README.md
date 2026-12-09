@@ -9,6 +9,7 @@ RESEARCH CODE; not for production use (not constant time, no side-channel protec
 | `oqs_components.py` | liboqs component wrapper and the deterministic randomness context |
 | `test_rhei.py` | Tests and a 600-epoch simulation |
 | `check/kat_oqs.py` | Checks the liboqs components against the official KAT vectors |
+| `check/threshold_rules.py` | Exhaustive check of the threshold rule theorems on small portfolios |
 | `check/kat/` | Vector digests and their sources (`SOURCES.md`) |
 | `mlkem.py`, `hashsig.py` | Real ML-KEM (FIPS 203) and hash-based signatures |
 
@@ -28,6 +29,7 @@ python3 -m venv .venv
 |---|---|
 | `../.venv/bin/python test_rhei.py` | ALL TESTS PASSED (5 real components, 1 ideal) |
 | `../.venv/bin/python check/kat_oqs.py` | TOTAL 310/310 |
+| `python3 check/threshold_rules.py` | THRESHOLD RULE CHECKS PASSED |
 | `RHEI_IDEAL=1 python3 test_rhei.py` | without liboqs: ALL TESTS PASSED (1 real, 5 ideal) |
 
 Real: ML-KEM-768 (`mlkem.py`), FrodoKEM-976-SHAKE, sntrup761, HQC-3 and

@@ -1,8 +1,10 @@
 """Rhei tests and a 600-epoch simulation: python3 test_rhei.py"""
-import itertools, math, random, secrets, time
+import functools, itertools, math, random, secrets, time
 import rhei
 from rhei import (PORTFOLIO, tau_k, rhei_encaps, rhei_decaps, Authorities,
-                  verify_signal, ThresholdLearner, shamir_recover, xor, shake, sha3)
+                  verify_signal, ThresholdLearner, shamir_recover, xor, shake, sha3,
+                  GENESIS, BulletinChain, NoSafeThreshold, bulletin_digest, depth_threshold,
+                  hit, margin_threshold, residual_depth, sign_bulletin)
 
 comps = [c for c, _ in PORTFOLIO]
 kills = [k for _, k in PORTFOLIO]
@@ -91,86 +93,192 @@ for nb in (3, 4):
     assert ok == (nb >= 4)
 print("  (with k−1 shares Shamir leaves every secret value equally likely; proof in the paper)")
 
-# ---------------------------------------------------------------- 4. authority signals
-section("4. Authority signals: 2-of-3 hash-based signatures")
+# ---------------------------------------------------------------- 4. authority signals and bulletins
+section("4. Authority signals and chained bulletins: 2-of-3 hash-based signatures")
 auth = Authorities(N=3, t=2, height=7)
 good = auth.issue("broken", 0, 150)
 one = auth.issue("broken", 0, 150, who=[0])
 forged = {"type": "failure", "component": 5, "x": 10, "signatures": []}
 tampered = dict(good); tampered["component"] = 3
 res = [verify_signal(s, auth.roots, 2) for s in (good, one, forged, tampered)]
-print(f"  valid: {res[0]} | single signature: {res[1]} | unsigned forgery: {res[2]} | component altered: {res[3]}")
+print(f"  signal  valid: {res[0]} | single signature: {res[1]} | unsigned forgery: {res[2]} | component altered: {res[3]}")
 assert res == [True, False, False, False]
 
-# ---------------------------------------------------------------- 5. simulation
-section("5. 600 epochs: breaks, deprecation, network adversary")
-T = 600
-secret_broken = {1: {names[1]}, 500: {names[2]}}     # families the adversary breaks in secret
-public_events = {150: ("broken", 0), 300: ("unavailable", 4), 420: ("broken", 3)}
+chain = BulletinChain(auth.roots, 2)
+first = sign_bulletin(auth, 1, {0}, set(), GENESIS)
+second = sign_bulletin(auth, 2, {0}, {4}, bulletin_digest(1, {0}, set(), GENESIS))
+lone = sign_bulletin(auth, 1, set(), set(), GENESIS, who=[0])
+unsigned = {"x": 1, "broken": (), "unavailable": (0, 1), "previous": GENESIS, "signatures": []}
+altered = dict(first); altered["broken"] = ()
+accepted = {
+    "single signature": chain.accept(lone),
+    "unsigned forgery": chain.accept(unsigned),
+    "status altered": chain.accept(altered),
+    "epoch skipped": chain.accept(second),
+    "valid epoch 1": chain.accept(first),
+    "replay of epoch 1": chain.accept(first),
+    "valid epoch 2": chain.accept(second),
+}
+print("  bulletin  " + " | ".join(f"{label}: {ok}" for label, ok in accepted.items()))
+assert [label for label, ok in accepted.items() if ok] == ["valid epoch 1", "valid epoch 2"]
+assert chain.status(2) == ({0}, {4})
 
-def run(policy, net_seed, forge, drop_rate, real_crypto=False, k_min=K_MIN):
-    rng = random.Random(net_seed)
-    L = ThresholdLearner(n=n, k_min=k_min, T=T, mu=2)
-    b_set, f_set, true_broken = set(), set(), set()
-    ks, losses, viol, retrans, epoch_ok = [], [], 0, 0, 0
-    sig_cache = {x: auth.issue(t, i, x) for x, (t, i) in public_events.items()} if policy == "rhei" else {}
-    for x in range(1, T + 1):
-        for e, s in secret_broken.items():
-            if x == e: true_broken |= s
-        # signals
-        if x in public_events:
-            t_, i = public_events[x]
-            sig = sig_cache.get(x) or {"type": t_, "component": i, "x": x, "signatures": []}
-            if policy != "rhei" or verify_signal(sig, auth.roots, 2):
-                (b_set if t_ == "broken" else f_set).add(i)
-                if t_ == "broken": true_broken.add(names[i])
-        # network adversary: fake failure claims + drops
-        fake_f = forge if policy != "rhei" else 0                # rhei rejects unsigned claims
-        dropped = sum(rng.random() < drop_rate for _ in range(n))
-        f_seen = len(f_set) + fake_f + (dropped if policy == "naive-net" else 0)
-        coin = sha3(b"beacon", x)
-        try:
-            k = L.choose(coin, min(f_seen, n))
-        except RuntimeError:
-            k = k_min
-        ks.append(k)
-        if len(true_broken) >= k: viol += 1
-        retrans += dropped                                        # rhei: transport error = retransmit
-        if real_crypto and x % 10 == 0:
-            K1, ct = rhei_encaps(comps, pks, x, k)
-            if rhei_decaps(comps, sks, ct, unavailable=frozenset(f_set)) == K1:
-                epoch_ok += 1
-        losses.append({kk: L.loss(kk, len(b_set), len(f_set)) for kk in L.ks})
-        L.update(len(b_set), min(f_seen, n))
-    return ks, losses, viol, retrans, epoch_ok
+# ---------------------------------------------------------------- 5. threshold rules
+section("5. Threshold rules: residual depth versus the flat margin")
+TAU_STAR = TAU_TARGET
+MU = TAU_STAR - 1
+assert depth_threshold(kills, set(), set(), TAU_STAR) == K_MIN == margin_threshold(n, K_MIN, MU, 0, 0)
+mceliece = {names.index("Classic-McEliece-460896")}
+k_depth = depth_threshold(kills, mceliece, set(), TAU_STAR)
+k_flat = margin_threshold(n, K_MIN, MU, len(mceliece), 0)
+after_lattice = mceliece | hit(kills, {"generic-lattice"})
+print(f"  nothing broken: both rules choose k={K_MIN}")
+print(f"  McEliece announced broken: depth rule k={k_depth}, flat margin k={k_flat}; one further "
+      f"discovery (generic lattice) breaks {len(after_lattice)} families in total")
+assert (k_depth, k_flat) == (5, 4) and residual_depth(kills, mceliece, k_flat) == 1
+assert k_flat <= len(after_lattice) < k_depth
+try:
+    depth_threshold(kills, {0, 3}, {4, 5}, TAU_STAR)
+    raise AssertionError("started without the required depth")
+except NoSafeThreshold as alarm:
+    print(f"  two broken, two unavailable: epoch refused ({alarm})")
+
+# ---------------------------------------------------------------- 6. simulation
+section("6. 600 epochs: discoveries, deprecation, network adversary")
+T = 600
+PUBLIC_DISCOVERIES = {150: "module/cyclic-structure", 420: "quasi-cyclic-code"}
+DEPRECATIONS = {300: names.index("Classic-McEliece-460896")}
+SECRET_PAPER = {1: "quasi-cyclic-code", 500: "NTRU-Prime-structure"}
+SECRET_LATTICE = {1: "quasi-cyclic-code", 425: "generic-lattice"}
+
+def public_status(x):
+    discoveries = {d for e, d in PUBLIC_DISCOVERIES.items() if e <= x}
+    return hit(kills, discoveries), {i for e, i in DEPRECATIONS.items() if e <= x}
+
+def truly_broken(secret, x):
+    public = {d for e, d in PUBLIC_DISCOVERIES.items() if e <= x}
+    return hit(kills, public | {d for e, d in secret.items() if e <= x})
+
+@functools.lru_cache(maxsize=None)
+def cached_depth_threshold(broken, unavailable):
+    return depth_threshold(kills, broken, unavailable, TAU_STAR)
 
 t0 = time.time()
-ks_A, losses, viol_A, retr, ok_A = run("rhei", 1, forge=0, drop_rate=0.0, real_crypto=True)
-ks_B, _, viol_B, _, _ = run("rhei", 2, forge=0, drop_rate=0.5)
-ks_C, _, viol_C, _, _ = run("rhei", 3, forge=0, drop_rate=0.9)
-print(f"  Rhei under three network adversaries (drop rate 0%/50%/90%): threshold sequences equal: "
-      f"{ks_A == ks_B == ks_C}")
-assert ks_A == ks_B == ks_C
+board = Authorities(N=3, t=2, height=10)
+bulletins, previous = [], GENESIS
+for x in range(1, T + 1):
+    broken, unavailable = public_status(x)
+    bulletins.append(sign_bulletin(board, x, broken, unavailable, previous))
+    previous = bulletin_digest(x, broken, unavailable, previous)
+signals = {150: board.issue("broken", 0, 150), 300: board.issue("unavailable", 4, 300),
+           420: board.issue("broken", 3, 420)}
 
-ks_N, _, viol_N, _, _ = run("naive", 4, forge=2, drop_rate=0.0)
-ks_Z, _, viol_Z, _, _ = run("naive", 5, forge=5, drop_rate=0.0, k_min=1)
-def seg(ks, a, b): return sorted(set(ks[a - 1:b]))
-print(f"  {'policy':42s} {'k (1-149)':10s} {'k (420-499)':12s} {'k (500-600)':12s} secrecy violations")
-for lbl, ks, v in [("Rhei (signed signals only, floor 4)", ks_A, viol_A),
-                   ("Naive (believes unsigned claims, floor 4)", ks_N, viol_N),
-                   ("Naive, no floor (k_min=1)", ks_Z, viol_Z)]:
-    print(f"  {lbl:42s} {str(seg(ks,1,149)):10s} {str(seg(ks,420,499)):12s} {str(seg(ks,500,600)):12s} {v} epochs")
-assert viol_A == 0 and viol_N > 0 and viol_Z > viol_N
+def run(policy, secret, seed=0, withhold=0.0, drop=0.0, replay=False, suppressed=(), real_crypto=False):
+    rng = random.Random(seed)
+    chain = BulletinChain(board.roots, 2)
+    learner = ThresholdLearner(n=n, k_min=K_MIN, T=T, mu=2)
+    heard_broken, heard_unavailable = set(), set()
+    out = {"ks": {}, "violations": 0, "stalled": 0, "refused": 0, "real_ok": 0, "replays": 0,
+           "retransmissions": 0, "loss": 0.0}
+    for x in range(1, T + 1):
+        out["retransmissions"] += sum(rng.random() < drop for _ in range(n))
+        if policy in ("rhei", "flat1", "flat3", "hedge"):
+            if replay and chain.bulletins and rng.random() < 0.2:
+                out["replays"] += 1
+                assert not chain.accept(rng.choice(chain.bulletins))
+            if rng.random() >= withhold:
+                while len(chain.bulletins) < x:
+                    y = len(chain.bulletins) + 1
+                    assert chain.accept(bulletins[y - 1])
+                    if y < x:
+                        b_y, f_y = chain.status(y)
+                        learner.update(len(b_y), len(f_y))
+            if len(chain.bulletins) < x:
+                out["stalled"] += 1
+                continue
+            broken, unavailable = chain.status(x)
+            try:
+                if policy == "rhei":
+                    k = cached_depth_threshold(frozenset(broken), frozenset(unavailable))
+                elif policy == "hedge":
+                    k = learner.choose(sha3(b"beacon", x), len(unavailable))
+                else:
+                    k = margin_threshold(n, K_MIN, int(policy[4:]), len(broken), len(unavailable))
+            except NoSafeThreshold:
+                out["refused"] += 1
+                continue
+            finally:
+                learner.update(len(broken), len(unavailable))
+        elif policy == "naive":
+            broken, unavailable = public_status(x)
+            claimed = max(len(unavailable), n - K_MIN)
+            k = learner.choose(sha3(b"beacon", x), claimed)
+            learner.update(len(broken), claimed)
+        else:
+            signal = signals.get(x)
+            if signal and x not in suppressed and verify_signal(signal, board.roots, 2):
+                (heard_broken if signal["type"] == "broken" else heard_unavailable).add(signal["component"])
+            broken, unavailable = set(heard_broken), set(heard_unavailable)
+            k = cached_depth_threshold(frozenset(broken), frozenset(unavailable))
+        out["ks"][x] = k
+        out["violations"] += len(truly_broken(secret, x)) >= k
+        out["loss"] += learner.loss(k, *map(len, public_status(x)))
+        if real_crypto and x % 10 == 0:
+            key, ct = rhei_encaps(comps, pks, x, k)
+            out["real_ok"] += rhei_decaps(comps, sks, ct, unavailable=frozenset(unavailable)) == key
+    return out
 
-# regret
+reference = run("rhei", SECRET_PAPER, real_crypto=True)
+assert reference["stalled"] == 0 and reference["violations"] == 0 and reference["real_ok"] == T // 10
+for policy in ("rhei", "hedge"):
+    calm = run(policy, SECRET_PAPER)
+    attacked = [run(policy, SECRET_PAPER, seed=s, withhold=w, drop=d, replay=True)
+                for s, w, d in ((1, 0.1, 0.5), (2, 0.3, 0.9), (3, 0.6, 0.9))]
+    for result in attacked:
+        assert result["stalled"] > 0 and result["replays"] > 0
+        assert all(k == calm["ks"][x] for x, k in result["ks"].items())
+    print(f"  {policy}: under three network adversaries every started epoch uses the reference threshold; "
+          f"stalled epochs {[r['stalled'] for r in attacked]}, replayed bulletins rejected "
+          f"{sum(r['replays'] for r in attacked)}/{sum(r['replays'] for r in attacked)}")
+assert all(r["violations"] == 0 for r in [run("rhei", SECRET_PAPER, seed=4, withhold=0.5)])
+
+def seg(ks, a, b): return sorted({ks[x] for x in range(a, b + 1) if x in ks})
+rows = [("Rhei v0.2: depth rule, fresh bulletins", "rhei", {}),
+        ("flat margin rule (mu=1), fresh bulletins", "flat1", {}),
+        ("flat margin rule (mu=3), fresh bulletins", "flat3", {}),
+        ("Hedge (v0.1 learner), fresh bulletins", "hedge", {}),
+        ("v0.1 learner believing unsigned claims", "naive", {}),
+        ("depth rule, signals without freshness", "unfresh", {"suppressed": (420,)})]
+results = {}
+for label, secret in (("each discovery breaks one family", SECRET_PAPER),
+                      ("one discovery breaks three families", SECRET_LATTICE)):
+    print(f"  scenario: {label}")
+    print(f"    {'policy':42s} {'k (1-149)':10s} {'k (150-419)':12s} {'k (420-600)':12s} "
+          f"{'violations':11s} refused")
+    for name, policy, options in rows:
+        result = results[(label, policy)] = run(policy, secret, **options)
+        ks = result["ks"]
+        print(f"    {name:42s} {str(seg(ks, 1, 149)):10s} {str(seg(ks, 150, 419)):12s} "
+              f"{str(seg(ks, 420, 600)):12s} {result['violations']:<11d} {result['refused']}")
+single, burst = "each discovery breaks one family", "one discovery breaks three families"
+assert all(results[(single, policy)]["violations"] == 0 for _, policy, _ in rows)
+for scenario in (single, burst):
+    assert (results[(scenario, "rhei")]["violations"], results[(scenario, "rhei")]["refused"]) == (0, 0)
+    assert (results[(scenario, "flat3")]["violations"], results[(scenario, "flat3")]["refused"]) == (0, T - 419)
+assert results[(burst, "flat1")]["violations"] == T - 424
+assert results[(burst, "naive")]["violations"] == T - 424
+assert results[(burst, "unfresh")]["violations"] == T - 424
+assert 0 < results[(burst, "hedge")]["violations"] < T - 424
+
 m = len(range(K_MIN, n + 1))
-alg = sum(l[k] if k in l else 1.0 for l, k in zip(losses, ks_A))
-best_k = min(range(K_MIN, n + 1), key=lambda kk: sum(l[kk] for l in losses))
-best = sum(l[best_k] for l in losses)
 bound = math.sqrt(T * math.log(m) / 2)
-print(f"  regret: Rhei loss {alg:.1f}, best fixed k={best_k} loss {best:.1f}, "
-      f"gap {alg - best:.1f} ≤ Hedge bound √(T·ln m/2) = {bound:.1f}")
-print(f"  epochs run with real cryptography: {ok_A}/{T // 10} succeeded "
+hedge = ThresholdLearner(n=n, k_min=K_MIN, T=T, mu=2)
+hedge_loss = results[(single, "hedge")]["loss"]
+rule_loss = sum(hedge.loss(margin_threshold(n, K_MIN, hedge.mu, len(b), len(f)), len(b), len(f))
+                for b, f in map(public_status, range(1, T + 1)))
+print(f"  v0.1 loss (mu={hedge.mu}) over {T} epochs: Hedge {hedge_loss:.1f}, margin rule with the same mu "
+      f"{rule_loss:.1f}; Hedge bound √(T·ln m/2) = {bound:.1f}")
+print(f"  epochs run with real cryptography: {reference['real_ok']}/{T // 10} succeeded "
       f"({real_count} real components), time {time.time() - t0:.1f} s")
-assert alg - best <= bound + 1e-9 and ok_A == T // 10
+assert rule_loss == 0 and 0 < hedge_loss <= bound
 print("\nALL TESTS PASSED")
