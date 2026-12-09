@@ -2,7 +2,10 @@ use std::path::PathBuf;
 
 use rhei_kem::encoding::{Item, shake};
 use rhei_kem::oqs::{COMPONENTS, Component, SecretKey, liboqs_version};
-use rhei_kem::{Part, cca_decaps, cca_encaps, cca_encrypt, decaps, encaps};
+use rhei_kem::{
+    Part, WeightedPart, cca_decaps, cca_decaps_weighted, cca_encaps, cca_encrypt,
+    cca_encrypt_weighted, decaps, decaps_weighted, encaps, encaps_weighted,
+};
 use serde_json::{Value, json};
 
 const FULL: &[usize] = &[0, 1, 2, 3, 4];
@@ -13,11 +16,25 @@ const PARAMETERS: [(u64, usize, &[usize], &[usize]); 5] = [
     (11, 3, FULL, &[1, 4]),
     (12, 2, &[3, 0, 2], &[0]),
 ];
+const WEIGHTED: [(u64, usize, &[usize], &[usize]); 4] = [
+    (20, 3, &[1, 1, 0, 1, 1], &[]),
+    (21, 3, &[1, 1, 0, 1, 1], &[1]),
+    (22, 4, &[2, 1, 1, 0, 1], &[]),
+    (23, 4, &[2, 1, 1, 0, 1], &[2]),
+];
+const FIRST_POINTS: (u64, usize, &[usize], &[usize]) = (130, 3, &[2, 2, 0, 0, 1], &[4]);
 
 fn parts_json(parts: &[Part]) -> Value {
     parts
         .iter()
         .map(|part| json!([hex::encode(&part.c), hex::encode(part.body)]))
+        .collect()
+}
+
+fn weighted_parts_json(parts: &[WeightedPart]) -> Value {
+    parts
+        .iter()
+        .map(|part| json!([hex::encode(&part.c), hex::encode(&part.body)]))
         .collect()
 }
 
@@ -88,6 +105,39 @@ fn main() {
     assert_eq!(decaps(&portfolio, &sks, &ct, &[], None).as_ref(), Ok(&key));
     cases.push(json!({"variant": "cpa", "x": 120, "k": 4, "components": FULL, "unavailable": [],
         "parts": parts_json(&ct.parts), "tag": hex::encode(ct.tag), "key": hex::encode(key.as_bytes())}));
+    for (x, k, weights, unavailable) in WEIGHTED {
+        let m = message(x);
+        let (key, ct) = cca_encrypt_weighted(&portfolio, &pks, x, k, &m, weights).unwrap();
+        assert_eq!(
+            cca_decaps_weighted(&portfolio, &pks, &sks, &ct, unavailable, None, weights).as_ref(),
+            Ok(&key)
+        );
+        cases.push(json!({"variant": "cca", "x": x, "k": k, "weights": weights, "components": FULL,
+            "unavailable": unavailable, "m": hex::encode(m), "parts": weighted_parts_json(&ct.parts),
+            "check": hex::encode(ct.check), "key": hex::encode(key.as_bytes())}));
+        let (key, ct) = encaps_weighted(&portfolio, &pks, x + 100, k, weights).unwrap();
+        assert_eq!(
+            decaps_weighted(&portfolio, &sks, &ct, unavailable, None, weights).as_ref(),
+            Ok(&key)
+        );
+        cases.push(
+            json!({"variant": "cpa", "x": x + 100, "k": k, "weights": weights, "components": FULL,
+            "unavailable": unavailable, "parts": weighted_parts_json(&ct.parts),
+            "tag": hex::encode(ct.tag), "key": hex::encode(key.as_bytes())}),
+        );
+    }
+    let (x, k, weights, unavailable) = FIRST_POINTS;
+    let (key, mut ct) = encaps_weighted(&portfolio, &pks, x, k, weights).unwrap();
+    ct.parts[1].body[32] ^= 0xff;
+    assert_eq!(
+        decaps_weighted(&portfolio, &sks, &ct, unavailable, None, weights).as_ref(),
+        Ok(&key)
+    );
+    cases.push(
+        json!({"variant": "cpa", "x": x, "k": k, "weights": weights, "components": FULL,
+        "unavailable": unavailable, "parts": weighted_parts_json(&ct.parts),
+        "tag": hex::encode(ct.tag), "key": hex::encode(key.as_bytes())}),
+    );
     let data = json!({
         "generator": "rust/rhei-kem/examples/interop.rs",
         "liboqs": liboqs_version(),

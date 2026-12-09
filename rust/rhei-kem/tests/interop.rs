@@ -3,12 +3,19 @@ use std::sync::OnceLock;
 use rhei_kem::encoding::{Item, ShakeStream, encode, sha3, shake};
 use rhei_kem::oqs::{Component, SecretKey};
 use rhei_kem::shamir::{Share, recover, split};
-use rhei_kem::{CcaCiphertext, Ciphertext, Part, cca_decaps, cca_encrypt, decaps};
+use rhei_kem::{
+    CcaCiphertext, Ciphertext, Part, WeightedCcaCiphertext, WeightedCiphertext, WeightedPart,
+    cca_decaps, cca_decaps_weighted, cca_encrypt, cca_encrypt_weighted, decaps, decaps_weighted,
+};
 use serde_json::Value;
 
 const VECTORS: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/vectors/python_vectors.json"
+);
+const WEIGHTED_VECTORS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/vectors/python_weighted_vectors.json"
 );
 
 struct Vectors {
@@ -18,27 +25,34 @@ struct Vectors {
     sks: Vec<SecretKey>,
 }
 
+fn load(path: &str) -> Vectors {
+    let data: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let components = data["components"].as_array().unwrap();
+    let names = components
+        .iter()
+        .map(|c| c["name"].as_str().unwrap().to_owned())
+        .collect();
+    let pks = components.iter().map(|c| bytes(&c["public_key"])).collect();
+    let sks = components
+        .iter()
+        .map(|c| SecretKey::new(bytes(&c["secret_key"])))
+        .collect();
+    Vectors {
+        data,
+        names,
+        pks,
+        sks,
+    }
+}
+
 fn vectors() -> &'static Vectors {
     static LOADED: OnceLock<Vectors> = OnceLock::new();
-    LOADED.get_or_init(|| {
-        let data: Value = serde_json::from_str(&std::fs::read_to_string(VECTORS).unwrap()).unwrap();
-        let components = data["components"].as_array().unwrap();
-        let names = components
-            .iter()
-            .map(|c| c["name"].as_str().unwrap().to_owned())
-            .collect();
-        let pks = components.iter().map(|c| bytes(&c["public_key"])).collect();
-        let sks = components
-            .iter()
-            .map(|c| SecretKey::new(bytes(&c["secret_key"])))
-            .collect();
-        Vectors {
-            data,
-            names,
-            pks,
-            sks,
-        }
-    })
+    LOADED.get_or_init(|| load(VECTORS))
+}
+
+fn weighted_vectors() -> &'static Vectors {
+    static LOADED: OnceLock<Vectors> = OnceLock::new();
+    LOADED.get_or_init(|| load(WEIGHTED_VECTORS))
 }
 
 fn bytes(value: &Value) -> Vec<u8> {
@@ -70,13 +84,29 @@ fn parts(value: &Value) -> Vec<Part> {
         .collect()
 }
 
-fn cases(variant: &str) -> Vec<&'static Value> {
-    vectors().data["cases"]
+fn weighted_parts(value: &Value) -> Vec<WeightedPart> {
+    value
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pair| WeightedPart {
+            c: bytes(&pair[0]),
+            body: bytes(&pair[1]),
+        })
+        .collect()
+}
+
+fn cases_of(v: &'static Vectors, variant: &str) -> Vec<&'static Value> {
+    v.data["cases"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|case| case["variant"] == variant)
         .collect()
+}
+
+fn cases(variant: &str) -> Vec<&'static Value> {
+    cases_of(vectors(), variant)
 }
 
 struct Selection {
@@ -86,8 +116,7 @@ struct Selection {
     unavailable: Vec<usize>,
 }
 
-fn select(case: &Value) -> Selection {
-    let v = vectors();
+fn select_from(v: &'static Vectors, case: &Value) -> Selection {
     let order = indices(&case["components"]);
     Selection {
         comps: order
@@ -98,6 +127,10 @@ fn select(case: &Value) -> Selection {
         sks: order.iter().map(|&i| v.sks[i].clone()).collect(),
         unavailable: indices(&case["unavailable"]),
     }
+}
+
+fn select(case: &Value) -> Selection {
+    select_from(vectors(), case)
 }
 
 enum Owned {
@@ -225,6 +258,72 @@ fn python_cpa_ciphertexts_decapsulate() {
             tag: array(&case["tag"]),
         };
         let key = decaps(&s.comps, &s.sks, &ct, &s.unavailable, Some((x, k))).unwrap();
+        assert_eq!(key.as_bytes().to_vec(), bytes(&case["key"]), "x={x}");
+    }
+}
+
+#[test]
+fn python_weighted_ciphertexts_decapsulate_and_cca_is_recreated_byte_for_byte() {
+    let v = weighted_vectors();
+    assert_eq!(v.data["liboqs"], "0.16.0");
+    assert_eq!(v.names, rhei_kem::oqs::COMPONENTS);
+    let (cca, cpa) = (cases_of(v, "cca"), cases_of(v, "cpa"));
+    assert_eq!((cca.len(), cpa.len()), (4, 5));
+    for case in cca {
+        let s = select_from(v, case);
+        let weights = indices(&case["weights"]);
+        assert!(weights.iter().any(|&weight| weight != 1));
+        let (x, k) = (
+            case["x"].as_u64().unwrap(),
+            case["k"].as_u64().unwrap() as usize,
+        );
+        let ct = WeightedCcaCiphertext {
+            x,
+            k,
+            parts: weighted_parts(&case["parts"]),
+            check: array(&case["check"]),
+        };
+        let policy = Some((x, k));
+        let key = cca_decaps_weighted(
+            &s.comps,
+            &s.pks,
+            &s.sks,
+            &ct,
+            &s.unavailable,
+            policy,
+            &weights,
+        )
+        .unwrap();
+        assert_eq!(key.as_bytes().to_vec(), bytes(&case["key"]), "x={x}");
+        let m = array(&case["m"]);
+        let (again_key, again) =
+            cca_encrypt_weighted(&s.comps, &s.pks, x, k, &m, &weights).unwrap();
+        assert_eq!(again, ct, "x={x}");
+        assert_eq!(again_key, key, "x={x}");
+    }
+    for case in cpa {
+        let s = select_from(v, case);
+        let weights = indices(&case["weights"]);
+        assert!(weights.iter().any(|&weight| weight != 1));
+        let (x, k) = (
+            case["x"].as_u64().unwrap(),
+            case["k"].as_u64().unwrap() as usize,
+        );
+        let ct = WeightedCiphertext {
+            x,
+            k,
+            parts: weighted_parts(&case["parts"]),
+            tag: array(&case["tag"]),
+        };
+        let key = decaps_weighted(
+            &s.comps,
+            &s.sks,
+            &ct,
+            &s.unavailable,
+            Some((x, k)),
+            &weights,
+        )
+        .unwrap();
         assert_eq!(key.as_bytes().to_vec(), bytes(&case["key"]), "x={x}");
     }
 }

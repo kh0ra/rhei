@@ -10,6 +10,7 @@ import rhei
 
 COMPONENTS = [comp for comp, _ in rhei.PORTFOLIO if comp.real]
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / "tests" / "vectors" / "python_vectors.json"
+WEIGHTED_OUTPUT = DEFAULT_OUTPUT.with_name("python_weighted_vectors.json")
 FULL = [0, 1, 2, 3, 4]
 PARAMETERS = [
     (8, 3, FULL, []),
@@ -18,6 +19,13 @@ PARAMETERS = [
     (11, 3, FULL, [1, 4]),
     (12, 2, [3, 0, 2], [0]),
 ]
+WEIGHTED_PARAMETERS = [
+    (20, 3, [1, 1, 0, 1, 1], []),
+    (21, 3, [1, 1, 0, 1, 1], [1]),
+    (22, 4, [2, 1, 1, 0, 1], []),
+    (23, 4, [2, 1, 1, 0, 1], [2]),
+]
+FIRST_POINTS = (130, 3, [2, 2, 0, 0, 1], [4])
 HASH_INPUTS = [
     [b"rhei-share", 1, 11, 4, 6, bytes(32)],
     [b"rhei-share", 11, 1, 4, 6, bytes(32)],
@@ -70,59 +78,84 @@ def byte_parts(parts):
     return [(bytes.fromhex(c), bytes.fromhex(body)) for c, body in parts]
 
 
-def cca_case(keys, x, k, order, unavailable):
+def with_weights(case, weights):
+    return case if weights is None else {**case, "weights": weights}
+
+
+def cca_case(keys, x, k, order, unavailable, weights=None):
     comps, pks, sks = selection(keys, order)
     m = secrets.token_bytes(32)
-    ct = rhei.rhei_cca_encrypt(comps, pks, x, k, m)
-    key = rhei._cca_key(rhei._cca_context(comps, pks, x, k), m, ct)
-    assert rhei.rhei_cca_decaps(comps, pks, sks, ct, unavailable=frozenset(unavailable)) == key
-    return {"variant": "cca", "x": x, "k": k, "components": order, "unavailable": unavailable,
-            "m": m.hex(), "parts": hex_parts(ct.parts), "check": ct.check.hex(), "key": key.hex()}
+    ct = rhei.rhei_cca_encrypt(comps, pks, x, k, m, weights)
+    key = rhei._cca_key(rhei._cca_context(comps, pks, x, k, weights), m, ct)
+    assert rhei.rhei_cca_decaps(comps, pks, sks, ct, unavailable=frozenset(unavailable), weights=weights) == key
+    return with_weights({"variant": "cca", "x": x, "k": k, "components": order, "unavailable": unavailable,
+                         "m": m.hex(), "parts": hex_parts(ct.parts), "check": ct.check.hex(), "key": key.hex()},
+                        weights)
 
 
-def cpa_case(keys, x, k, order, unavailable, corrupt=None):
+def cpa_case(keys, x, k, order, unavailable, corrupt=None, weights=None):
     comps, pks, sks = selection(keys, order)
-    key, ct = rhei.rhei_encaps(comps, pks, x, k)
+    key, ct = rhei.rhei_encaps(comps, pks, x, k, weights)
     if corrupt is not None:
-        c, body = ct.parts[corrupt]
-        ct.parts[corrupt] = (c, bytes([body[0] ^ 0xFF]) + body[1:])
-    assert rhei.rhei_decaps(comps, sks, ct, unavailable=frozenset(unavailable)) == key
-    return {"variant": "cpa", "x": x, "k": k, "components": order, "unavailable": unavailable,
-            "parts": hex_parts(ct.parts), "tag": ct.tag.hex(), "key": key.hex()}
+        part, at = corrupt
+        c, body = ct.parts[part]
+        ct.parts[part] = (c, body[:at] + bytes([body[at] ^ 0xFF]) + body[at + 1:])
+    assert rhei.rhei_decaps(comps, sks, ct, unavailable=frozenset(unavailable), weights=weights) == key
+    return with_weights({"variant": "cpa", "x": x, "k": k, "components": order, "unavailable": unavailable,
+                         "parts": hex_parts(ct.parts), "tag": ct.tag.hex(), "key": key.hex()}, weights)
 
 
-def generate(path):
+def unit_cases(keys):
+    cases = [cca_case(keys, *parameters) for parameters in PARAMETERS]
+    cases += [cpa_case(keys, x + 100, k, order, unavailable) for x, k, order, unavailable in PARAMETERS]
+    cases.append(cpa_case(keys, 120, 4, FULL, [], corrupt=(2, 0)))
+    return cases
+
+
+def weighted_cases(keys):
+    cases = [cca_case(keys, x, k, FULL, unavailable, weights=weights)
+             for x, k, weights, unavailable in WEIGHTED_PARAMETERS]
+    cases += [cpa_case(keys, x + 100, k, FULL, unavailable, weights=weights)
+              for x, k, weights, unavailable in WEIGHTED_PARAMETERS]
+    x, k, weights, unavailable = FIRST_POINTS
+    cases.append(cpa_case(keys, x, k, FULL, unavailable, corrupt=(1, 32), weights=weights))
+    return cases
+
+
+def generate(path, weighted):
     assert [comp.name for comp in COMPONENTS] == [
         "ML-KEM-768", "FrodoKEM-976-SHAKE", "sntrup761", "HQC-3", "Classic-McEliece-460896"]
     keys = [comp.keygen() for comp in COMPONENTS]
-    cases = [cca_case(keys, *parameters) for parameters in PARAMETERS]
-    cases += [cpa_case(keys, x + 100, k, order, unavailable) for x, k, order, unavailable in PARAMETERS]
-    cases.append(cpa_case(keys, 120, 4, FULL, [], corrupt=2))
     data = {
         "generator": "rust/rhei-kem/tools/vectors.py",
         "liboqs": oqs_components.LIBOQS_VERSION,
         "components": [{"name": comp.name, "public_key": pk.hex(), "secret_key": sk.hex()}
                        for comp, (pk, sk) in zip(COMPONENTS, keys)],
-        "hashes": [hash_vector(items) for items in HASH_INPUTS],
-        "shamir": shamir_vector(),
-        "cases": cases,
     }
+    if weighted:
+        data["cases"] = weighted_cases(keys)
+    else:
+        data["hashes"] = [hash_vector(items) for items in HASH_INPUTS]
+        data["shamir"] = shamir_vector()
+        data["cases"] = unit_cases(keys)
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(data, indent=1) + "\n")
-    print(f"wrote {len(cases)} cases to {path}")
+    print(f"wrote {len(data['cases'])} cases to {path}")
 
 
 def open_case(case, keys):
     comps, pks, sks = selection(keys, case["components"])
     parts = byte_parts(case["parts"])
     unavailable = frozenset(case["unavailable"])
+    weights = case.get("weights")
     if case["variant"] == "cca":
         ct = rhei.RheiCcaCiphertext(case["x"], case["k"], parts, bytes.fromhex(case["check"]))
-        key = rhei.rhei_cca_decaps(comps, pks, sks, ct, unavailable=unavailable)
-        recreated = "m" in case and rhei.rhei_cca_encrypt(comps, pks, case["x"], case["k"], bytes.fromhex(case["m"])) == ct
+        key = rhei.rhei_cca_decaps(comps, pks, sks, ct, unavailable=unavailable, weights=weights)
+        recreated = "m" in case and rhei.rhei_cca_encrypt(
+            comps, pks, case["x"], case["k"], bytes.fromhex(case["m"]), weights) == ct
         return key, recreated
     ct = rhei.RheiCiphertext(case["x"], case["k"], parts, bytes.fromhex(case["tag"]))
-    return rhei.rhei_decaps(comps, sks, ct, unavailable=unavailable), False
+    return rhei.rhei_decaps(comps, sks, ct, unavailable=unavailable, weights=weights), False
 
 
 def check(path):
@@ -140,7 +173,8 @@ def check(path):
         matched += key is not None and key.hex() == case["key"]
         recreated += same
         extra = ", ciphertext re-created byte for byte" if same else ""
-        print(f"  {case['variant']} x={case['x']} k={case['k']} components={case['components']} "
+        weights = f" weights={case['weights']}" if "weights" in case else ""
+        print(f"  {case['variant']} x={case['x']} k={case['k']}{weights} components={case['components']} "
               f"unavailable={case['unavailable']}: {verdict}{extra}")
     with_m = sum("m" in case for case in data["cases"])
     print(f"{data['generator']} -> Python: {matched}/{len(data['cases'])} cases decapsulate to the recorded keys, "
@@ -149,13 +183,14 @@ def check(path):
 
 
 def main():
-    if len(sys.argv) >= 2 and sys.argv[1] == "generate":
-        path = sys.argv[2] if len(sys.argv) == 3 else DEFAULT_OUTPUT
-        generate(path)
+    outputs = {"generate": DEFAULT_OUTPUT, "generate-weighted": WEIGHTED_OUTPUT}
+    if len(sys.argv) in (2, 3) and sys.argv[1] in outputs:
+        path = sys.argv[2] if len(sys.argv) == 3 else outputs[sys.argv[1]]
+        generate(path, weighted=sys.argv[1] == "generate-weighted")
         sys.exit(0 if check(path) else 1)
     if len(sys.argv) == 3 and sys.argv[1] == "check":
         sys.exit(0 if check(sys.argv[2]) else 1)
-    sys.exit("usage: vectors.py generate [FILE] | vectors.py check FILE")
+    sys.exit("usage: vectors.py generate [FILE] | vectors.py generate-weighted [FILE] | vectors.py check FILE")
 
 
 if __name__ == "__main__":

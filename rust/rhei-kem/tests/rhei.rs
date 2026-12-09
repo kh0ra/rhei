@@ -2,8 +2,9 @@ use std::sync::OnceLock;
 
 use rhei_kem::oqs::{COMPONENTS, Component, SecretKey};
 use rhei_kem::{
-    CcaCiphertext, Ciphertext, Error, Part, SharedKey, cca_decaps, cca_encaps, cca_encrypt, decaps,
-    encaps,
+    CcaCiphertext, Ciphertext, Error, Part, SharedKey, WeightedCcaCiphertext, WeightedCiphertext,
+    WeightedPart, cca_decaps, cca_decaps_weighted, cca_encaps, cca_encaps_weighted, cca_encrypt,
+    cca_encrypt_weighted, decaps, decaps_weighted, encaps, encaps_weighted,
 };
 
 const N: usize = 5;
@@ -273,12 +274,9 @@ fn substituted_key_pair_is_rejected_and_one_failing_component_is_absorbed() {
         let result = cca_decaps(&p.comps, &p.pks, &sks, &ct, &others, None);
         assert_eq!(result.err(), Some(Error::Rejected), "component {index}");
         let cpa = decaps(&p.comps, &sks, &cpa_ct, &[], None);
-        let expected = match index {
-            0 => Err(Error::Liboqs),
-            _ if sks[2].len() != p.sks[2].len() => Err(Error::InvalidLength),
-            _ => Ok(&cpa_key),
-        };
-        assert_eq!(cpa.as_ref().map_err(|e| *e), expected, "component {index}");
+        assert_eq!(cpa.as_ref(), Ok(&cpa_key), "component {index}");
+        let cpa = decaps(&p.comps, &sks, &cpa_ct, &others, None);
+        assert_eq!(cpa.err(), Some(Error::Rejected), "component {index}");
     }
 }
 
@@ -561,11 +559,7 @@ fn hostile_ciphertexts_are_refused_without_a_panic() {
             },
             Error::Malformed,
         ),
-        (
-            "empty component ciphertext",
-            cpa_without_c,
-            Error::InvalidLength,
-        ),
+        ("empty component ciphertext", cpa_without_c, Error::Rejected),
     ] {
         assert_eq!(
             decaps(&p.comps, &p.sks, &hostile, &[], None).err(),
@@ -573,4 +567,265 @@ fn hostile_ciphertexts_are_refused_without_a_panic() {
             "CPA, {label}"
         );
     }
+}
+
+const WEIGHTED: [(&[usize], usize, usize); 2] =
+    [(&[1, 1, 0, 1, 1], 3, 4), (&[2, 1, 1, 0, 1], 4, 3)];
+
+fn minimal_family_sets(weights: &[usize], k: usize) -> Vec<Vec<usize>> {
+    (1u32..1 << weights.len())
+        .map(|mask| {
+            (0..weights.len())
+                .filter(|&i| mask & (1 << i) != 0)
+                .collect::<Vec<usize>>()
+        })
+        .filter(|set| {
+            let total: usize = set.iter().map(|&i| weights[i]).sum();
+            total >= k && set.iter().all(|&i| total - weights[i] < k)
+        })
+        .collect()
+}
+
+fn lifted(parts: &[Part]) -> Vec<WeightedPart> {
+    parts
+        .iter()
+        .map(|part| WeightedPart {
+            c: part.c.clone(),
+            body: part.body.to_vec(),
+        })
+        .collect()
+}
+
+#[test]
+fn weighted_round_trip_when_one_minimal_family_set_is_all_that_is_available() {
+    let p = portfolio();
+    for (weights, k, minimal_sets) in WEIGHTED {
+        let (key, ct) = encaps_weighted(&p.comps, &p.pks, 11, k, weights).unwrap();
+        let (cca_key, cca_ct) = cca_encaps_weighted(&p.comps, &p.pks, 11, k, weights).unwrap();
+        for (i, &weight) in weights.iter().enumerate() {
+            for part in [&ct.parts[i], &cca_ct.parts[i]] {
+                assert_eq!(part.body.len(), 32 * weight, "{weights:?} family {i}");
+                assert_eq!(part.c.is_empty(), weight == 0, "{weights:?} family {i}");
+            }
+        }
+        let sets = minimal_family_sets(weights, k);
+        assert_eq!(sets.len(), minimal_sets, "{weights:?}");
+        for set in sets {
+            let mut down: Vec<usize> = (0..N).filter(|i| !set.contains(i)).collect();
+            let cpa = decaps_weighted(&p.comps, &p.sks, &ct, &down, None, weights);
+            assert_eq!(cpa.as_ref(), Ok(&key), "{weights:?} only {set:?}");
+            let cca = cca_decaps_weighted(&p.comps, &p.pks, &p.sks, &cca_ct, &down, None, weights);
+            assert_eq!(cca.as_ref(), Ok(&cca_key), "{weights:?} only {set:?}");
+            for &member in &set {
+                down.push(member);
+                let cpa = decaps_weighted(&p.comps, &p.sks, &ct, &down, None, weights);
+                assert_eq!(cpa.err(), Some(Error::NotEnoughComponents), "{set:?}");
+                let cca =
+                    cca_decaps_weighted(&p.comps, &p.pks, &p.sks, &cca_ct, &down, None, weights);
+                assert_eq!(cca.err(), Some(Error::NotEnoughComponents), "{set:?}");
+                down.pop();
+            }
+        }
+    }
+}
+
+#[test]
+fn an_unavailable_heavy_family_takes_all_its_shares_with_it() {
+    let p = portfolio();
+    let weights = [2, 1, 1, 0, 1];
+    let (key, ct) = encaps_weighted(&p.comps, &p.pks, 12, 4, &weights).unwrap();
+    let (cca_key, cca_ct) = cca_encaps_weighted(&p.comps, &p.pks, 12, 4, &weights).unwrap();
+    let cpa = |sks: &[SecretKey], down: &[usize]| {
+        decaps_weighted(&p.comps, sks, &ct, down, None, &weights)
+    };
+    let cca = |sks: &[SecretKey], down: &[usize]| {
+        cca_decaps_weighted(&p.comps, &p.pks, sks, &cca_ct, down, None, &weights)
+    };
+    for other in 1..N {
+        assert_eq!(cpa(&p.sks, &[other]).as_ref(), Ok(&key), "{other}");
+        assert_eq!(cca(&p.sks, &[other]).as_ref(), Ok(&cca_key), "{other}");
+    }
+    assert_eq!(cpa(&p.sks, &[0]).err(), Some(Error::NotEnoughComponents));
+    assert_eq!(cca(&p.sks, &[0]).err(), Some(Error::NotEnoughComponents));
+
+    let mut heavy_fails = p.sks.clone();
+    heavy_fails[0].pop();
+    assert_eq!(cpa(&heavy_fails, &[]).err(), Some(Error::Rejected));
+    assert_eq!(cca(&heavy_fails, &[]).err(), Some(Error::Rejected));
+    let mut light_fails = p.sks.clone();
+    light_fails[1].pop();
+    assert_eq!(cpa(&light_fails, &[]).as_ref(), Ok(&key));
+    assert_eq!(cca(&light_fails, &[]).as_ref(), Ok(&cca_key));
+    assert_eq!(cpa(&light_fails, &[2]).err(), Some(Error::Rejected));
+    assert_eq!(cca(&light_fails, &[2]).err(), Some(Error::Rejected));
+}
+
+#[test]
+fn the_cpa_core_skips_a_family_that_the_cca_variant_calls_malformed() {
+    let p = portfolio();
+    let weights = [2, 1, 1, 0, 1];
+    let (key, ct) = encaps_weighted(&p.comps, &p.pks, 15, 4, &weights).unwrap();
+    let (cca_key, cca_ct) = cca_encaps_weighted(&p.comps, &p.pks, 15, 4, &weights).unwrap();
+    let cpa = |ct: &WeightedCiphertext| decaps_weighted(&p.comps, &p.sks, ct, &[], None, &weights);
+    let cca = |ct: &WeightedCcaCiphertext| {
+        cca_decaps_weighted(&p.comps, &p.pks, &p.sks, ct, &[], None, &weights)
+    };
+    assert_eq!(cpa(&ct).as_ref(), Ok(&key));
+    assert_eq!(cca(&cca_ct).as_ref(), Ok(&cca_key));
+
+    let mut short_light = ct.clone();
+    short_light.parts[1].body.pop();
+    assert_eq!(cpa(&short_light).as_ref(), Ok(&key));
+    let mut short_heavy = ct.clone();
+    short_heavy.parts[0].body.truncate(32);
+    assert_eq!(cpa(&short_heavy).err(), Some(Error::Rejected));
+    let mut second_block = ct.clone();
+    second_block.parts[0].body[32] ^= 1;
+    assert_eq!(cpa(&second_block).err(), Some(Error::Rejected));
+    let mut stray_body = ct.clone();
+    stray_body.parts[3].body.push(0);
+    assert_eq!(cpa(&stray_body).as_ref(), Ok(&key));
+    let mut stray_c = ct.clone();
+    stray_c.parts[3].c.push(0);
+    assert_eq!(cpa(&stray_c).err(), Some(Error::Rejected));
+
+    let mut short_light = cca_ct.clone();
+    short_light.parts[1].body.pop();
+    let mut stray_body = cca_ct.clone();
+    stray_body.parts[3].body.push(0);
+    let mut stray_c = cca_ct.clone();
+    stray_c.parts[3].c.push(0);
+    for malformed in [short_light, stray_body, stray_c] {
+        assert_eq!(cca(&malformed).err(), Some(Error::Malformed));
+    }
+    let mut second_block = cca_ct.clone();
+    second_block.parts[0].body[32] ^= 1;
+    assert_eq!(cca(&second_block).err(), Some(Error::Rejected));
+}
+
+#[test]
+fn weight_vectors_and_thresholds_the_reference_refuses_are_refused() {
+    let p = portfolio();
+    let invalid = Some(Error::InvalidArguments);
+    let m = [3u8; 32];
+    let weights = [2, 1, 1, 0, 1];
+    let (_, ct) = encaps_weighted(&p.comps, &p.pks, 13, 4, &weights).unwrap();
+    let (_, cca_ct) = cca_encaps_weighted(&p.comps, &p.pks, 13, 4, &weights).unwrap();
+    let refused: [&[usize]; 6] = [
+        &[],
+        &[1, 1, 1, 1],
+        &[1, 1, 1, 1, 1, 1],
+        &[0, 0, 0, 0, 0],
+        &[251, 2, 1, 1, 1],
+        &[usize::MAX, 1, 0, 0, 1],
+    ];
+    for bad in refused {
+        let cpa = encaps_weighted(&p.comps, &p.pks, 13, 1, bad);
+        assert_eq!(cpa.err(), invalid, "{bad:?}");
+        let cca = cca_encaps_weighted(&p.comps, &p.pks, 13, 1, bad);
+        assert_eq!(cca.err(), invalid, "{bad:?}");
+        let cca = cca_encrypt_weighted(&p.comps, &p.pks, 13, 1, &m, bad);
+        assert_eq!(cca.err(), invalid, "{bad:?}");
+        let cpa = decaps_weighted(&p.comps, &p.sks, &ct, &[], None, bad);
+        assert_eq!(cpa.err(), invalid, "{bad:?}");
+        let cca = cca_decaps_weighted(&p.comps, &p.pks, &p.sks, &cca_ct, &[], None, bad);
+        assert_eq!(cca.err(), invalid, "{bad:?}");
+    }
+    for k in [0, 6, usize::MAX] {
+        let cpa = encaps_weighted(&p.comps, &p.pks, 13, k, &weights);
+        assert_eq!(cpa.err(), invalid, "k={k}");
+        let cca = cca_encrypt_weighted(&p.comps, &p.pks, 13, k, &m, &weights);
+        assert_eq!(cca.err(), invalid, "k={k}");
+        let moved = WeightedCiphertext { k, ..ct.clone() };
+        let cpa = decaps_weighted(&p.comps, &p.sks, &moved, &[], None, &weights);
+        assert_eq!(cpa.err(), Some(Error::Malformed), "k={k}");
+        let moved = WeightedCcaCiphertext {
+            k,
+            ..cca_ct.clone()
+        };
+        let cca = cca_decaps_weighted(&p.comps, &p.pks, &p.sks, &moved, &[], None, &weights);
+        assert_eq!(cca.err(), Some(Error::Malformed), "k={k}");
+    }
+
+    let widest = [251, 1, 1, 1, 1];
+    let (key, ct) = encaps_weighted(&p.comps, &p.pks, 13, 255, &widest).unwrap();
+    assert_eq!(
+        decaps_weighted(&p.comps, &p.sks, &ct, &[], None, &widest).as_ref(),
+        Ok(&key)
+    );
+
+    let many: Vec<Component> = (0..256)
+        .map(|_| Component::new(COMPONENTS[0]).unwrap())
+        .collect();
+    let pks = vec![p.pks[0].as_slice(); 256];
+    let sks = vec![p.sks[0].clone(); 256];
+    assert_eq!(
+        encaps_weighted(&many, &pks, 13, 2, &[1; 256]).err(),
+        invalid
+    );
+    let mut sparse = [0; 256];
+    for family in [0, 100, 255] {
+        sparse[family] = 1;
+    }
+    let (key, ct) = cca_encaps_weighted(&many, &pks, 13, 2, &sparse).unwrap();
+    assert_eq!(
+        cca_decaps_weighted(&many, &pks, &sks, &ct, &[100], None, &sparse).as_ref(),
+        Ok(&key)
+    );
+}
+
+#[test]
+fn explicit_unit_weights_equal_the_default_byte_for_byte() {
+    let p = portfolio();
+    let unit = [1; N];
+    let m = [6u8; 32];
+    for k in [1, 3, N] {
+        let (key, ct) = cca_encrypt(&p.comps, &p.pks, 14, k, &m).unwrap();
+        let (weighted_key, weighted) =
+            cca_encrypt_weighted(&p.comps, &p.pks, 14, k, &m, &unit).unwrap();
+        let same = WeightedCcaCiphertext {
+            x: ct.x,
+            k: ct.k,
+            parts: lifted(&ct.parts),
+            check: ct.check,
+        };
+        assert_eq!(weighted, same, "k={k}");
+        assert_eq!(weighted_key, key, "k={k}");
+        let opened = cca_decaps_weighted(&p.comps, &p.pks, &p.sks, &same, &[], None, &unit);
+        assert_eq!(opened.as_ref(), Ok(&key), "k={k}");
+        let (other_key, other) =
+            cca_encrypt_weighted(&p.comps, &p.pks, 14, k, &m, &[1, 1, 1, 1, 2]).unwrap();
+        assert_ne!(other.check, ct.check, "k={k}");
+        assert_ne!(other_key, key, "k={k}");
+    }
+
+    let (key, ct) = encaps(&p.comps, &p.pks, 14, 3).unwrap();
+    let same = WeightedCiphertext {
+        x: ct.x,
+        k: ct.k,
+        parts: lifted(&ct.parts),
+        tag: ct.tag,
+    };
+    assert_eq!(
+        decaps_weighted(&p.comps, &p.sks, &same, &[4], None, &unit).as_ref(),
+        Ok(&key)
+    );
+    let (key, weighted) = encaps_weighted(&p.comps, &p.pks, 14, 3, &unit).unwrap();
+    let same = Ciphertext {
+        x: weighted.x,
+        k: weighted.k,
+        parts: weighted
+            .parts
+            .iter()
+            .map(|part| Part {
+                c: part.c.clone(),
+                body: part.body.as_slice().try_into().unwrap(),
+            })
+            .collect(),
+        tag: weighted.tag,
+    };
+    assert_eq!(
+        decaps(&p.comps, &p.sks, &same, &[0], None).as_ref(),
+        Ok(&key)
+    );
 }
