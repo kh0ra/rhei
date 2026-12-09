@@ -53,3 +53,4 @@ check-rust:
 	cd rust/rhei-kem && cargo run --example interop
 	cd rust/rhei-kem && ../../$(VENV_PYTHON) tools/vectors.py check target/interop/rust_vectors.json
 	cd rust/rhei-kem && ../../$(VENV_PYTHON) tools/vectors.py check tests/vectors/python_vectors.json
+	cd rust/rhei-kem && ../../$(VENV_PYTHON) tools/vectors.py check tests/vectors/python_weighted_vectors.json

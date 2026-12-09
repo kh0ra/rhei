@@ -17,7 +17,7 @@ no side-channel protection. The papers are not peer reviewed.
 | `rhei/` | Rhei, version 0.3.1 | A KEM combiner: the session secret is shared with a threshold scheme over several KEM families, and the threshold follows signed status bulletins about broken families. |
 | `hndl/` | Harvest now, decrypt later, version 0.2.3 | A model of an adversary who records traffic today and breaks families later: how many key symbols stay secret for ever, and how to allocate paths to families. |
 | `dualring/` | The dual-ring core, version 0.1.1 | A short note that defines the problem of one secret in two rings with opposed algebra and proves what follows from the definition: a common secret is a weakest link; the two projections of a glued secret are dependent, and whether it survives the fall of one ring is open. No hardness claim. |
-| `rust/rhei-kem/` | none | A Rust port of the KEM layer of Rhei (unit weights) that matches the Python reference byte for byte. |
+| `rust/rhei-kem/` | none | A Rust port of the KEM layer of Rhei, with unit weights and with weighted shares, that matches the Python reference byte for byte; it includes a timing experiment. |
 
 Every paper exists in English and in Turkish with the same statements:
 

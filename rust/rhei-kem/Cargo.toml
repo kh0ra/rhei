@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Research port of the Rhei KEM combiner (CPA core and CCA variant) over liboqs components"
+license = "Apache-2.0"
 publish = false
 
 [dependencies]
