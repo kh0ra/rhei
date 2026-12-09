@@ -1,4 +1,4 @@
-# Harvest now, decrypt later v0.2.2: everlasting key capacity
+# Harvest now, decrypt later v0.2.3: everlasting key capacity
 
 RESEARCH CODE; not for production use (not constant time, no side-channel protection).
 
@@ -63,6 +63,6 @@ not needed).
 The recording budget counts whole symbols, not arbitrary functions of the traffic; the
 kill sets and the arrival rate of discoveries are assumptions; `best_allocation` is a
 brute-force search meant for small portfolios. See the last section of the paper.
-Independent reviews led to seven corrections (versions 0.1.1, 0.2.1 and 0.2.2); they
-are listed in the release notes of the paper. Discovery names must be strings or integers:
+Independent reviews led to eight corrections (versions 0.1.1, 0.2.1, 0.2.2 and
+0.2.3); they are listed in the release notes of the paper. Discovery names must be strings or integers:
 a tuple or set inside a kill set is read as a clause.

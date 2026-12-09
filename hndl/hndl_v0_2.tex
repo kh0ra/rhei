@@ -55,7 +55,7 @@
 \title{Kaydet-sonra-kır\\[4pt]\large Kayıt bütçesi ve zamanla kırılan aileler
 altında\\ kalıcı anahtar kapasitesi}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.2.2, 9 Aralık 2026\\[2pt]
+\date{Sürüm 0.2.3, 9 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.}
 
 \begin{document}
@@ -80,7 +80,8 @@ bağlamak sıfır toplamlı bir oyundur; tek keşif için değeri $1/\tauf$ olur
 $\tauf$ öldürücü kümelerin kesirli vurma sayısıdır. Aile başına bir pay en iyi dağıtım
 değildir: Rhei portföyünde tek keşfe yolların üçte biri yerine yarısını kaptırır.
 (4)~Art arda $c$ kayıp epoka dayanmanın bedeli hızda $c+1$ çarpanıdır,
-$\ell(c+1)+s+\lambda\le n$; Fluid'in zinciri bu sınıra ulaşır. (5)~Toplam $M$ simgelik
+$\ell(c+1)+s+\lambda\le n$; Fluid'in kaydırmalı zinciri, tek taraf gönderdiğinde, bu
+sınıra ulaşır. (5)~Toplam $M$ simgelik
 kayıt bütçesi altında, $t$ simge iletildikten sonra tam $t-M$ kalıcı anahtar simgesi
 vardır; bu, her $t$ için aynı anda, nedensel bir Reed-Solomon yapısıyla elde edilir.
 (6)~Keşifler $\rho$ hızlı bir Poisson süreci olarak gelirse, $d$ derinliğinde korunan bir anahtar $L$ ömrünü, olasılığı en çok $\Pr[\Pois(\rho L)>d]$ olan bir olay dışında
@@ -98,6 +99,17 @@ aritmetik çekirdek Lean~4 ile denetlenmiştir.
 
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.2.2 $\to$ v0.2.3}
+
+\paragraph{Düzeltme 8 (Fluid zincirinin ulaştığı).} Özet ve iddia listesi,
+\cite{Fluid04} zincirinin Teorem~\ref{thm:burst} sınırına ulaştığını ve hızda en iyi
+olduğunu söylüyordu. Bu, tek bir gönderenin bir rampa şeması üzerinde yürüttüğü
+kaydırmalı zincir için doğrudur; teoremin (ii) kısmındaki yapı da budur. Fluid
+belgesinin yapısında iki taraf da her yolda pay gönderir, dolayısıyla iki kat trafik
+kullanır; o belgenin 0.5.1 sürümü bu iddiayı kendi yapısı için geri çekti. İki cümle
+artık ``tek taraf gönderdiğinde'' diyor. Hiçbir teorem değişmedi. Fluid belgesinin
+ikinci bağımsız incelemesinde bulundu.
 
 \subsection*{v0.2.1 $\to$ v0.2.2}
 
@@ -286,8 +298,9 @@ kırılmaya kalan süreyle tartar.
 betimlenmesi, bundan çıkan $\min(r,\cov_d(a))$ sızıntı sayısı ve kapasitenin kalıcı
 taban ile getiriye ayrılması; (2)~yolların anahtar kapsülleme ailelerine dağıtım
 oyunuyla bağlanması ve sonucu: aile başına bir pay en iyi değildir;
-(3)~\cite{Fluid04} zincirinin hızda en iyi olduğunu gösteren
-$\ell(c+1)+s+\lambda\le n$ sınırı (bulduğumuz en yakın sonuçlar, silinme patlamaları
+(3)~\cite{Fluid04} kaydırmalı zincirinin, tek taraf gönderdiğinde, hızda en iyi
+olduğunu gösteren $\ell(c+1)+s+\lambda\le n$ sınırı; o belgenin, iki tarafın da
+gönderdiği yapısı iki kat trafik kullanır (bulduğumuz en yakın sonuçlar, silinme patlamaları
 için güvenli akış kodları \cite{FAB19} ve gizliliksiz olarak \cite{MS04});
 (4)~basamak tabanının her anda en iyi olan nedensel anahtar çıkarımı için
 kullanılması (güvenilirlik karşılığı \cite{GRS06}); (5)~keşif hızının öldürücü

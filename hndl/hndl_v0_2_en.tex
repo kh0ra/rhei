@@ -47,7 +47,7 @@
 \title{Harvest now, decrypt later\\[4pt]\large Everlasting key capacity under a
 recording budget\\ and families that break over time}
 \author{Baturalp Güvenç}
-\date{Version 0.2.2, 9 December 2026\\[2pt]
+\date{Version 0.2.3, 9 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use.}
 
 \begin{document}
@@ -71,8 +71,8 @@ lifetimes need separate sharings, and we prove that separate sharings are optima
 value is $1/\tauf$, where $\tauf$ is the fractional hitting number of the kill sets.
 One share per family is not optimal: in the portfolio of Rhei it leaks half of the
 paths to one discovery instead of a third. (4)~Tolerating $c$ consecutive lost epochs
-costs a factor $c+1$ in rate, $\ell(c+1)+s+\lambda\le n$, and the chain of Fluid meets
-this bound. (5)~Under a total recording budget of $M$ symbols exactly $t-M$
+costs a factor $c+1$ in rate, $\ell(c+1)+s+\lambda\le n$, and the shift-register chain
+of Fluid meets this bound when one party sends. (5)~Under a total recording budget of $M$ symbols exactly $t-M$
 everlasting key symbols exist after $t$ transmitted symbols, for every $t$ at once,
 by a causal Reed-Solomon construction. (6)~If discoveries arrive as a Poisson process
 of rate $\rho$, a key protected at depth $d$ outlives a lifetime $L$ except with
@@ -90,6 +90,17 @@ tested, and the arithmetic core is checked in Lean~4.
 
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.2.2 $\to$ v0.2.3}
+
+\paragraph{Correction 8 (what the chain of Fluid achieves).} The abstract and the
+list of claims said that the chain of \cite{Fluid04} meets the bound of
+Theorem~\ref{thm:burst} and is optimal in rate. That is true of the shift-register
+chain run by one sender over a ramp scheme, which is the construction of part (ii) of
+the theorem. The construction of the Fluid paper lets both parties send a share on
+every path and therefore uses twice the traffic; version 0.5.1 of that paper withdrew
+the claim for it. The two sentences now say ``when one party sends''. No theorem
+changes. Found by the second independent review of the Fluid paper.
 
 \subsection*{v0.2.1 $\to$ v0.2.2}
 
@@ -284,7 +295,9 @@ budget together with kill sets, the leak count $\min(r,\cov_d(a))$ that results,
 the split of the capacity into an everlasting floor and a dividend; (2)~binding paths
 to key encapsulation families by the allocation game, with the consequence that one
 share per family is not optimal; (3)~the bound $\ell(c+1)+s+\lambda\le n$, which shows
-that the chain of \cite{Fluid04} is optimal in rate (the nearest results we found are
+that the shift-register chain of \cite{Fluid04} is optimal in rate when one party
+sends; the construction of that paper, in which both parties send, uses twice the
+traffic (the nearest results we found are
 secure streaming codes for burst erasures \cite{FAB19} and, without secrecy,
 \cite{MS04}); (4)~the use of the staircase basis for causal key extraction that is
 optimal at every time (its reliability counterpart is \cite{GRS06}); (5)~the
