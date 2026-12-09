@@ -366,7 +366,7 @@ def shamir_recover(pts: dict, t: int):
 def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
     """N authenticated channels; each party shares its own component t-of-N.
     drop: silenced channels, leak: channels the adversary listens to.
-    Returns: (K_A, K_B, shares the adversary saw)."""
+    Returns: (K_A, K_B, shares the adversary saw, (S_A, S_B))."""
     if A.epoch != B.epoch:
         raise Abort("epoch mismatch")
     width = (A.c + 1) * ELL
@@ -382,3 +382,91 @@ def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
         raise Abort("confirmation value C mismatch")
     A.commit(nA); B.commit(nB)
     return K_A, K_B, seen, (SA, SB)
+
+
+def _ramp_eval(coeffs, x):
+    out = bytearray(len(coeffs[0]))
+    for co in reversed(coeffs):
+        for k in range(len(out)):
+            out[k] = _gmul(out[k], x) ^ co[k]
+    return bytes(out)
+
+def _ramp_parameters(N, recover_from, used):
+    if not 1 <= used <= recover_from <= N <= 255:
+        raise ValueError("need 1 <= used <= recover_from <= N <= 255")
+
+def ramp_split(blocks, N, recover_from):
+    _ramp_parameters(N, recover_from, len(blocks))
+    width = len(blocks[0])
+    if any(len(block) != width for block in blocks):
+        raise ValueError("key blocks must have equal length")
+    coeffs = list(blocks) + [secrets.token_bytes(width) for _ in range(recover_from - len(blocks))]
+    return [_ramp_eval(coeffs, x) for x in range(1, N + 1)]
+
+def _lagrange_rows(xs):
+    rows = []
+    for xi in xs:
+        poly, den = [1], 1
+        for xj in xs:
+            if xj != xi:
+                poly = [a ^ _gmul(b, xj) for a, b in zip([0] + poly, poly + [0])]
+                den = _gmul(den, xi ^ xj)
+        inv = _ginv(den)
+        rows.append([_gmul(a, inv) for a in poly])
+    return rows
+
+def ramp_recover(points, recover_from, used):
+    _ramp_parameters(255, recover_from, used)
+    if any(type(x) is not int or not 1 <= x <= 255 for x in points):
+        raise ValueError("evaluation points must be distinct nonzero elements of GF(2^8)")
+    if len(points) < recover_from:
+        raise Abort(f"insufficient shares: {len(points)} < {recover_from}")
+    widths = {len(share) for share in points.values()}
+    if len(widths) != 1:
+        raise Abort(f"shares of different lengths: {sorted(widths)}")
+    width, xs = widths.pop(), sorted(points)
+    base = xs[:recover_from]
+    coeffs = []
+    for row in zip(*_lagrange_rows(base)):
+        out = bytearray(width)
+        for lam, xi in zip(row, base):
+            share = points[xi]
+            for k in range(width):
+                out[k] ^= _gmul(lam, share[k])
+        coeffs.append(bytes(out))
+    if any(_ramp_eval(coeffs, x) != points[x] for x in xs[recover_from:]):
+        raise Abort(f"shares do not lie on one polynomial of degree below {recover_from}")
+    return coeffs[:used]
+
+def run_epoch_ramp(A, B, N, recover_from, used, drop=frozenset(), leak=frozenset(), tamper=frozenset()):
+    if A.epoch != B.epoch:
+        raise Abort("epoch mismatch")
+    width = (A.c + 1) * ELL
+    if width % used:
+        raise ValueError(f"used must divide the {width} bytes of fresh material")
+    size = width // used
+    SA, SB = secrets.token_bytes(width), secrets.token_bytes(width)
+    cut = lambda s: [s[k * size:(k + 1) * size] for k in range(used)]
+    shA, shB = ramp_split(cut(SA), N, recover_from), ramp_split(cut(SB), N, recover_from)
+    recvB = {j + 1: shA[j] for j in range(N) if j not in drop}
+    recvA = {j + 1: shB[j] for j in range(N) if j not in drop}
+    for j in tamper:
+        if j + 1 in recvB:
+            recvB[j + 1] = bytes([recvB[j + 1][0] ^ 1]) + recvB[j + 1][1:]
+    seen = {"A": {j + 1: shA[j] for j in leak}, "B": {j + 1: shB[j] for j in leak}}
+    fromB = b"".join(ramp_recover(recvA, recover_from, used))
+    fromA = b"".join(ramp_recover(recvB, recover_from, used))
+    if len(fromA) != width or len(fromB) != width:
+        raise Abort("recovered material has the wrong length")
+    F_A, F_B = xor(SA, fromB), xor(fromA, SB)
+    (K_A, nA), (K_B, nB) = A.compute(F_A), B.compute(F_B)
+    if split_key(K_A, nA)[2] != split_key(K_B, nB)[2]:
+        raise Abort("confirmation value C mismatch")
+    A.commit(nA); B.commit(nB)
+    return K_A, K_B, seen, (SA, SB)
+
+def family_of_allocation(families, loads):
+    if len(families) != len(loads) or any(type(a) is not int or a < 0 for a in loads):
+        raise ValueError("need one non-negative integer load per family")
+    binding = [family for family, load in zip(families, loads) for _ in range(load)]
+    return lambda i, x: binding[i]
