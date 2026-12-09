@@ -1,0 +1,1296 @@
+% !TEX program = xelatex
+% Fluid Layered Key Establishment -- formal model v0.4 (English)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\newtheorem{construction}[theorem]{Construction}
+\newtheorem{requirement}[theorem]{Requirement}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\bits}[1]{\{0,1\}^{#1}}
+\newcommand{\Hmin}{\mathrm{H}_{\infty}}
+\newcommand{\Havg}{\widetilde{\mathrm{H}}_{\infty}}
+\newcommand{\SD}{\Delta}
+\newcommand{\U}[1]{U_{#1}}
+\newcommand{\View}{\mathsf{V}}
+\newcommand{\Auth}{\mathsf{Auth}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Khat}{\widehat{K}}
+\newcommand{\status}[1]{\textsf{\small[#1]}}
+\newcommand{\getsr}{\leftarrow}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\emergencystretch=2em
+
+\title{Fluid Layered Key Establishment\\[4pt]
+\large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
+\author{Baturalp Güvenç}
+\date{Version 0.4 \,---\, 4 December 2026\\[2pt]
+\small For review. Not peer reviewed; not for production use.}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Two parties maintain a key chain that is refreshed every epoch. Each key combines
+the XOR of shares carried over mutually independent channels (network paths bound
+to different public-key families, and hubs with pre-shared one-time pads) with a
+state carried over from earlier epochs. The main result (Theorem~\ref{thm:main}):
+if, in one of the last $c+1$ epochs, a single share stayed out of the adversary's
+view, the secret part of the key is uniform and independent of that view, and no
+later computing power can undo this. Version 0.2 proved every statement left as a
+sketch in v0.1: computational realisation and everlasting secrecy
+(§\ref{sec:realize}), share integrity and agreement (§\ref{sec:integrity}), a
+tight bound between robustness and secrecy (§\ref{sec:tradeoff}), two-source
+randomness extraction (§\ref{sec:rng}), fork detection and revocation
+(§\ref{sec:endpoint}), hub economics (§\ref{sec:hubs}), the betrayal reward
+(§\ref{sec:betrayal}) and properties of the diversity measure
+(§\ref{sec:diversity}). A working reference protocol with scenario tests is in
+§\ref{sec:protocol}. Everything that is unproven, or unprovable in principle, is
+listed separately in §\ref{sec:limits}.
+\end{abstract}
+
+\tableofcontents
+
+% =====================================================================
+\section*{Release notes}
+\addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.3 $\to$ v0.4}
+
+\paragraph{Correction 6 (scope of confirmation).} In v0.3 the confirmation value
+covered only the current key. If a modification hits a forward block of a share,
+only the next state is affected, not the key. The difference would show only $c$
+epochs later, once it entered a key; by then the state would have been committed
+and the commit rule could not roll it back. A scenario test with real ML-KEM
+exposed this. In v0.4, $C^x=G^x\oplus\mathrm{H}(\Khat^x\|R^x)$, so divergence in
+both the key and the state is caught immediately. The proof of the main theorem
+was updated with a triangular adjustment of the $G$ coordinates in the lower blocks
+of $h$; the new form was tested by exhaustive counting (65 adversary structures,
+no violation).
+
+\paragraph{Real ML-KEM.} FIPS~203 ML-KEM (512, 768, 1024) was written from scratch
+using only Python's \texttt{hashlib} (\texttt{mlkem.py}). It matches 240 of 240
+official NIST ACVP vectors exactly: key generation, encapsulation, decapsulation
+(including implicit rejection) and input checks. Path channels are now real for this
+family. It is not constant-time; it is research code.
+
+\subsection*{v0.2 $\to$ v0.3}
+
+\paragraph{Correction 5 (confirmation).} v0.2 posted the raw block $G^x$ to the
+log. If the two parties' keys diverge only in the application bits, $G$ cannot
+see it. In an epoch where every path leaks, the MAC can be forged, so a malicious
+hub could have made the parties diverge unnoticed. A test in the reference
+implementation exposed this. In v0.3 the log carries
+$C^x=G^x\oplus\mathrm{H}(K^x_{\mathrm{app}}\|K^x_{\mathrm{mac}})$. Because $G$ acts
+as a one-time pad, $C$ leaks nothing information-theoretically, while divergence
+is detected across the whole key (Proposition~\ref{prop:confirm}). The proof of the
+main theorem was updated accordingly.
+
+\paragraph{New.} An attribution impossibility result for the betrayal reward and
+an incentive theorem for a joint-liability mechanism (§\ref{sec:betrayal}). The
+reference implementation gained hash-based signatures (Lamport and Merkle, using
+only \texttt{hashlib}), the commit rule and the threshold Shamir variant; 13
+scenario tests pass.
+
+\paragraph{Self-review.} Every theorem was re-read against the v0.3 changes: the
+view definition, the shift map in the main theorem, the fork proposition and the
+protocol messages were made consistent with $C^x$. A further inconsistency was
+found and documented: with the betrayal mechanism enabled, hub-share commitments
+enter the view, so hub shares can no longer serve as information-theoretic
+witnesses (Remark~\ref{rem:betrayal-limits}).
+
+\subsection*{v0.1 $\to$ v0.2}
+
+\paragraph{Corrections.}
+\begin{enumerate}
+  \item \textbf{Tag leakage.} The MAC tag of a hub share travelled in the clear.
+        When every path leaks, the adversary knows the MAC key, and a clear tag
+        reveals information about a share passing through an honest hub. In v0.2
+        the tag is encrypted inside the pad (Construction~\ref{con:shareauth}).
+  \item \textbf{Scope of endpoint compromise.} v0.1 assumed a compromise exposes
+        only the current state. In fact long-term secrets are exposed too: the
+        signing key (allowing active impersonation) and the remaining hub pads
+        (exposing later hub shares). These are now in the model
+        (Definition~\ref{def:compromise}).
+  \item \textbf{Published block.} Only the secret part $\Khat^x$ of the key is
+        claimed secret; the main theorem was restated accordingly.
+  \item \textbf{Diversity example.} v0.1 claimed that ``an algorithm solving plain
+        LWE also solves module LWE''. That is not an established reduction in
+        this form; the claim was withdrawn and replaced (Remark~\ref{rem:lwe}).
+\end{enumerate}
+
+\paragraph{New proofs.} The main theorem was re-proved by a shift argument that
+matches the Lean formalisation one-to-one (Lemma~\ref{lem:shift}). The everlasting
+secrecy question was closed in the game-based model
+(Theorem~\ref{thm:everlasting}). Added: the robustness--secrecy bound
+(Theorem~\ref{thm:tradeoff}), two-source extraction (Theorem~\ref{thm:multibit}),
+fork detection (Theorem~\ref{thm:fork}), revocation (Theorem~\ref{thm:revoke}) and
+the effect of family rotation (Proposition~\ref{prop:rotation}).
+
+% =====================================================================
+\section{Scope and level of claim}
+
+\paragraph{Claimed.}
+That, in an explicitly stated adversary model and under explicitly stated
+conditions, the established key is information-theoretically or computationally
+secret. The conditions reduce to a single logical formula (Corollary~\ref{cor:cut}).
+
+\paragraph{Not claimed.}
+Unconditional unbreakability; endpoint security (data on the device that sees the
+plaintext); implementation security (side channels, buggy code); the truth of the
+physical assumptions (source isolation, unrecorded paths).
+
+\paragraph{Status labels.}
+\status{Proved}: a full proof is in this document.
+\status{Known}: a published result, with reference.
+\status{Tested}: checked by enumeration or simulation at small parameters.
+\status{Lean}: a Lean~4 source exists (build status in §\ref{sec:lean}).
+\status{Assumption}: taken as given.
+\status{Open}: unsolved.
+
+% =====================================================================
+\section{Notation and preliminaries}\label{sec:prelim}
+
+$\bits{\ell}$ denotes bit strings of length $\ell$, $\U{\ell}$ the uniform
+distribution on them, $\oplus$ bitwise XOR and $\ip{x}{y}=\bigoplus_i x_iy_i$ the
+inner product. Logarithms are base $2$.
+
+\begin{definition}[Statistical distance, min-entropy]
+$\SD(X,Y) = \tfrac12 \sum_{z} |\Pr[X=z]-\Pr[Y=z]|$ and
+$\Hmin(X) = -\log\max_z\Pr[X=z]$. With side information $E$,
+\[
+  \Havg(X\mid E) \;=\; -\log\, \mathbb{E}_{e\getsr E}\Bigl[\max_z \Pr[X=z\mid E=e]\Bigr].
+\]
+\end{definition}
+
+\begin{lemma}[XOR lemma]\label{lem:xor}\status{Proved; Lean}
+If $X\in\bits{\ell}$ is uniform and independent of $(Y,V)$, then $X\oplus Y$ is
+uniform and independent of $(Y,V)$.
+\end{lemma}
+\begin{proof}
+$\Pr[X\oplus Y=z\mid Y=y,V=v]=\Pr[X=z\oplus y\mid Y=y,V=v]=2^{-\ell}$.
+\end{proof}
+
+\begin{lemma}[Shift lemma]\label{lem:shift}\status{Proved}
+Let $\Omega$ be finite and $\omega\in\Omega$ uniform, with maps
+$V:\Omega\to\mathcal V$ and $K:\Omega\to\bits{\ell}$. If for every
+$\delta\in\bits{\ell}$ there is a bijection $\sigma_\delta:\Omega\to\Omega$ with
+$V\circ\sigma_\delta=V$ and $K\circ\sigma_\delta=K\oplus\delta$, then
+$\Pr[V=v,\,K=k]=2^{-\ell}\Pr[V=v]$ for all $v,k$; that is, $K$ is uniform and
+independent of $V$.
+\end{lemma}
+\begin{proof}
+Let $A_{v,k}=\{\omega: V(\omega)=v,\ K(\omega)=k\}$. The map $\sigma_{k\oplus k'}$
+sends $A_{v,k}$ injectively into $A_{v,k'}$, since $V$ is preserved and $K$ shifts
+by exactly $k\oplus k'$; the same holds in reverse, so $|A_{v,k}|=|A_{v,k'}|$. The
+$2^{\ell}$ sets partition $\{V=v\}$, so each is a $2^{-\ell}$ fraction of it; under
+the uniform measure this is the claim.
+\end{proof}
+
+\begin{lemma}[Concatenation]\label{lem:concat}\status{Proved}
+$\Havg((X_1,\dots,X_k)\mid E)\ge\max_i\Havg(X_i\mid E)$.
+\end{lemma}
+\begin{proof}
+For each $e$, the largest joint probability cannot exceed the largest marginal one.
+\end{proof}
+
+\begin{lemma}[Leftover hash lemma]\label{lem:lhl}\status{Known}
+If $\{h_s\}$ is universal and $S\getsr\U{d}$ is independent of $(X,E)$, then
+$\SD((h_S(X),S,E),(\U{m},S,E))\le\tfrac12\,2^{-(\Havg(X\mid E)-m)/2}$
+\cite{ILL89,DORS08}.
+\end{lemma}
+
+\begin{lemma}[Data processing]\label{lem:dp}\status{Proved}
+$\SD(g(X),g(Y))\le\SD(X,Y)$ for every $g$.
+\end{lemma}
+\begin{proof}
+Sum over preimages and apply the triangle inequality.
+\end{proof}
+
+\begin{lemma}[Vazirani's XOR lemma]\label{lem:vazirani}\status{Proved}
+For $Z\in\bits{m}$ with biases $\beta_c=\mathbb{E}[(-1)^{\ip{c}{Z}}]$,
+$\SD(Z,\U{m})\le\tfrac12\bigl(\sum_{c\neq0}\beta_c^2\bigr)^{1/2}
+\le\tfrac12\,2^{m/2}\max_{c\ne0}|\beta_c|$ \cite{Vaz87}.
+\end{lemma}
+\begin{proof}
+Let $P$ be the distribution of $Z$. Fourier expansion gives
+\[
+  P(z)-2^{-m}=2^{-m}\textstyle\sum_{c\ne0}\beta_c(-1)^{\ip{c}{z}},
+\]
+and Parseval gives
+$\|P-U\|_2^2=2^{-m}\sum_{c\ne0}\beta_c^2$. By Cauchy--Schwarz,
+$\SD=\tfrac12\|P-U\|_1\le\tfrac12\,2^{m/2}\|P-U\|_2$.
+\end{proof}
+
+% =====================================================================
+\section{System model}\label{sec:system}
+
+\begin{definition}[Parties, epochs, channels]
+Two parties $A$ and $B$ exchange keys in epochs $x=1,2,\dots$. The channel set is
+$P\cup H$: network paths $P=\{1,\dots,n\}$ and hubs $H=\{1,\dots,m\}$ (possibly
+$m=0$). In epoch $x$, path $i$ is bound to a public-key family $\pi_x(i)\in\cF$.
+Each hub $j$ holds pools of one-time pads pre-shared separately with $A$ and with
+$B$; the arrangement is that of \cite{DSKE22}.
+\end{definition}
+
+\begin{definition}[Long-term secrets]\label{def:longterm}
+Each party's long-term secrets are its signing key and its unused hub pads. Its
+ephemeral state is the chain state $R$.
+\end{definition}
+
+\begin{definition}[Ideal channel]\label{def:channel}
+In epoch $x$, channel $k\in P\cup H$ gives the transmitted value to the adversary
+only if the leakage predicate (Definition~\ref{def:leak}) holds; otherwise it gives
+only its length.
+\end{definition}
+
+\begin{definition}[Authentication predicate]\label{def:auth}
+$\Auth(x)$: in epoch $x$ both parties run a session whose counterpart really is
+the claimed identity; the adversary impersonates no one. If $\neg\Auth(x)$, the
+adversary has taken a party's place and sees everything sent in that epoch as a
+recipient.
+\end{definition}
+
+\begin{assumption}[Log]\label{as:log}\status{Assumption}
+There is an append-only log. Every entry seen by one honest party is seen by all
+honest parties within time $\Delta$, and no entry can be removed (consistency).
+In practice, a replicated Byzantine-fault-tolerant ledger or a blockchain.
+\end{assumption}
+
+\begin{requirement}[Erasure]\label{req:erase}
+Used pad slices, old state, epoch-specific secret keys and used keys are erased
+once the operation is confirmed (see the commit rule in §\ref{sec:protocol}).
+\end{requirement}
+
+% =====================================================================
+\section{Adversary model}\label{sec:adversary}
+
+\begin{definition}[Adversary]
+$\cA=(O,B,C,E)$: $O\subseteq P\times\N$ recorded (path, epoch) pairs;
+$B\subseteq\cF$ families broken at any time; $C\subseteq H\times\N$ compromised
+(hub, epoch) pairs; $E\subseteq\N$ endpoint compromise epochs. The adversary is
+bounded during sessions and unbounded afterwards (and always unbounded for the
+information-theoretic results).
+\end{definition}
+
+\begin{definition}[Consequences of compromise]\label{def:compromise}
+If $y\in E$ the adversary obtains:
+\begin{enumerate}[label=(\alph*)]
+  \item all shares of epoch $y$, $K^y$, $R^{y-1}$ and $R^y$;
+  \item the remaining hub pads; hence, for every $j$, all pairs $(j,x)$ with
+        $y<x<\rho_j$ are added to $C$, where $\rho_j$ is the first epoch in which
+        pads with that hub are re-established (Proposition~\ref{prop:reprov});
+  \item the signing key; hence, until the key is rotated or revoked, the adversary
+        can create $\neg\Auth(x)$.
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Leakage predicates]\label{def:leak}
+\begin{align*}
+  \Lambda_i(x) &:= (i,x)\in O \,\wedge\, \pi_x(i)\in B
+  \qquad\text{(path)},\\
+  \Gamma_j(x)  &:= (j,x)\in C
+  \qquad\text{(hub)},\\
+  T(x) &:= x\in E \;\vee\; \neg\Auth(x) \;\vee\;
+  \Bigl(\textstyle\bigwedge_{i\in P}\Lambda_i(x)\wedge\bigwedge_{j\in H}\Gamma_j(x)\Bigr).
+\end{align*}
+If $T(x)$ holds, epoch $x$ is a \emph{full-leak} epoch. In the threshold variant
+(§\ref{sec:tradeoff}) the last term becomes ``at least $t$ channels leak''.
+\end{definition}
+
+\begin{remark}[Breaking versus recording]\label{rem:record}
+A path share leaks only if the path was recorded \emph{and} its family is broken
+at some point. An adversary that breaks every family but failed to record one path,
+and an adversary that records every path but cannot break one family, are equally
+unable to learn that epoch's path component.
+\end{remark}
+
+\begin{definition}[View]\label{def:view}
+$\View_\cA$: all values on leaking channels; all ciphertexts visible on the
+network; all log entries (including each epoch's confirmation value $C^x$);
+everything exposed by Definition~\ref{def:compromise}; keys $K^{e'}$ revealed
+through application use (for $e'$ other than the target epoch); and the
+adversary's own randomness.
+\end{definition}
+
+% =====================================================================
+\section{Construction}\label{sec:construction}
+
+\begin{construction}[Shift-register chain]\label{con:chain}
+Block length $\ell$, depth $c\ge0$. In epoch $x$ every channel carries, in both
+directions, fresh uniform shares of $(c+1)\ell$ bits. $F^x$ is the XOR of all
+shares of the epoch, $F^x=(F^x_0,\dots,F^x_c)$. With state
+$R^{x-1}=(R^{x-1}_1,\dots,R^{x-1}_c)$ and $R^0=0$:
+\[
+  K^x=F^x_0\oplus R^{x-1}_1,\qquad
+  R^x_t=F^x_t\oplus R^{x-1}_{t+1}\ (1\le t<c),\qquad R^x_c=F^x_c .
+\]
+$K^x=(K^x_{\mathrm{app}}\,\|\,K^x_{\mathrm{mac}}\,\|\,G^x)$ is split into disjoint
+parts. $\Khat^x=(K^x_{\mathrm{app}},K^x_{\mathrm{mac}})$ is the part meant to stay
+secret. $G^x$ is never published; it only masks the confirmation value written to
+the log:
+\[
+  C^x \;=\; G^x\oplus \mathrm{H}\bigl(\text{``confirm''}\,\|\,\Khat^x\,\|\,R^x\bigr)_{[1..|G|]} .
+\]
+\end{construction}
+
+\begin{lemma}[Expansion]\label{lem:expand}\status{Proved; Lean; Tested}
+$R^x_t=\bigoplus_{r=0}^{\min(c-t,x-1)}F^{x-r}_{t+r}$ and
+$K^x=\bigoplus_{r=0}^{\min(c,x-1)}F^{x-r}_{r}$.
+\end{lemma}
+\begin{proof}
+Induction on $x$: for $x=1$ both identities are the definitions. For $x>1$,
+$R^x_c=F^x_c$, and for $t<c$, $R^x_t=F^x_t\oplus R^{x-1}_{t+1}$; substituting the
+induction hypothesis for $R^{x-1}_{t+1}$ and shifting the index gives the first
+identity. The second follows by applying the same expansion to
+$K^x=F^x_0\oplus R^{x-1}_1$. In Lean, for the steady state ($c<x$):
+\texttt{rstate\_closed} and \texttt{kchain\_closed}.
+\end{proof}
+
+\begin{corollary}[Block disjointness]\label{cor:disjoint}\status{Proved; Lean; Tested}
+$F^x_t$ appears in exactly one key, $K^{x+t}$. It appears in a state $R^y$ if and
+only if $x\le y<x+t$.
+\end{corollary}
+\begin{proof}
+From the uniqueness of the indices in Lemma~\ref{lem:expand}. In Lean,
+\texttt{key\_hit}, \texttt{key\_miss} and \texttt{rstate\_flip} state this as
+``what changes when the block is shifted''.
+\end{proof}
+
+\begin{construction}[Share authentication]\label{con:shareauth}
+To each path share, $A$ appends an extension $e^x_i$ that does not enter $F^x$.
+The XOR of the extensions is split into one one-time MAC key per hub,
+$\kappa^x_j=(a_j,b_j)\in\mathbb{F}_p^2$ with $p=2^{127}-1$. Through hub $j$, $A$
+sends
+\[
+  (u^x_j\,\|\,\tau_j)\oplus\mathrm{pad}^{A,j}_x,\qquad
+  \tau_j=b_j+\sum_{i=1}^{L}\mu_i\,a_j^{\,i}\ \bmod p ,
+\]
+where $\mu_1,\dots,\mu_L$ are the 120-bit chunks of the message $(j,x,u^x_j)$. The
+hub decrypts with its pad and re-encrypts with $B$'s pad. \emph{The tag is inside
+the pad}; it never appears on the network. $B$ does not use the share without
+verifying the tag.
+\end{construction}
+
+\begin{remark}[XOR is malleable]\label{rem:malleable}
+Whoever can modify a share can shift the key by a known difference without learning
+it. So, although secrecy does not need it, every hub share is authenticated end to
+end for integrity (§\ref{sec:integrity}).
+\end{remark}
+
+% =====================================================================
+\section{Main theorem}\label{sec:main}
+
+\begin{theorem}[Perfect secrecy of the chain]\label{thm:main}
+\status{Proved; ideal-channel model; core in Lean; Tested}
+Fix $e\ge1$ and an honest party $P\in\{A,B\}$. Suppose there is an $x$ with
+\begin{enumerate}[label=(\roman*)]
+  \item $\max(1,e-c)\le x\le e$;
+  \item $\neg T(x)$;
+  \item no $y\in E$ with $x<y\le e$.
+\end{enumerate}
+Then the secret part $\Khat^e_P$ of $P$'s key is uniform and independent of
+$\View_\cA$. The adversary may be active during sessions (dropping messages,
+impersonating parties in other epochs) and unbounded afterwards.
+\end{theorem}
+
+\begin{proof}
+By $\neg T(x)$, $x\notin E$, $\Auth(x)$ holds, and at least one share $h$ of epoch
+$x$ travelled over a non-leaking channel. Let $t:=e-x\in[0,c]$. For each
+$\delta\in\bits{|\Khat|}$, let $\sigma_\delta$ be the map that places $\delta$ on
+the $\Khat$ coordinates and XORs it into block $t$ of $h$. If $h$ is a hub share,
+$\sigma_\delta$ also adjusts that hub's epoch-$x$ pads so that the network
+ciphertexts do not change: each pad is shifted by the difference between the new
+and old $(u\|\tau)$. The map is invertible, since the old $u$ is recovered from the
+new one and the tag difference is computed from it. All randomness is uniform and
+finite, so $\sigma_\delta$ preserves the measure. To apply Lemma~\ref{lem:shift}
+it suffices to show two things.
+
+\emph{(a) The view does not change.} The adversary's behaviour depends only on its
+view, and every message sent by an honest party either does not depend on $h$ or
+depends on it only through a part invisible to the adversary. By induction over the
+interaction the whole view stays the same. In detail:
+\begin{itemize}
+  \item $h$ does not leak; the other shares and their extensions do not change, so
+        neither do the MAC keys nor the other hubs' tags.
+  \item If $h$ is a hub share, the network ciphertexts stay the same thanks to the
+        pad adjustment. The pads are not in the view: $\Gamma_j(x)$ is false, and
+        by Definition~\ref{def:compromise}(b) a compromise before $x$ that exposed
+        the pads would have made $\Gamma_j(x)$ true.
+  \item $F^x$ changes only in block $t$ and only on the $\Khat$ coordinates. By
+        Corollary~\ref{cor:disjoint} this block appears only in the key $K^e$ and
+        in the states $R^y$ with $x\le y<e$; for $e'\ne e$, $\Khat^{e'}$ does not
+        change. Confirmation values: if $y<x$ or $y>e$, no input of $C^y$
+        changes. For $y=x+s$ ($0\le s\le t$), $G^y$ contains the $G$ coordinates
+        of block $s$ of $h$ (Lemma~\ref{lem:expand}). $\sigma_\delta$ adds to these
+        coordinates an adjustment $d_s$ that keeps $C^y$ fixed. $C^{x+s}$ depends
+        only on block $s$ and (through the state) on blocks with larger index, so
+        the adjustments are computed in the order $s=t,t-1,\dots,0$ and each $d_s$
+        depends only on adjustments with larger index. The system is triangular,
+        so the map stays invertible. $G$ coordinates are never published, so these
+        adjustments appear nowhere else.
+  \item States exposed for $y\in E$: by (iii) either $y<x$ or $y>e$. If $y<x$, what
+        is exposed depends only on epochs before $x$. If $y>e$, then $y-1\ge x+t$
+        and by Corollary~\ref{cor:disjoint} the block is in neither $R^{y-1}$ nor
+        $R^{y}$. The pads and ephemeral keys of epoch $x$ were erased
+        (Requirement~\ref{req:erase}).
+  \item By $\Auth(x)$ there is no impersonation in epoch $x$. Even if the adversary
+        impersonates a party in other epochs, the honest party's messages (fresh
+        shares, tags, confirmation values) either do not depend on the shifted
+        coordinates of $h$ or stay unchanged through the adjustment above.
+\end{itemize}
+
+\emph{(b) The key shifts by exactly $\delta$.} $P$'s chain update is linear. Values
+injected by the adversary are functions of its view and so, by (a), unchanged. By
+Lemma~\ref{lem:expand}, $K^e_P$ contains $F^x_t$ exactly once, hence
+$\Khat^e_P\circ\sigma_\delta=\Khat^e_P\oplus\delta$.
+
+Lemma~\ref{lem:shift} gives the result.
+\end{proof}
+
+\begin{remark}[With the betrayal mechanism]
+If the commitments of §\ref{sec:betrayal} are enabled, they enter the view and
+are computational. The theorem then holds computationally (with an extra term as
+in Theorem~\ref{thm:comp}); for the everlasting version see
+Remark~\ref{rem:betrayal-limits}(3).
+\end{remark}
+
+\begin{remark}[Lean counterpart]
+The chain-related part of (a) and (b), for arbitrary $c$ in the steady state, is
+the content of \texttt{key\_hit}, \texttt{key\_miss} and \texttt{rstate\_flip}.
+Measure preservation and ``the view consists exactly of these components'' are
+modelling steps outside Lean.
+\end{remark}
+
+\begin{corollary}[Cut set]\label{cor:cut}\status{Proved}
+A necessary condition for any information about $\Khat^e_P$ is
+\[
+  \forall x\in[\max(1,e-c),\,e]:\quad T(x)\ \vee\ \exists\,y\in E,\ x<y\le e .
+\]
+\end{corollary}
+
+\begin{corollary}[Properties]\label{cor:props}\status{Proved}
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Forward secrecy.} Compromises after $e$ do not expose $\Khat^e$.
+  \item \textbf{Post-compromise recovery.} From the first $x$ after $y\in E$ with
+        $\neg T(x)$, and absent a new compromise, every key with $x\le e\le x+c$ is
+        secret. By Definition~\ref{def:compromise} this $x$ requires $\Auth(x)$ (the
+        stolen signing key has been revoked, or the adversary stayed passive in
+        that epoch), and until pads are re-established the witness must come from
+        a path.
+  \item \textbf{Hubs alone are not enough.} If a single path does not leak in an
+        epoch, collusion of all hubs does not make it a full-leak epoch.
+  \item \textbf{Computing power alone is not enough.} If a single hub is honest,
+        $B=\cF$ together with recording every path does not make the epoch a
+        full-leak epoch.
+\end{enumerate}
+\end{corollary}
+
+\begin{remark}[Limit of post-compromise security]
+No protocol can recover on its own against an adversary that stole the signing key
+and actively sits in the middle in every epoch; this is the known limit in the
+post-compromise security literature \cite{CCG16}. The answer here is not to beat
+that limit but to make the attack visible (Theorem~\ref{thm:fork}) and revoke the
+identity (Theorem~\ref{thm:revoke}).
+\end{remark}
+
+\begin{remark}[Tests]
+The exhaustive test of v0.1 (245 adversary structures) still applies. A faithful
+Python mirror of the Lean statements held in 754\,000 cases. The threshold-hub
+variant was tested by exhaustive counting over a small finite field with no
+violation. With the v0.4 confirmation value $C^y=G^y\oplus\mathrm{H}(\Khat^y\|R^y)$
+in the view, the theorem was also tested by enumerating every share value over 65
+adversary structures; no violation.
+\end{remark}
+
+% =====================================================================
+\section{Integrity and agreement}\label{sec:integrity}
+
+\begin{theorem}[Share integrity]\label{thm:integrity}\status{Proved; Tested}
+Let $\Auth(x)$ hold and let the extension of at least one path stay hidden from the
+adversary. The probability that a malicious hub makes $B$ accept a share $u'\ne u$
+is at most
+\[
+  \varepsilon_{\mathrm{mac}} \;=\; L/p+2^{-125}.
+\]
+For $c=2$ and 80-byte blocks, $L=19$ and $\varepsilon_{\mathrm{mac}}<2^{-122}$.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:xor} the MAC key $(a,b)$ is uniform and independent of the hub's
+view and of $u$; the $2^{-125}$ term is the statistical distance of reducing 128
+bits modulo $p$, for two elements. The hub sees $(u,\tau)$; since $b$ is uniform,
+$\tau$ reveals nothing about $a$. A forgery succeeds only if
+$\tau'-\tau=\sum_i(\mu'_i-\mu_i)a^i$. The chunks are smaller than $p$ and
+$u'\ne u$, so this means $a$ is a root of a nonzero polynomial of degree at most
+$L$, which has at most $L$ roots, while $a$ is uniform \cite{WC81}. The bound is
+tight: for $p=31$, $L=3$, exhaustive search found the worst case to be exactly
+$3/31$.
+\end{proof}
+
+\begin{corollary}[Agreement]\label{cor:agree}\status{Proved}
+Under the conditions of Theorem~\ref{thm:integrity}, in an epoch with $m$ hubs,
+$\Pr[\text{no abort}\wedge F^x_A\ne F^x_B]\le m\,\varepsilon_{\mathrm{mac}}$.
+Parties starting from the same state derive the same key.
+\end{corollary}
+
+\begin{proposition}[Confirmation]\label{prop:confirm}\status{Proved; Tested}
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Secrecy.} If $G^x$ is uniform and independent of $\Khat^x$ and of
+        the view, so is $C^x$; publishing $C^x$ leaks nothing
+        information-theoretically.
+  \item \textbf{Detection.} Model $\mathrm{H}$ as a random oracle. If
+        $(K^x_A,R^x_A)\ne(K^x_B,R^x_B)$ and the difference comes from a party that
+        does not know $A$'s values, then $\Pr[C^x_A=C^x_B]\le 2^{-|G|}+q_{\mathrm H}\,2^{-\Hmin}$,
+        where $q_{\mathrm H}$ is the number of oracle queries and $\Hmin$ is the
+        min-entropy of $\Khat^x_A$ given the adversary's view.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) Lemma~\ref{lem:xor}. (b) If the difference is only in the $G$ coordinates,
+the $C$ values differ with certainty. If it also touches $\Khat$ or the state, then
+$\mathrm{H}(\Khat_A\|R_A)$ and $\mathrm{H}((\Khat_A\|R_A)\oplus\Delta)$ are independent and
+uniform unless the adversary queries $\Khat_A$; equality then occurs with
+probability $2^{-|G|}$. The probability of such a query is bounded by the second
+term.
+\end{proof}
+
+\begin{remark}[Why a hash suffices]
+Detection is an integrity guarantee and need not be everlasting, so basing it on a
+computational assumption does not weaken everlasting secrecy. The secrecy side (a)
+is unconditional.
+\end{remark}
+
+\begin{remark}[Limit]\label{rem:integrity-limit}
+In an epoch where every path's extension leaks, a malicious hub can produce a valid
+forged tag; the reference implementation demonstrates this. In that epoch integrity
+rests only on hub honesty or on auditing (§\ref{sec:hubs}). Secrecy is unaffected:
+accepting a modified share does not expose the key to the adversary.
+\end{remark}
+
+% =====================================================================
+\section{Computational realisation and everlasting secrecy}\label{sec:realize}
+
+\begin{construction}[Path channel]\label{con:path}
+The receiver generates a fresh ephemeral key pair of family $\pi_x(i)$ and sends
+the public half, signed. The sender runs $(\mathit{ct},k)\getsr\mathsf{Encap}(\mathit{pk})$,
+computes $(s\|e)\oplus\mathsf{PRG}(k)$ and sends it with $\mathit{ct}$, signed. The
+receiver decapsulates and erases the secret half.
+\end{construction}
+
+\begin{theorem}[Computational secrecy]\label{thm:comp}\status{Proved}
+Assume the conditions of Theorem~\ref{thm:main} except $\neg T(x)$. Let
+$x\notin E$, let neither party's signing key have been stolen before $x$ (or, if
+stolen, revoked and replaced), and let a share $h$ of epoch $x$ travel over a path
+whose family is $f=\pi_x(i)$. For every probabilistic polynomial-time distinguisher
+$D$,
+\[
+  \bigl|\Pr[D(\View,\Khat^e_P)=1]-\Pr[D(\View,\U{})=1]\bigr|
+  \;\le\; \varepsilon_{\mathrm{sig}}+\varepsilon^{\mathrm{cpa}}_{f}+\varepsilon_{\mathrm{prg}} ,
+\]
+where the terms are the adversary's advantages against signature forgery, the
+chosen-plaintext security of $f$, and the pseudorandomness of the generator.
+\end{theorem}
+\begin{proof}
+By a sequence of games.
+\begin{itemize}
+  \item[$H_0$] The real protocol.
+  \item[$H_1$] Abort if, in epoch $x$, the receiver's public key or the sender's
+        ciphertext is impersonated. Since the signing keys were not stolen,
+        impersonation requires a forgery: $|H_0-H_1|\le\varepsilon_{\mathrm{sig}}$.
+  \item[$H_2$] Replace the KEM key for $(i,x)$ by a uniform $k^*$. The reduction
+        embeds its challenge $(\mathit{pk}^*,\mathit{ct}^*,k_b)$ in this slot and
+        runs everything else itself; the receiver need not decapsulate, since the
+        reduction chose $h$. Compromises at $y>e$ do not expose the ephemeral secret
+        key (erased); compromises at $y<x$ do not yet contain it.
+        $|H_1-H_2|\le\varepsilon^{\mathrm{cpa}}_f$.
+  \item[$H_3$] Replace $\mathsf{PRG}(k^*)$ by a uniform string.
+        $|H_2-H_3|\le\varepsilon_{\mathrm{prg}}$.
+\end{itemize}
+In $H_3$ the ciphertext of $h$ is independent of $h$; this is exactly a
+non-leaking ideal channel for $h$. The proof of Theorem~\ref{thm:main} uses only
+that this one channel is ideal, so the distinguisher's advantage in $H_3$ is zero.
+\end{proof}
+
+\begin{theorem}[Everlasting secrecy]\label{thm:everlasting}\status{Proved}
+Let the witness share $h$ of Theorem~\ref{thm:main} be \emph{information-theoretic}:
+it travelled over a path that was never recorded, or through an honest hub whose
+pads stayed secret. If the adversary is bounded during sessions and unbounded
+afterwards, then
+$\SD\bigl((\View,\Khat^e_P),(\View,\U{})\bigr)\le\varepsilon_{\mathrm{sig}}$, where
+$\varepsilon_{\mathrm{sig}}$ is only the probability of a signature forgery during
+the sessions.
+\end{theorem}
+\begin{proof}
+A forgery is useful only during a session, and its probability is at most
+$\varepsilon_{\mathrm{sig}}$. Without a forgery, the transcript has the same
+distribution as in the ideal model where $h$'s channel is ideal and non-leaking.
+Every other path is treated as leaking in the worst case ($B=\cF$).
+Theorem~\ref{thm:main} holds against an unbounded distinguisher.
+\end{proof}
+
+\begin{remark}[The open question of v0.1]
+v0.1's open question 7.6 (combining everlasting and computational security) is
+closed in the game-based model by Theorems~\ref{thm:comp} and~\ref{thm:everlasting}.
+Long-term security in the universal composability framework \cite{MQU10} is a
+stronger claim and is not proved here.
+\end{remark}
+
+\begin{proposition}[What family rotation buys]\label{prop:rotation}\status{Proved}
+The path component of epoch $x$ leaks only if $\forall i:(i,x)\in O\wedge\pi_x(i)\in B$.
+\begin{enumerate}[label=(\alph*)]
+  \item If $\pi_x$ covers all of $\cF$ in every epoch ($n\ge|\cF|$ and the
+        assignment is onto), a single unbroken family protects every epoch, and
+        rotation adds nothing.
+  \item If $n<|\cF|$, an unbroken family $f$ protects only the epochs to which $f$
+        is assigned; rotation shortens runs of consecutive unprotected epochs.
+\end{enumerate}
+The rotation schedule must be derived from shared state, not negotiated; otherwise
+the adversary can force a downgrade to a weak family.
+\end{proposition}
+\begin{proof}
+Directly from Definition~\ref{def:leak}. In (a), every epoch has a path bound to
+$f$, and for that path $\pi_x(i)\notin B$.
+\end{proof}
+
+% =====================================================================
+\section{The bound between robustness and secrecy}\label{sec:tradeoff}
+
+\begin{theorem}[Tight bound]\label{thm:tradeoff}\status{Proved; Tested}
+Let $A$ and $B$, with no prior shared secret, establish a key interactively over
+$N$ authenticated channels. The adversary may listen to at most $\lambda$ channels
+and silence at most $\delta$ channels; under authentication, modifying is equivalent
+to silencing. The following two requirements can be met together if and only if
+$\lambda+\delta<N$:
+\begin{enumerate}[label=(\alph*)]
+  \item when at most $\delta$ channels are silenced, both parties output the same key;
+  \item an adversary listening to at most $\lambda$ channels learns nothing about
+        the key.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\emph{Necessity.} Let $\lambda+\delta\ge N$. The adversary silences $\delta$
+channels and listens to the remaining $N-\delta\le\lambda$. All delivered traffic
+($\mathcal T$) is in its view. The parties' randomness is independent, and the pairs
+$(r_A,r_B)$ consistent with a given transcript form a product set, so $r_A$ and
+$r_B$ are conditionally independent given $\mathcal T$. If $K_A=f(r_A,\mathcal T)$
+and $K_B=g(r_B,\mathcal T)$ are equal with probability~1, two functions of
+conditionally independent variables can agree almost surely only if both are
+constant. Hence the key is a function of $\mathcal T$, the adversary computes it,
+and (b) fails.
+
+\emph{Sufficiency.} Let $\lambda\le N-\delta-1$. Each party sends its component
+with Shamir sharing \cite{Shamir79} of threshold $t=N-\delta$, one share per
+channel. At least $t$ channels arrive; modified ones are rejected by
+authentication; (a) holds. The $\lambda\le t-1$ observed shares reveal nothing
+about the component; (b) holds. Tested by exhaustive counting over a small field.
+\end{proof}
+
+\begin{remark}[The exact form of the dialectical synthesis]
+The XOR design of v0.1 is the endpoint $\delta=0$, $\lambda=N-1$ of the bound:
+strongest secrecy, zero robustness. Secrecy wants every share hidden; availability
+wants every share delivered. Theorem~\ref{thm:tradeoff} says exactly where this
+tension is resolved: every unit of silencing tolerance is paid for with a unit of
+listening tolerance, and beyond the bound nothing is possible. The chain state does
+not beat the bound; it only lets secrecy survive full-leak epochs for $c$ epochs.
+\end{remark}
+
+\begin{corollary}[Threshold variant]\label{cor:threshold}\status{Proved; Tested}
+If fresh material is shared $t$-of-$N$ over $N=n+m$ channels with Shamir sharing,
+Theorem~\ref{thm:main} holds with the last term of $T(x)$ replaced by ``at least $t$
+channels leak in epoch $x$'', and the protocol tolerates the loss of $N-t$ channels.
+\end{corollary}
+\begin{proof}
+In the proof of Theorem~\ref{thm:main} take the shared component $U$ instead of
+$h$. For the set $S$ of leaking channels, $|S|\le t-1$. There is a polynomial
+$\Delta$ of degree at most $t-1$ with $\Delta(0)=\delta$ and $\Delta|_S=0$
+(interpolation). Shifting the sharing polynomial by $\Delta$ preserves the measure,
+leaves the shares in $S$ unchanged and shifts $U$ by $\delta$. The changed shares
+are on non-leaking channels; at hubs the pads are adjusted. The rest is unchanged.
+\end{proof}
+
+% =====================================================================
+\section{Randomness subsystem}\label{sec:rng}
+
+\begin{definition}[Source models]\label{def:sources}
+\textbf{M1} sources independent, at least one uniform. \textbf{M2} independent,
+each with high min-entropy. \textbf{M3} at least one with high min-entropy, the
+others arbitrarily dependent but independent of the extractor seed. \textbf{M4} a
+malicious source sees the seed and the other sources. XOR suffices in M1. It fails
+in M3: a bad source can copy the good one and XOR yields zero. Nothing works in M4.
+\end{definition}
+
+\begin{construction}[Grouped generation]\label{con:rng}
+Sources are split into physically isolated groups. \textbf{Group a} (seedless): a
+two-source extractor on two isolated sources (Theorem~\ref{thm:multibit}).
+\textbf{Group b} (seeded): outputs are concatenated and compressed with a universal
+hash; the seed is fixed \emph{after} sampling. \textbf{Group c}: contributions from
+the counterparty and from the hubs. The final output is the XOR of group outputs. A
+group whose health test fails outputs nothing. At the information-theoretic tier the
+output is never stretched with a pseudorandom generator.
+\end{construction}
+
+\begin{proposition}[Group b]\label{prop:groupb}\status{Proved}
+If $\Havg(X_i\mid E)\ge k_0$ for some $i$, then
+\[
+  \SD\bigl((h_S(X),S,E),(\U{m},S,E)\bigr)\le\tfrac12\,2^{-(k_0-m)/2}.
+\]
+\end{proposition}
+\begin{proof}
+Lemmas~\ref{lem:concat} and~\ref{lem:lhl}.
+\end{proof}
+
+\begin{proposition}[XOR across groups]\label{prop:groups}\status{Proved}
+If one group output $R_a$ is $\varepsilon$-uniform given the other groups and the
+view, then $\bigoplus_b R_b$ is $\varepsilon$-uniform given the view.
+\end{proposition}
+\begin{proof}
+Lemmas~\ref{lem:dp} and~\ref{lem:xor}.
+\end{proof}
+
+\begin{lemma}[Hadamard norm]\label{lem:hadamard}\status{Proved}
+For $H[x,y]=(-1)^{\ip{x}{y}}$ with $x,y\in\bits{N}$, $HH^{\top}=2^NI$, hence
+$\|H\|_2=2^{N/2}$.
+\end{lemma}
+\begin{proof}
+$\sum_y(-1)^{\ip{x\oplus x'}{y}}$ is $2^N$ if $x=x'$ and $0$ otherwise.
+\end{proof}
+
+\begin{theorem}[Inner-product bit]\label{thm:twosource}\status{Proved; Tested}
+If $X,Y\in\bits{N}$ are independent with $\Hmin(X)\ge k_1$ and $\Hmin(Y)\ge k_2$,
+then $\bigl|\mathbb{E}[(-1)^{\ip{X}{Y}}]\bigr|\le 2^{(N-k_1-k_2)/2}$ \cite{CG88}.
+\end{theorem}
+\begin{proof}
+Let $p,q$ be the distribution vectors. By Lemma~\ref{lem:hadamard},
+$|p^{\top}Hq|\le\|p\|_2\,2^{N/2}\,\|q\|_2$, and
+$\|p\|_2^2=\sum p_x^2\le\max_x p_x=2^{-k_1}$; likewise for $q$.
+\end{proof}
+
+\begin{theorem}[Multi-bit extraction]\label{thm:multibit}\status{Proved; Tested}
+Let $\alpha\in\mathrm{GF}(2^N)$ have degree $N$ and $m\le N$. If
+$Z_i=\ip{X}{\alpha^{i-1}Y}$ for $i=1,\dots,m$ (product in the field), then
+\[
+  \SD(Z,\U{m})\;\le\;2^{(m+N-k_1-k_2)/2-1}.
+\]
+If independence and the min-entropy bounds hold conditioned on each $E=e$, the same
+bound holds for $(Z,E)$.
+\end{theorem}
+\begin{proof}
+For $c\ne0$, $\ip{c}{Z}=\ip{X}{\gamma_cY}$ with $\gamma_c=\sum_ic_i\alpha^{i-1}$.
+Since $1,\alpha,\dots,\alpha^{m-1}$ are linearly independent, $\gamma_c\ne0$;
+multiplication by $\gamma_c$ is invertible and $\Hmin(\gamma_cY)=\Hmin(Y)$.
+Theorem~\ref{thm:twosource} bounds every bias by $2^{(N-k_1-k_2)/2}$, and
+Lemma~\ref{lem:vazirani} gives the result.
+\end{proof}
+
+\begin{remark}[Example parameters]
+With $N=1024$-bit samples per source and a conservative min-entropy rate of
+$0.75$ ($k_1=k_2=768$), $m=256$ bits give $\SD\le2^{-129}$. For more efficient
+two-source extractors see \cite{DEOR04}.
+\end{remark}
+
+\begin{remark}[Public randomness beacons and limits]
+A stream everyone can see cannot be a source of secret keys; its proper role is the
+extractor seed, and the rule ``sample first, then seed'' ensures the seed is
+independent of the sources. A beacon's output is often only computationally
+unpredictable; then group b's guarantee is computational and the
+information-theoretic claim must come from group a or c. Health tests cannot detect
+a backdoored generator. Min-entropy estimates rest on the physical model of the
+source and cannot be verified.
+\end{remark}
+
+% =====================================================================
+\section{Endpoints: detection and revocation}\label{sec:endpoint}
+
+\begin{definition}[Session record]
+At the end of a session each honest party writes the entry
+\[(x,\ \text{self},\ \text{counterpart},\ \mathit{sid},\ C^x)\]
+to the log, where $\mathit{sid}=\mathrm{H}(\nu_A,\nu_B,x)$ derives from both
+parties' fresh nonces. Each party keeps the set of session identifiers it
+participated in ($S_A$) and reads the log at least every $\Delta_c$.
+\end{definition}
+
+\begin{theorem}[Detection of active use]\label{thm:fork}\status{Proved; Tested}
+Under Assumption~\ref{as:log}, if the adversary uses a stolen state and signing key
+to complete a session in $A$'s name with an honest $B$, then $A$ raises an alarm
+within $\Delta+\Delta_c$, except with probability at most $q^2/2^{|\mathit{sid}|}$,
+where $q$ is the number of sessions.
+\end{theorem}
+\begin{proof}
+$B$ is honest and writes an entry naming $A$ as counterpart. By consistency the
+entry is visible to $A$ within $\Delta$. Because $\mathit{sid}$ contains $B$'s fresh
+nonce, it can be in $S_A$ only through a collision. So $A$ sees a session it did not
+take part in.
+\end{proof}
+
+\begin{proposition}[Next exchange]\label{prop:next}\status{Proved; Tested}
+After such a session $B$'s epoch counter has advanced, and $A$'s next honest
+exchange stops on a counter mismatch. Without counters and with $c\ge1$, it shows
+up as a conflicting confirmation value in the log, by
+Proposition~\ref{prop:confirm}.
+\end{proposition}
+\begin{proof}
+The counter part is by definition. If $c\ge1$, $B$'s state was updated with
+uniform shares that $A$ never saw; subsequent keys diverge and
+Proposition~\ref{prop:confirm} applies. For $c=0$ there is no state and this second
+signal does not arise.
+\end{proof}
+
+\begin{proposition}[Passive copying is undetectable]\label{prop:passive}\status{Proved}
+For an adversary that copies a party's memory and does nothing else, the joint
+distribution of all honest parties' views is the same as without the copy. No
+protocol can detect it.
+\end{proposition}
+\begin{proof}
+Honest views are functions of honest randomness and delivered messages; reading
+changes neither. The damage is bounded by Corollary~\ref{cor:props}(b).
+\end{proof}
+
+\begin{construction}[Revocation]\label{con:kill}
+There are $N_r$ authorities. A revocation entry is valid if it carries
+$t_{\mathrm{rev}}$ distinct authority signatures. Honest parties and honest hubs
+start no new session with, and relay nothing for, an identity revoked in their view
+of the log (\emph{withholding}).
+\end{construction}
+
+\begin{theorem}[Revocation]\label{thm:revoke}\status{Proved; Tested}
+Let at most $t_{\mathrm{rev}}-1$ authorities be malicious and let
+Assumption~\ref{as:log} hold.
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{No wrongful revocation.} An honest identity cannot be revoked
+        unless at least one honest authority approves (except with
+        $\varepsilon_{\mathrm{sig}}$).
+  \item \textbf{Effect.} If the entry is written at time $\tau$, no session started
+        after $\tau+\Delta$ establishes a key between the revoked identity and an
+        honest party. The adversary holding the stolen state cannot obtain such a
+        key, because none exists. Keys of other pairs are made of separate shares
+        and are unaffected.
+  \item \textbf{Liveness.} If $t_{\mathrm{rev}}$ honest authorities approve, the
+        entry is written and takes effect within $\Delta$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(a) A valid entry needs $t_{\mathrm{rev}}$ signatures; the malicious authorities can
+provide at most $t_{\mathrm{rev}}-1$, and the rest requires a forgery.
+(b) From consistency and the withholding rule; establishing a key requires an
+honest party's participation. (c) By definition.
+\end{proof}
+
+\begin{remark}[Design tension]
+Revocation is an attack surface: getting an honest device revoked is denial of
+service. Larger $t_{\mathrm{rev}}$ makes abuse harder and response slower. This is
+the governance counterpart of the tension in Theorem~\ref{thm:tradeoff}.
+\end{remark}
+
+% =====================================================================
+\section{The hub layer}\label{sec:hubs}
+
+\paragraph{Three properties.} Secrecy: by Corollary~\ref{cor:props}(c), even if
+all hubs collude they cannot open a key on their own. Integrity:
+Theorem~\ref{thm:integrity}. Availability: Corollary~\ref{cor:threshold}, with its
+limit given by Theorem~\ref{thm:tradeoff}.
+
+\begin{proposition}[Re-establishing pads]\label{prop:reprov}\status{Proved}
+Pads between $A$ and hub $j$ are refreshed by running the same chain protocol
+between the pair $A$--$j$ over paths. After a compromise at $y$, if $\rho_j$ is the
+first exchange epoch in the $A$--$j$ chain with an information-theoretic witness
+and no impersonation, pads produced from $\rho_j$ on are hidden from the adversary.
+\end{proposition}
+\begin{proof}
+Apply Theorem~\ref{thm:everlasting} to the pair $A$--$j$.
+\end{proof}
+
+\subsection{Proof of Gradient and independence}
+
+Leviathan's Proof of Gradient \cite{Leviathan} combines bonds, random replay audits
+and slashing. Transferred to the hub layer it solves identity multiplication (each
+identity needs a bond) and faulty relaying (a binary fraud proof); it does not solve
+covert collusion.
+
+\begin{construction}[Delivery audit]\label{con:audit}
+A hub posts a bond $\mathsf{B}$ and writes a digest of each relay to the log. Each
+relay is audited with probability $p$ through a draw derived from shared
+randomness: the receiver's receipt is compared with the hub's commitment. A
+mismatch slashes the bond.
+\end{construction}
+
+\begin{proposition}[Break-even bond]\label{prop:bond}\status{Proved; Tested}
+With reward $r$ per round, independent audit probability $p$ and the whole bond
+slashed on detection, a persistently cheating hub has non-positive expected profit
+if and only if $\mathsf{B}\ge r(1-p)/p$. If cheating has external value $V$,
+replace $r$ by $r+V$.
+\end{proposition}
+\begin{proof}
+The number of rounds before detection is geometric with mean $(1-p)/p$. The
+expected gain is $r(1-p)/p$ and the loss is $\mathsf{B}$.
+\end{proof}
+
+\begin{proposition}[Covert collusion is undetectable]\label{prop:collusion}\status{Proved}
+Collusion in which hubs only exchange shares among themselves changes no honest
+party's view; it cannot be detected from within the protocol.
+\end{proposition}
+\begin{proof}
+As for Proposition~\ref{prop:passive}.
+\end{proof}
+
+\begin{remark}
+Proposition~\ref{prop:collusion} shows that the first line of defence must be the
+absence of sufficiency rather than detection: Corollary~\ref{cor:props}(c). The
+second line is to make collusion economically unstable (§\ref{sec:betrayal}).
+\end{remark}
+
+% =====================================================================
+\section{Betrayal reward}\label{sec:betrayal}
+
+The goal is to turn colluding hubs against each other: anyone who produces a leaked
+value is rewarded and the leaker pays. We first show why this cannot be done
+naively, then give a form that can.
+
+\begin{proposition}[Impossibility of attribution]\label{prop:attrib}\status{Proved}
+Let the evidence value $w$ be a function of a value known both to hub $j$ and to a
+legitimate endpoint (say $A$): a pad, a hub share, or anything derived from them.
+Then no decision rule can distinguish ``the hub leaked $w$'' from ``$A$, or someone
+who compromised $A$, leaked $w$''.
+\end{proposition}
+\begin{proof}
+In both cases the produced value is the same function of the same random variable;
+the decision rule's inputs have the same distribution.
+\end{proof}
+
+\begin{remark}
+Traceable secret sharing \cite{GSS21} solves this with a two-party computation in
+which the dealer does not learn the shares. With a symmetric pad both sides must
+know the same value, so that route is closed here.
+\end{remark}
+
+\begin{construction}[Joint liability]\label{con:joint}
+Each pair $(A,j)$ posts bonds $D_A$ for $A$ and $D_H$ for the hub. In each epoch
+$A$ writes to the log a commitment
+$\mathrm{H}(\text{``betrayal''},j,x,u^x_j)$ to the share passing through hub $j$;
+the hub knows this value, checks it and objects if it is wrong. In each epoch $A$
+and $B$ also write $\mathrm{H}(\text{``betrayal''},x,\Khat^x)$. If anyone produces a
+preimage of an unexpired commitment:
+\begin{itemize}
+  \item for a share commitment, $D_A$ and $D_H$ are burned; for a key commitment,
+        the bonds of $A$, $B$ and all hubs of that epoch are burned;
+  \item the whistleblower receives $R$, with $R<D_A$ and $R<D_H$;
+  \item the affected pads are retired and the pair is re-established
+        (Proposition~\ref{prop:reprov}).
+\end{itemize}
+Commitments are to high-entropy values and are computationally hiding in the
+random-oracle model. In epochs with an information-theoretic witness these
+commitments weaken everlasting secrecy, so the mechanism is optional
+(Remark~\ref{rem:betrayal-limits}).
+\end{construction}
+
+\begin{theorem}[Incentives]\label{thm:betrayal}\status{Proved; Tested}
+Assume: (i) parties are rational and risk-neutral; (ii) collusive agreements cannot
+be enforced externally; (iii) whistleblowing is open to anyone and anonymous;
+(iv) a buyer profiting from a leak must learn a committed value ($u_j$ or $\Khat$)
+in order to profit. Then:
+\begin{enumerate}[label=(\alph*)]
+  \item a false report by $A$ (or another legitimate party) yields $R-D_A<0$;
+  \item a hub that sells its share certainly loses $D_H$ if the buyer is rational,
+        so it sells only at a price $\pi\ge D_H$;
+  \item a buyer purchasing all $m$ hubs has a net cost of at least $m\,(D_H-R)$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(a) Direct. (b) By (iv) the buyer learns a committed value; reporting gives it
+$R>0$ at no cost and, by (ii), cannot be prevented, so a rational buyer reports. The
+hub's payoff is $\pi-D_H$. (c) Each hub is paid at least $D_H$ and at most $R$ is
+recovered per hub.
+\end{proof}
+
+\begin{remark}[Limits]\label{rem:betrayal-limits}
+\begin{enumerate}
+  \item \textbf{(iv) can be circumvented.} Hubs and buyer can use multiparty
+        computation to output only plaintext without ever revealing a key. The
+        buyer then sees no committed value and cannot report. The mechanism does
+        not protect against this form of collusion. \status{Open}
+  \item \textbf{Compromised endpoint.} An adversary who compromised $A$ can read
+        later hub shares with the stolen pads, report them and earn $R$. This is a
+        payment for the adversary revealing itself: the report retires the pair and
+        ends silent reading. If $R$ is chosen below the value of silent reading, the
+        adversary will not report; if it does, that is an alarm.
+  \item \textbf{Cost to everlasting secrecy.} Commitments are computational and
+        enter the view. An unbounded adversary can in principle recover $u_j$ from
+        $\mathrm{H}(\cdot,u_j)$ and $\Khat$ from $\mathrm{H}(\cdot,\Khat)$. So with
+        the mechanism enabled, hub shares cannot serve as information-theoretic
+        witnesses; Theorem~\ref{thm:everlasting} remains valid only through an
+        unrecorded path, and the key commitment removes everlasting secrecy
+        altogether. Where everlasting secrecy matters, the key commitment must be
+        switched off; one chooses between the deterrent of hub bonds and the hub's
+        role as an information-theoretic witness.
+\end{enumerate}
+\end{remark}
+
+% =====================================================================
+\section{Assumption diversity measure}\label{sec:diversity}
+
+\begin{definition}[Kill set and break depth]
+$\cD$ is the set of discovery events, $\cK(f)\subseteq\cD$ the events known to break
+$f$, and $\cD^\circ$ what remains after removing universal events. Let
+$\tau(\Phi)=\min\{|D|:D\subseteq\cD^\circ,\ \forall f\in\Phi:D\cap\cK(f)\ne\emptyset\}$
+($\tau=\infty$ if the set is empty). With independent event probabilities $p_d$,
+$P_{\mathrm{fail}}(\Phi)=\Pr[\forall f\in\Phi:\ \text{some event of }\cK(f)\text{ occurs}]$.
+\end{definition}
+
+\begin{proposition}[Properties]\label{prop:divprops}\status{Proved}
+\begin{enumerate}[label=(\alph*)]
+  \item If $\Phi\subseteq\Phi'$ then $\tau(\Phi)\le\tau(\Phi')$ and
+        $P_{\mathrm{fail}}(\Phi')\le P_{\mathrm{fail}}(\Phi)$.
+  \item If $\cK(f)\cap\cD^\circ\ne\emptyset$ for every $f$, then $\tau(\Phi)\le|\Phi|$.
+  \item Computing $\tau$ is a minimum hitting set problem on the family
+        $\{\cK(f)\cap\cD^\circ\}$: NP-hard in general, solved by brute force for
+        small portfolios.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) Every set hitting all of $\Phi'$ hits $\Phi$; the event for $\Phi'$ is a subset
+of the event for $\Phi$. (b) Pick one event per family. (c) By definition.
+\end{proof}
+
+\begin{remark}[Lattice pair, corrected]\label{rem:lwe}
+For ML-KEM (module LWE) and FrodoKEM (plain LWE) the correct reasoning is: the event
+``an efficient algorithm for general lattice problems'' lies in both kill sets, so
+$\tau=1$. A discovery that only exploits module structure breaks only ML-KEM. To
+our knowledge there is no result reducing lattice families to code-based families
+or vice versa at the parameters in use, so such a pair has $\tau=2$. The measure
+sees only known reductions; a high $\tau$ is not proof of independence. An
+information-theoretic witness is the only defence that does not depend on this
+measure at all.
+\end{remark}
+
+% =====================================================================
+\section{Long-term secrets}\label{sec:proactive}
+
+A stored secret is shared $t$-of-$N$ and refreshed in every epoch by adding
+``shares of zero''. A mobile adversary that compromises fewer than $t$ holders per
+epoch learns nothing about the secret \cite{OY91,HJKY95}. \status{Known} Refresh
+messages must travel between holders over information-theoretic channels; otherwise
+the recording problem of Remark~\ref{rem:record} returns.
+
+% =====================================================================
+\section{Protocol (reference implementation)}\label{sec:protocol}
+
+\paragraph{Messages.} In epoch $x$:
+\begin{enumerate}
+  \item[M1] Each path $i$, both directions: signed $(x,i,\mathit{pk}^{x}_{i},\nu)$.
+  \item[M2] Each path $i$, both directions: signed
+        $(x,i,\mathit{ct},(s^x_i\,\|\,e^x_i)\oplus\mathsf{PRG}(k))$.
+  \item[M3] Each hub $j$: $A\to j$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$;
+        $j\to B$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$.
+  \item[M4] Log: $(x,\text{self},\text{counterpart},\mathit{sid},C^x)$; with the
+        betrayal mechanism, share and key commitments.
+\end{enumerate}
+
+\paragraph{State machine.} \textsc{Idle} $\to$ \textsc{Exchange}$(x)$ $\to$
+\textsc{Commit}$(x)$ $\to$ \textsc{Idle}. During the exchange the revocation list,
+epoch-counter equality, signatures and MAC tags are checked in that order. If any
+fails the exchange is \textsc{Aborted}: the state does not change and the shares
+are discarded, never reused. On success the new state is computed, \emph{but the
+old state is erased only once the log shows both parties wrote the same $C^x$}
+(\textsc{Commit}). This prevents desynchronisation from one-sided updates, at the
+cost of delaying forward secrecy by one log round. If reading the log produces an
+\textsc{Alarm}, the party casts a revocation vote.
+
+\paragraph{Scenario tests.} \status{Tested} The reference implementation
+(\texttt{fluid\_proto.py}). Path messages
+are signed with a stateful Lamport and Merkle signature using only \texttt{hashlib}
+(\texttt{hashsig.py}; research code, use SLH-DSA or XMSS in production). Paths
+bound to the ML-KEM family are \emph{real}: in each epoch the receiver generates a
+fresh ML-KEM key, the sender encapsulates, the share is masked with
+$\mathrm{SHAKE256}(K)$, and the receiver decapsulates and erases the ephemeral
+secret key (\texttt{mlkem.py}, FIPS~203, 240/240 on NIST ACVP vectors). HQC,
+Classic McEliece and FrodoKEM remain abstract ideal channels.
+
+\begin{center}
+\begin{tabular}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
+\toprule
+Scenario & Result \\
+\midrule
+Honest run, 20 epochs & Keys equal; matches Lemma~\ref{lem:expand} \\
+Hub adds a targeted XOR difference & MAC rejects \\
+All paths leak & Hub can forge a valid tag (Remark~\ref{rem:integrity-limit}) \\
+MAC key known, hub honest & No tag on the network; candidate share cannot be tested (v0.2 fix) \\
+Passive state theft & One unrecorded path defeats the guess; if all leak, the guess is right \\
+Active impersonation & Log alarm and counter mismatch at the next exchange \\
+Threshold revocation (2 votes) & One vote is not enough; the second triggers withholding \\
+Delivery audit & Mismatch slashes the bond \\
+Recovery with $c=2$ & Open in the full-leak epoch; closed in the next \\
+Bit flip on a signed path & Signature rejects, state preserved \\
+One-sided corruption & $C$ mismatch; both parties keep the old state (Correction 5) \\
+Threshold, 5 channels, $t=3$ & 2 losses tolerated, abort at 3 \\
+Threshold, $t-1$ / $t$ listening & Secret / adversary fully recovers (bound is tight) \\
+Corruption only in a forward block & $C$ diverges immediately; states stay equal (Correction 6) \\
+Real ML-KEM (512/768/1024 rotation) & Keys equal; recorded but unbroken path yields only ciphertext; bit flip on the wire caught \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% =====================================================================
+\section{Formal verification (Lean 4)}\label{sec:lean}
+
+\texttt{Fluid.lean} does not use Mathlib. Contents:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean & Counterpart in this document & Scope \\
+\midrule
+\texttt{xor\_cancel}, \texttt{xor\_inj}, \texttt{xor\_surj} & Lemma~\ref{lem:xor} & general \\
+\texttt{bigxor\_append} & algebra of Lemma~\ref{lem:concat} & general \\
+\texttt{rstate\_closed}, \texttt{kchain\_closed} & Lemma~\ref{lem:expand} & general $c$, $c<e$ \\
+\texttt{flip\_terms}, \texttt{kchain\_flip} & shift core & general $c$ \\
+\texttt{key\_hit}, \texttt{key\_miss}, \texttt{rstate\_flip} & Cor.~\ref{cor:disjoint}, Thm.~\ref{thm:main}(b) & general $c$ \\
+\texttt{key\_unique\_preimage} & uniformity, one bit & general \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Status.} The source is written but \emph{not compiled}, because the
+environment in which this work was done did not allow running the Lean binary.
+Every statement was tested in 754\,000 cases against a Python mirror that
+reproduces Lean's truncated \texttt{Nat} subtraction exactly; the hypotheses were
+also shown to be necessary (for example, without $c<e$ the closed form fails). The
+only remaining step is building with \texttt{lean Fluid.lean}. There is no
+\texttt{sorry}.
+
+\paragraph{Outside Lean's scope.} Measure preservation and the definition of the
+view (modelling), the physical assumptions, and the computational reductions (which
+need a game-based framework such as VCVio \cite{VCVio26}).
+
+% =====================================================================
+\section{What remains open, and why}\label{sec:limits}
+
+The part of the theory that can be closed has been closed. The items below either
+cannot be closed in principle or are outside this work.
+
+\begin{enumerate}
+  \item \textbf{Physical assumptions.} That a path was not recorded, source
+        isolation and min-entropy estimates cannot be proved mathematically.
+        Everlasting secrecy rests on at least one of them: a path the adversary
+        does not see \cite{DDWY93}, an honest hub, or the bounded-storage model
+        \cite{Maurer92,ADR02}.
+  \item \textbf{Limit of availability.} By Theorem~\ref{thm:tradeoff}, no protocol
+        can be both secret and robust in the region $\lambda+\delta\ge N$. This is
+        a proved impossibility, not a gap.
+  \item \textbf{Active, persistent impersonation.} Recovery against an adversary
+        that sits in the middle in every epoch with a stolen signing key is
+        impossible \cite{CCG16}; the answer is detection and revocation.
+  \item \textbf{Endpoint.} If the device that sees the plaintext is compromised, that
+        data is exposed.
+  \item \textbf{Hiding the computation.} The ``fluid circuit'' here is the per-epoch
+        re-randomisation of state and shares plus family rotation (proved). Hiding
+        the computation itself would require general program obfuscation; it is
+        not practical today and is out of scope.
+  \item \textbf{Betrayal reward.} Partly closed: attribution impossibility is
+        proved, and the joint-liability mechanism makes collusion costly under
+        assumption (iv) (Theorem~\ref{thm:betrayal}). Open against multiparty
+        collusion that outputs plaintext without revealing the key. \status{Open}
+  \item \textbf{Real KEM.} ML-KEM is real and validated against official vectors,
+        but not constant-time and open to side channels. The other families (HQC,
+        McEliece, FrodoKEM) are abstract in the reference implementation. The
+        signatures are real (hash-based).
+  \item \textbf{Bulk data.} The information-theoretic tier suits only key-sized
+        data; bulk data needs symmetric encryption, and the guarantee drops to
+        computational.
+  \item \textbf{Universal composability.} Long-term UC security \cite{MQU10} is not
+        proved.
+  \item The \textbf{Lean build} and \textbf{external peer review} have not yet been
+        done.
+\end{enumerate}
+
+% =====================================================================
+\begin{thebibliography}{99}\small
+
+\bibitem{ADR02} Y.~Aumann, Y.~Z.~Ding, M.~O.~Rabin. Everlasting security in the
+bounded storage model. \emph{IEEE Trans.\ Inf.\ Theory} 48(6), 2002.
+
+\bibitem{CCG16} K.~Cohn-Gordon, C.~Cremers, L.~Garratt. On post-compromise
+security. \emph{IEEE CSF}, 2016.
+
+\bibitem{CG88} B.~Chor, O.~Goldreich. Unbiased bits from sources of weak
+randomness and probabilistic communication complexity. \emph{SIAM J.\ Comput.}
+17(2):230--261, 1988.
+
+\bibitem{DDWY93} D.~Dolev, C.~Dwork, O.~Waarts, M.~Yung. Perfectly secure message
+transmission. \emph{J.\ ACM} 40(1), 1993.
+
+\bibitem{DEOR04} Y.~Dodis, A.~Elbaz, R.~Oliveira, R.~Raz. Improved randomness
+extraction from two independent sources. \emph{RANDOM}, 2004.
+
+\bibitem{DORS08} Y.~Dodis, R.~Ostrovsky, L.~Reyzin, A.~Smith. Fuzzy extractors.
+\emph{SIAM J.\ Comput.} 38(1), 2008.
+
+\bibitem{DSKE22} H.-K.~Lo, M.~Montagna, M.~von Willich. Distributed symmetric key
+establishment. arXiv:2205.00615, 2022.
+
+\bibitem{GSS21} V.~Goyal, Y.~Song, A.~Srinivasan. Traceable secret sharing and
+applications. \emph{CRYPTO}, 2021.
+
+\bibitem{HJKY95} A.~Herzberg, S.~Jarecki, H.~Krawczyk, M.~Yung. Proactive secret
+sharing. \emph{CRYPTO}, 1995.
+
+\bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
+one-way functions. \emph{STOC}, 1989.
+
+\bibitem{Leviathan} Wiener Labs. Leviathan: trustless training for the People's
+model. \texttt{github.com/wienerlabs/leviathan}, 2026.
+
+\bibitem{Maurer92} U.~Maurer. Conditionally-perfect secrecy and a provably-secure
+randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
+
+\bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal
+composability. \emph{J.\ Cryptology} 23(4):594--671, 2010.
+
+\bibitem{OY91} R.~Ostrovsky, M.~Yung. How to withstand mobile virus attacks.
+\emph{PODC}, 1991.
+
+\bibitem{Shamir79} A.~Shamir. How to share a secret. \emph{Commun.\ ACM} 22(11),
+1979.
+
+\bibitem{Vaz87} U.~Vazirani. Strong communication complexity or generating
+quasi-random sequences from two communicating semi-random sources.
+\emph{Combinatorica} 7(4):375--392, 1987.
+
+\bibitem{VCVio26} D.~Tuma, Q.~Dao, J.~Waters, A.~Hicks, N.~Hopper. VCVio: verified
+cryptography in Lean via oracle effects and handlers. IACR ePrint 2026/899.
+
+\bibitem{WC81} M.~N.~Wegman, J.~L.~Carter. New hash functions and their use in
+authentication and set equality. \emph{J.\ Comput.\ Syst.\ Sci.} 22(3), 1981.
+
+\end{thebibliography}
+
+\end{document}

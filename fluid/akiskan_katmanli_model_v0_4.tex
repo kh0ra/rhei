@@ -1,0 +1,1279 @@
+% !TEX program = xelatex
+% Akışkan Katmanlı Anahtar Kurulumu -- biçimsel model v0.4
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\IfFileExists{babel-tr.ini}{\usepackage[turkish,provide=*]{babel}}{}
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage[hidelinks]{hyperref}
+
+\AtBeginDocument{%
+  \renewcommand{\contentsname}{İçindekiler}%
+  \renewcommand{\abstractname}{Özet}%
+  \renewcommand{\refname}{Kaynakça}%
+  \renewcommand{\tablename}{Tablo}%
+  \renewcommand{\proofname}{Kanıt}%
+}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Teorem}[section]
+\newtheorem{lemma}[theorem]{Önsav}
+\newtheorem{proposition}[theorem]{Önerme}
+\newtheorem{corollary}[theorem]{Sonuç}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Tanım}
+\newtheorem{assumption}[theorem]{Varsayım}
+\newtheorem{construction}[theorem]{Yapı}
+\newtheorem{requirement}[theorem]{Gereklilik}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Not}
+\newtheorem{openq}[theorem]{Açık soru}
+
+\newcommand{\bits}[1]{\{0,1\}^{#1}}
+\newcommand{\Hmin}{\mathrm{H}_{\infty}}
+\newcommand{\Havg}{\widetilde{\mathrm{H}}_{\infty}}
+\newcommand{\SD}{\Delta}
+\newcommand{\U}[1]{U_{#1}}
+\newcommand{\View}{\mathsf{V}}
+\newcommand{\Auth}{\mathsf{Auth}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Khat}{\widehat{K}}
+\newcommand{\status}[1]{\textsf{\small[#1]}}
+\newcommand{\getsr}{\leftarrow}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\emergencystretch=2em
+
+\title{Akışkan Katmanlı Anahtar Kurulumu\\[4pt]
+\large Ayrışımlı varsayımlar altında kalıcı gizlilik:\\ model, teoremler ve protokol}
+\author{Baturalp Güvenç}
+\date{Sürüm 0.4 \,---\, 4 Aralık 2026\\[2pt]
+\small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+İki taraf arasında, her epokta yenilenen bir anahtar zinciri kurulur. Anahtar,
+birbirinden bağımsız kanallardan (farklı açık anahtar ailelerine bağlı ağ yolları ve
+önceden şerit paylaşılmış düğümler) taşınan payların XOR'u ile önceki epoklardan
+devreden bir durumun birleşimidir. Ana sonuç (Teorem~\ref{thm:main}): son $c+1$
+epoktan birinde tek bir payın saldırgan görüşüne girmemiş olması, anahtarın
+uygulama kısmını görüşten bağımsız ve tekdüze kılar; bu, sonradan gelen hiçbir
+hesap gücüyle bozulamaz. Sürüm 0.2'de v0.1'de taslak olarak bırakılan bütün
+önermeler kanıtlanmıştır: hesaplamalı gerçekleme ve kalıcılık (§\ref{sec:realize}),
+pay bütünlüğü ve uzlaşma (§\ref{sec:integrity}), dayanıklılık ile gizlilik arasındaki
+sıkı sınır (§\ref{sec:tradeoff}), iki kaynaklı rastgelelik çıkarımı
+(§\ref{sec:rng}), çatal tespiti ve iptal (§\ref{sec:endpoint}), düğüm ekonomisi
+(§\ref{sec:hubs}), ihanet ödülü (§\ref{sec:betrayal}) ve çeşitlilik ölçüsünün
+özellikleri (§\ref{sec:diversity}). Çalışan
+bir referans protokol ve senaryo sınamaları §\ref{sec:protocol}'tedir. Kanıtı
+olmayan ya da ilkesel olarak kanıtlanamayan her şey §\ref{sec:limits}'te ayrıca
+listelenmiştir.
+\end{abstract}
+
+\tableofcontents
+
+% =====================================================================
+\section*{Sürüm notları}
+\addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.3 $\to$ v0.4}
+
+\paragraph{Düzeltme 6 (onayın kapsamı).} v0.3'te onay değeri yalnızca bu epokun
+anahtarını kapsıyordu. Bir değişiklik bir payın ileri bloğuna düşerse anahtar
+değil yalnızca sonraki durum etkilenir. Fark ancak $c$ epok sonra bir anahtara
+girdiğinde görünürdü; o zamana kadar durum onaylanmış olurdu ve onay kuralı geri
+alamazdı. Gerçek ML-KEM'li bir senaryo sınaması bunu ortaya çıkardı. v0.4'te
+$C^x=G^x\oplus\mathrm{H}(\Khat^x\|R^x)$; ayrışma hem anahtarda hem durumda hemen
+yakalanır. Ana teoremin kanıtı, $h$'nin alt bloklarındaki $G$ koordinatlarına
+üçgen bir düzeltme eklenerek güncellendi; bu yeni biçim tüketici sayımla sınandı
+(65 saldırgan yapısı, ihlal yok).
+
+\paragraph{Gerçek ML-KEM.} FIPS~203 ML-KEM (512, 768, 1024), yalnızca Python'un
+\texttt{hashlib} modülüyle sıfırdan yazıldı (\texttt{mlkem.py}). NIST ACVP
+resmî vektörlerinin 240'ının 240'ında birebir doğru: anahtar üretimi, kapsülleme,
+kapsül açma (örtük ret dahil), girdi denetimleri. Yol kanalları artık bu aile için
+gerçektir. Sabit zamanlı değildir; araştırma kodudur.
+
+\subsection*{v0.2 $\to$ v0.3}
+
+\paragraph{Düzeltme 5 (onay).} v0.2'de günlüğe ham $G^x$ bloğu yazılıyordu. İki
+tarafın anahtarı yalnızca uygulama bitlerinde ayrışırsa $G$ bunu göremez. Bütün
+yolların sızdığı bir epokta MAC sahtelenebildiği için kötü niyetli bir düğüm iki
+tarafı fark ettirmeden ayrıştırabilirdi. Referans uygulamadaki bir sınama bu
+açığı ortaya çıkardı. v0.3'te günlüğe $C^x=G^x\oplus\mathrm{H}(K^x_{\mathrm{app}}
+\|K^x_{\mathrm{mac}})$ yazılır. $G$ tek kullanımlık şerit gibi davrandığı için
+$C$ bilgi-kuramsal olarak hiçbir şey sızdırmaz; ayrışma ise anahtarın tamamında
+yakalanır (Önerme~\ref{prop:confirm}). Ana teoremin kanıtı buna göre güncellendi.
+
+\paragraph{Yeni.} İhanet ödülü için bir atıf imkânsızlığı sonucu ve ortak
+sorumluluk mekanizmasının teşvik teoremi (§\ref{sec:betrayal}). Referans
+uygulamaya hash tabanlı imza (Lamport ve Merkle, yalnızca \texttt{hashlib}),
+onay kuralı ve eşikli Shamir varyantı eklendi; 13 senaryo sınaması geçiyor.
+
+\paragraph{Öz-denetim.} Bütün teoremler v0.3 değişikliklerine karşı yeniden
+okundu: görüş tanımı, ana teoremin kaydırma eşlemesi, çatal önermesi ve protokol
+iletileri $C^x$ ile tutarlı hâle getirildi. Bir tutarsızlık daha bulunup
+belgelendi: ihbar mekanizması açıkken düğüm payı taahhütleri görüşe girer; bu
+yüzden düğüm payları bilgi-kuramsal tanık olamaz (Not~\ref{rem:betrayal-limits}).
+
+\subsection*{v0.1 $\to$ v0.2}
+
+\paragraph{Düzeltmeler.} v0.1'de bulunan dört hata giderildi.
+\begin{enumerate}
+  \item \textbf{Etiket sızıntısı.} Düğüm payının MAC etiketi ağda açık gidiyordu.
+        Bütün yollar sızdığında saldırgan MAC anahtarını bilir; açık etiket, dürüst
+        bir düğümden geçen payın kendisi hakkında bilgi verir. v0.2'de etiket
+        şeridin içinde şifrelenir (Yapı~\ref{con:shareauth}). Referans uygulama
+        düzeltildi ve sınandı.
+  \item \textbf{Uç nokta ele geçirmesinin kapsamı.} v0.1, ele geçirmenin yalnızca
+        anlık durumu açtığını varsayıyordu. Gerçekte uzun ömürlü sırlar da açılır:
+        imza anahtarı (etkin taklide izin verir) ve kalan düğüm şeritleri (sonraki
+        düğüm paylarını açar). v0.2'de bunlar modele girdi
+        (Tanım~\ref{def:compromise}).
+  \item \textbf{Yayımlanan kanıt bloğu.} $G^x$ günlükte yayımlandığı için anahtarın
+        tamamı değil, yalnızca $\Khat^x=(K^x_{\mathrm{app}},K^x_{\mathrm{mac}})$ gizlidir.
+        Ana teorem buna göre yeniden ifade edildi.
+  \item \textbf{Çeşitlilik örneği.} v0.1 Not~11.5'teki ``düz LWE'yi çözen algoritma
+        modül LWE'yi de çözer'' cümlesi bu biçimiyle kurulmuş bir indirgeme değildir;
+        geri çekildi ve doğru gerekçeyle değiştirildi (Not~\ref{rem:lwe}).
+\end{enumerate}
+
+\paragraph{Yeni kanıtlar.} Ana teorem, Lean'deki biçimlendirmeyle birebir örtüşen
+kaydırma argümanıyla yeniden kanıtlandı (Önsav~\ref{lem:shift}). Kalıcılık açık
+sorusu oyun tabanlı modelde kapatıldı (Teorem~\ref{thm:everlasting}).
+Dayanıklılık--gizlilik sınırı (Teorem~\ref{thm:tradeoff}), iki kaynaklı çıkarım
+(Teorem~\ref{thm:multibit}), çatal tespiti (Teorem~\ref{thm:fork}), iptal
+(Teorem~\ref{thm:revoke}) ve aile rotasyonunun etkisi (Önerme~\ref{prop:rotation})
+eklendi.
+
+% =====================================================================
+\section{Kapsam ve iddia düzeyi}
+
+\paragraph{İddia edilen.}
+Açıkça yazılmış bir saldırgan modelinde, açıkça yazılmış koşullar altında, kurulan
+anahtarın bilgi-kuramsal ya da hesaplamalı olarak gizli kaldığı. Koşullar tek bir
+mantıksal formüle iner (Sonuç~\ref{cor:cut}).
+
+\paragraph{İddia edilmeyen.}
+Koşulsuz çözülemezlik; uç nokta güvenliği (düz metni gören cihazdaki veri);
+uygulama güvenliği (yan kanallar, hatalı kod); fiziksel varsayımların doğruluğu
+(kaynak yalıtımı, kaydedilmemiş yol).
+
+\paragraph{Durum etiketleri.}
+\status{Kanıtlı}: tam kanıtı bu belgededir.
+\status{Bilinen}: yayımlanmış ve kaynağı verilmiş sonuçtur.
+\status{Sınandı}: küçük parametrelerde sayarak ya da simülasyonla denetlenmiştir.
+\status{Lean}: Lean~4 kaynağı yazılmıştır (derleme durumu §\ref{sec:lean}).
+\status{Varsayım}: kabul edilir.
+\status{Açık}: çözülmemiştir.
+
+% =====================================================================
+\section{Gösterim ve ön bilgiler}\label{sec:prelim}
+
+$\bits{\ell}$ uzunluğu $\ell$ olan bit dizileri, $\U{\ell}$ bu küme üzerindeki
+tekdüze dağılım, $\oplus$ bit düzeyinde XOR, $\ip{x}{y}=\bigoplus_i x_iy_i$ iç
+çarpımdır. Logaritmalar $2$ tabanındadır.
+
+\begin{definition}[İstatistiksel uzaklık, min-entropi]
+$\SD(X,Y) = \tfrac12 \sum_{z} |\Pr[X=z]-\Pr[Y=z]|$. $\Hmin(X) = -\log\max_z\Pr[X=z]$.
+Yan bilgi $E$ ile
+\[
+  \Havg(X\mid E) \;=\; -\log\, \mathbb{E}_{e\getsr E}\Bigl[\max_z \Pr[X=z\mid E=e]\Bigr].
+\]
+\end{definition}
+
+\begin{lemma}[XOR önsavı]\label{lem:xor}\status{Kanıtlı; Lean}
+$X\in\bits{\ell}$ tekdüze ve $(Y,V)$'den bağımsız ise $X\oplus Y$ tekdüzedir ve
+$(Y,V)$'den bağımsızdır.
+\end{lemma}
+\begin{proof}
+$\Pr[X\oplus Y=z\mid Y=y,V=v]=\Pr[X=z\oplus y\mid Y=y,V=v]=2^{-\ell}$.
+\end{proof}
+
+\begin{lemma}[Kaydırma önsavı]\label{lem:shift}\status{Kanıtlı}
+$\Omega$ sonlu, $\omega\in\Omega$ tekdüze olsun. $V:\Omega\to\mathcal V$ ve
+$K:\Omega\to\bits{\ell}$ verilsin. Her $\delta\in\bits{\ell}$ için
+$V\circ\sigma_\delta=V$ ve $K\circ\sigma_\delta=K\oplus\delta$ sağlayan bir
+$\sigma_\delta:\Omega\to\Omega$ eşlemesi (bijeksiyon) varsa, her $v$ ve $k$ için
+$\Pr[V=v,\,K=k]=2^{-\ell}\Pr[V=v]$; yani $K$ tekdüzedir ve $V$'den bağımsızdır.
+\end{lemma}
+\begin{proof}
+$A_{v,k}=\{\omega: V(\omega)=v,\ K(\omega)=k\}$ olsun. $\sigma_{k\oplus k'}$,
+$A_{v,k}$'yi birebir olarak $A_{v,k'}$'nin içine götürür, çünkü $V$ korunur ve $K$
+tam $k\oplus k'$ kadar kayar. Aynı şey ters yönde de geçerlidir, dolayısıyla
+$|A_{v,k}|=|A_{v,k'}|$. $2^{\ell}$ kümenin toplamı $|\{V=v\}|$ olduğundan her biri
+bunun $2^{-\ell}$'sidir; tekdüze ölçüde bu, iddianın kendisidir.
+\end{proof}
+
+\begin{lemma}[Birleştirme]\label{lem:concat}\status{Kanıtlı}
+$\Havg((X_1,\dots,X_k)\mid E)\ge\max_i\Havg(X_i\mid E)$.
+\end{lemma}
+\begin{proof}
+Her $e$ için ortak olasılığın en büyük değeri, herhangi bir marjinalin en büyük
+değerini aşamaz.
+\end{proof}
+
+\begin{lemma}[Artık hash önsavı]\label{lem:lhl}\status{Bilinen}
+$\{h_s\}$ evrensel bir aile ve $S\getsr\U{d}$, $(X,E)$'den bağımsız ise
+$\SD((h_S(X),S,E),(\U{m},S,E))\le\tfrac12\,2^{-(\Havg(X\mid E)-m)/2}$
+\cite{ILL89,DORS08}.
+\end{lemma}
+
+\begin{lemma}[İşleme]\label{lem:dp}\status{Kanıtlı}
+Her $g$ için $\SD(g(X),g(Y))\le\SD(X,Y)$.
+\end{lemma}
+\begin{proof}
+Üçgen eşitsizliğiyle, ön görüntüler üzerinden toplanır.
+\end{proof}
+
+\begin{lemma}[Vazirani XOR önsavı]\label{lem:vazirani}\status{Kanıtlı}
+$Z\in\bits{m}$ ve $\beta_c=\mathbb{E}[(-1)^{\ip{c}{Z}}]$ ise
+$\SD(Z,\U{m})\le\tfrac12\bigl(\sum_{c\neq0}\beta_c^2\bigr)^{1/2}
+\le\tfrac12\,2^{m/2}\max_{c\ne0}|\beta_c|$ \cite{Vaz87}.
+\end{lemma}
+\begin{proof}
+$P$, $Z$'nin dağılımı olsun. Fourier açılımı
+$P(z)-2^{-m}=2^{-m}\sum_{c\ne0}\beta_c(-1)^{\ip{c}{z}}$ verir ve Parseval
+eşitliğiyle $\|P-U\|_2^2=2^{-m}\sum_{c\ne0}\beta_c^2$ olur. Cauchy--Schwarz ile
+$\SD=\tfrac12\|P-U\|_1\le\tfrac12\,2^{m/2}\|P-U\|_2$.
+\end{proof}
+
+% =====================================================================
+\section{Sistem modeli}\label{sec:system}
+
+\begin{definition}[Taraflar, epoklar, kanallar]
+İki taraf $A$ ve $B$, $x=1,2,\dots$ epoklarında anahtar değiştirir. Kanal kümesi
+$P\cup H$'dir: $P=\{1,\dots,n\}$ ağ yolları, $H=\{1,\dots,m\}$ düğümler ($m=0$
+olabilir). Epok $x$'te yol $i$, $\pi_x(i)\in\cF$ açık anahtar ailesine bağlıdır.
+Her düğüm $j$, $A$ ve $B$ ile ayrı ayrı önceden paylaşılmış tek kullanımlık şerit
+havuzları tutar; düzen \cite{DSKE22} ile aynıdır.
+\end{definition}
+
+\begin{definition}[Uzun ömürlü sırlar]\label{def:longterm}
+Her tarafın uzun ömürlü sırları imza anahtarı ve kullanılmamış düğüm şeritleridir.
+Anlık durumu, zincir durumu $R$'dir.
+\end{definition}
+
+\begin{definition}[İdeal kanal]\label{def:channel}
+Epok $x$'te kanal $k\in P\cup H$, iletilen değeri saldırgana ancak sızıntı yüklemi
+(Tanım~\ref{def:leak}) doğruysa verir; değilse yalnızca uzunluğu verir.
+\end{definition}
+
+\begin{definition}[Kimlik doğrulama yüklemi]\label{def:auth}
+$\Auth(x)$: epok $x$'te her iki taraf, karşı tarafın gerçekten o kimlik olduğu bir
+oturum yürütür; yani saldırgan hiçbir tarafı taklit etmez. $\neg\Auth(x)$ ise
+saldırgan bir tarafın yerine geçmiştir ve o epokta gönderilen her şeyi alıcı olarak
+görür.
+\end{definition}
+
+\begin{assumption}[Günlük]\label{as:log}\status{Varsayım}
+Yalnızca ekleme yapılabilen bir günlük vardır. Bir dürüst tarafın gördüğü her
+kayıt, en geç $\Delta$ süre içinde bütün dürüst taraflarca görülür ve hiçbir kayıt
+silinemez (tutarlılık). Uygulamada çoğaltılmış, Bizans hatasına dayanıklı bir
+defter ya da bir blokzincir.
+\end{assumption}
+
+\begin{requirement}[Silme]\label{req:erase}
+Kullanılan şerit dilimleri, eski durum, epoka özgü gizli anahtarlar ve
+kullanılmış anahtarlar, işlem onaylandıktan sonra silinir (§\ref{sec:protocol}'te
+onay kuralı).
+\end{requirement}
+
+% =====================================================================
+\section{Saldırgan modeli}\label{sec:adversary}
+
+\begin{definition}[Saldırgan]
+$\cA=(O,B,C,E)$: $O\subseteq P\times\N$ kaydedilen (yol, epok) çiftleri;
+$B\subseteq\cF$ herhangi bir zamanda kırılan aileler; $C\subseteq H\times\N$ ele
+geçirilen (düğüm, epok) çiftleri; $E\subseteq\N$ uç nokta ele geçirme epokları.
+Oturumlar sırasında saldırgan sınırlı, sonrasında sınırsızdır (bilgi-kuramsal
+sonuçlarda her zaman sınırsız sayılır).
+\end{definition}
+
+\begin{definition}[Ele geçirmenin sonuçları]\label{def:compromise}
+$y\in E$ ise saldırgan şunları elde eder:
+\begin{enumerate}[label=(\alph*)]
+  \item epok $y$'nin bütün payları, $K^y$, $R^{y-1}$ ve $R^y$;
+  \item kalan düğüm şeritleri; dolayısıyla her $j$ için $y<x<\rho_j$ olan bütün
+        $(j,x)$ çiftleri $C$'ye eklenir. Burada $\rho_j$, o düğümle şeritlerin
+        yeniden kurulduğu ilk epoktur (Önerme~\ref{prop:reprov});
+  \item imza anahtarı; dolayısıyla anahtar yenilenene ya da iptal edilene kadar
+        saldırgan $\neg\Auth(x)$ yaratabilir.
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Sızıntı yüklemleri]\label{def:leak}
+\begin{align*}
+  \Lambda_i(x) &:= (i,x)\in O \,\wedge\, \pi_x(i)\in B
+  \qquad\text{(yol)},\\
+  \Gamma_j(x)  &:= (j,x)\in C
+  \qquad\text{(düğüm)},\\
+  T(x) &:= x\in E \;\vee\; \neg\Auth(x) \;\vee\;
+  \Bigl(\textstyle\bigwedge_{i\in P}\Lambda_i(x)\wedge\bigwedge_{j\in H}\Gamma_j(x)\Bigr).
+\end{align*}
+$T(x)$ doğruysa epok $x$ \emph{tam sızıntı} epokudur. Eşikli varyantta
+(§\ref{sec:tradeoff}) son terim ``en az $t$ kanal sızdırıyor'' ile değişir.
+\end{definition}
+
+\begin{remark}[Kırmak ile kaydetmek]\label{rem:record}
+Yol payı, kaydedilmiş \emph{ve} ailesi bir gün kırılmışsa sızar. Bütün aileleri
+kıran ama tek bir yolu kaydedememiş saldırgan da, bütün yolları kaydeden ama tek
+bir aileyi kıramayan saldırgan da o epokun yol bileşenini öğrenemez.
+\end{remark}
+
+\begin{definition}[Görüş]\label{def:view}
+$\View_\cA$: sızdıran kanallardaki bütün değerler; ağda görünen bütün şifreli
+metinler; bütün günlük kayıtları (her epokun onay değeri $C^x$ dahil); Tanım~\ref{def:compromise}
+ile açılan her şey; uygulama kullanımında açılan $K^{e'}$ anahtarları ($e'$ hedef
+epok değilse); kendi rastgeleliği.
+\end{definition}
+
+% =====================================================================
+\section{Yapı}\label{sec:construction}
+
+\begin{construction}[Kaydırmalı zincir]\label{con:chain}
+Blok uzunluğu $\ell$, derinlik $c\ge0$. Epok $x$'te her kanal, iki yönde de, taze
+ve tekdüze $(c+1)\ell$ bitlik paylar taşır. $F^x$ epokun bütün paylarının
+XOR'udur, $F^x=(F^x_0,\dots,F^x_c)$. Durum $R^{x-1}=(R^{x-1}_1,\dots,R^{x-1}_c)$ ve
+$R^0=0$:
+\[
+  K^x=F^x_0\oplus R^{x-1}_1,\qquad
+  R^x_t=F^x_t\oplus R^{x-1}_{t+1}\ (1\le t<c),\qquad R^x_c=F^x_c .
+\]
+$K^x=(K^x_{\mathrm{app}}\,\|\,K^x_{\mathrm{mac}}\,\|\,G^x)$ ayrık parçalara bölünür.
+$\Khat^x=(K^x_{\mathrm{app}},K^x_{\mathrm{mac}})$ gizli kalması amaçlanan kısımdır.
+$G^x$ hiçbir zaman yayımlanmaz; yalnızca günlüğe yazılan onay değerini maskeler:
+\[
+  C^x \;=\; G^x\oplus \mathrm{H}\bigl(\text{``onay''}\,\|\,\Khat^x\,\|\,R^x\bigr)_{[1..|G|]} .
+\]
+\end{construction}
+
+\begin{lemma}[Açılım]\label{lem:expand}\status{Kanıtlı; Lean; Sınandı}
+$R^x_t=\bigoplus_{r=0}^{\min(c-t,x-1)}F^{x-r}_{t+r}$ ve
+$K^x=\bigoplus_{r=0}^{\min(c,x-1)}F^{x-r}_{r}$.
+\end{lemma}
+\begin{proof}
+$x$ üzerinde tümevarım; v0.1 ile aynıdır. Lean'de kararlı durum ($c<x$) için
+\texttt{rstate\_closed} ve \texttt{kchain\_closed}.
+\end{proof}
+
+\begin{corollary}[Blok ayrıklığı]\label{cor:disjoint}\status{Kanıtlı; Lean; Sınandı}
+$F^x_t$ tam olarak bir anahtarda, $K^{x+t}$'de yer alır. Bir $R^y$ durumunda yer
+alması için gerek ve yeter koşul $x\le y<x+t$'dir.
+\end{corollary}
+\begin{proof}
+Önsav~\ref{lem:expand}'teki indislerin tekliğinden. Lean'de \texttt{key\_hit},
+\texttt{key\_miss} ve \texttt{rstate\_flip}, bunu ``bloğu kaydırınca neyin
+değiştiği'' biçiminde ifade eder.
+\end{proof}
+
+\begin{construction}[Pay doğrulama, v0.2]\label{con:shareauth}
+Her yol payına $A$, $F^x$'e girmeyen bir ek $e^x_i$ ekler. Eklerin XOR'u düğüm başına
+bir tek kullanımlık MAC anahtarına bölünür:
+$\kappa^x_j=(a_j,b_j)\in\mathbb{F}_p^2$, $p=2^{127}-1$. $A$, düğüm $j$ üzerinden
+\[
+  (u^x_j\,\|\,\tau_j)\oplus\mathrm{pad}^{A,j}_x,\qquad
+  \tau_j=b_j+\sum_{i=1}^{L}\mu_i\,a_j^{\,i}\ \bmod p
+\]
+gönderir; $\mu_1,\dots,\mu_L$, $(j,x,u^x_j)$ iletisinin $120$ bitlik dilimleridir.
+Düğüm, şeridiyle açıp $B$'nin şeridiyle yeniden şifreler. \emph{Etiket şeridin
+içindedir}; ağda görünmez. $B$, etiketi doğrulamadan payı kullanmaz.
+\end{construction}
+
+\begin{remark}[XOR biçimlendirilebilir]\label{rem:malleable}
+Bir payı değiştirebilen taraf, anahtarı öğrenmeden onu bildiği bir farkla
+kaydırabilir. Bu yüzden gizlilik için gerekmese de bütünlük için her düğüm payı
+uçtan uca doğrulanır (§\ref{sec:integrity}).
+\end{remark}
+
+% =====================================================================
+\section{Ana teorem}\label{sec:main}
+
+\begin{theorem}[Zincirin kusursuz gizliliği]\label{thm:main}
+\status{Kanıtlı; ideal kanal modelinde; çekirdeği Lean; Sınandı}
+$e\ge1$ ve bir dürüst taraf $P\in\{A,B\}$ sabit olsun. Şu koşulları sağlayan bir $x$
+bulunsun:
+\begin{enumerate}[label=(\roman*)]
+  \item $\max(1,e-c)\le x\le e$;
+  \item $\neg T(x)$;
+  \item $x<y\le e$ olan hiçbir $y$ için $y\in E$ değil.
+\end{enumerate}
+O hâlde $P$'nin anahtarının gizli kısmı $\Khat^e_P$ tekdüzedir ve $\View_\cA$'dan
+bağımsızdır. Saldırgan oturumlar sırasında etkin olabilir (iletileri düşürebilir,
+diğer epoklarda taraf taklit edebilir) ve sonrasında sınırsızdır.
+\end{theorem}
+
+\begin{proof}
+$\neg T(x)$ gereği $x\notin E$, $\Auth(x)$ ve epok $x$'in en az bir payı $h$
+sızdırmayan bir kanaldan geçmiştir. $t:=e-x\in[0,c]$ olsun. Her
+$\delta\in\bits{|\Khat|}$ için, $\delta$'yı $\Khat$ koordinatlarına yerleştirip
+$h$'nin $t$. bloğuna XOR'layan eşlemeye $\sigma_\delta$ diyelim. $h$ bir düğüm payı
+ise $\sigma_\delta$ ayrıca o düğümün epok $x$ şeritlerini, ağdaki şifreli metinler
+değişmeyecek biçimde düzeltir: şerit, yeni ve eski $(u\|\tau)$ arasındaki fark
+kadar kaydırılır. Bu eşleme terslenebilir, çünkü eski $u$ yeni $u$'dan bulunur ve
+etiket farkı ondan hesaplanır. Bütün rastgelelik tekdüze ve sonlu olduğundan
+$\sigma_\delta$ ölçüyü korur. Önsav~\ref{lem:shift}'i uygulamak için iki şey
+göstermek yeter.
+
+\emph{(a) Görüş değişmez.} Saldırganın davranışı yalnızca görüşüne bağlıdır.
+Dürüst tarafların gönderdiği her ileti ya $h$'ye bağlı değildir ya da $h$'ye bağlı
+kısmı saldırgana görünmez. Bu iki ifadeden, etkileşim üzerinde tümevarımla, döküm
+boyunca görüşün aynı kaldığı çıkar. Tek tek bakalım:
+\begin{itemize}
+  \item $h$ sızmaz; diğer paylar ve onların ekleri değişmez. Dolayısıyla MAC
+        anahtarları ve diğer düğüm etiketleri de değişmez.
+  \item $h$ bir düğüm payıysa ağdaki şifreli metinler, şerit düzeltmesi sayesinde
+        aynı kalır. Şeritler görüşte değildir: $\Gamma_j(x)$ yanlıştır ve
+        Tanım~\ref{def:compromise}(b) gereği şeritleri açacak bir ele geçirme
+        $x$'ten önce olmuş olsaydı $\Gamma_j(x)$ doğru olurdu.
+  \item $F^x$ yalnızca $t$. blokta ve yalnızca $\Khat$ koordinatlarında değişir.
+        Sonuç~\ref{cor:disjoint} gereği bu blok yalnızca $K^e$ anahtarında ve
+        $x\le y<e$ olan $R^y$ durumlarında yer alır; $e'\ne e$ için $\Khat^{e'}$
+        değişmez. Onay değerleri: $y<x$ ya da $y>e$ ise $C^y$'nin hiçbir girdisi
+        değişmez. $y=x+s$ ($0\le s\le t$) için $G^y$, $h$'nin $s$. bloğunun $G$
+        koordinatlarını içerir (Önsav~\ref{lem:expand}). $\sigma_\delta$ bu
+        koordinatlara, $C^y$'yi sabit tutan bir düzeltme $d_s$ ekler. $C^{x+s}$
+        yalnızca $s$. bloğa ve (durum yoluyla) $s$'den büyük indisli bloklara
+        bağlıdır; bu yüzden düzeltmeler $s=t,t-1,\dots,0$ sırasıyla hesaplanır ve
+        her $d_s$ yalnızca kendinden büyük indisli düzeltmelere bağlıdır. Sistem
+        üçgendir; eşleme terslenebilir kalır. $G$ koordinatları hiçbir zaman
+        yayımlanmadığı için bu düzeltmeler başka hiçbir yerde görünmez.
+  \item $y\in E$ için açılan durumlar: (iii) gereği $y<x$ ya da $y>e$. $y<x$ ise
+        açılanlar $x$'ten önceki epoklara bağlıdır. $y>e$ ise $y-1\ge x+t$ olur ve
+        Sonuç~\ref{cor:disjoint} gereği blok ne $R^{y-1}$'de ne $R^{y}$'de yer alır.
+        Epok $x$'in şeritleri ve geçici anahtarları silinmiştir
+        (Gereklilik~\ref{req:erase}).
+  \item $\Auth(x)$ gereği epok $x$'te taklit yoktur. Diğer epoklarda saldırgan
+        taraf taklit etse bile dürüst tarafın gönderdiği iletiler (taze paylar,
+        etiketler, onay değerleri) ya $h$'nin kaydırılan koordinatlarına bağlı
+        değildir ya da yukarıdaki düzeltmeyle değişmez kalır.
+\end{itemize}
+
+\emph{(b) Anahtar tam $\delta$ kadar kayar.} $P$'nin zincir güncellemesi doğrusaldır.
+Saldırganın enjekte ettiği değerler görüşün fonksiyonudur ve (a) gereği değişmez.
+Önsav~\ref{lem:expand} gereği $K^e_P$, $F^x_t$'yi tam bir kez içerir; dolayısıyla
+$\Khat^e_P\circ\sigma_\delta=\Khat^e_P\oplus\delta$.
+
+Önsav~\ref{lem:shift} sonucu verir.
+\end{proof}
+
+\begin{remark}[İhbar mekanizmasıyla birlikte]
+§\ref{sec:betrayal}'deki taahhütler açıksa, görüşe girerler ve hesaplamalıdırlar.
+Teorem bu durumda hesaplamalı olarak geçerli kalır (Teorem~\ref{thm:comp}'teki
+gibi bir ek terimle); kalıcı sürümü için Not~\ref{rem:betrayal-limits}(3).
+\end{remark}
+
+\begin{remark}[Lean karşılığı]
+(a) ve (b)'nin zincirle ilgili kısmı, keyfi $c$ ve kararlı durum için
+\texttt{key\_hit}, \texttt{key\_miss} ve \texttt{rstate\_flip} teoremleridir. Ölçü
+koruma ve ``görüş tam olarak bu bileşenlerden oluşur'' modelleme adımıdır; Lean'in
+dışındadır.
+\end{remark}
+
+\begin{corollary}[Kesme kümesi]\label{cor:cut}\status{Kanıtlı}
+$\Khat^e_P$ hakkında herhangi bir bilgi için gerekli koşul:
+\[
+  \forall x\in[\max(1,e-c),\,e]:\quad T(x)\ \vee\ \exists\,y\in E,\ x<y\le e .
+\]
+\end{corollary}
+
+\begin{corollary}[Özellikler]\label{cor:props}\status{Kanıtlı}
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{İleri gizlilik.} $e$'den sonraki ele geçirmeler $\Khat^e$'yi açmaz.
+  \item \textbf{Ele geçirme sonrası iyileşme.} $y\in E$'den sonra $\neg T(x)$ olan
+        ilk $x$'ten itibaren, yeni bir ele geçirme olmadıkça $x\le e\le x+c$ olan
+        bütün anahtarlar gizlidir. Tanım~\ref{def:compromise} gereği bu $x$ için
+        $\Auth(x)$ gerekir (çalınan imza anahtarı iptal edilmiş ya da saldırgan o
+        epokta edilgen kalmış olmalıdır) ve şeritler yeniden kurulana kadar
+        tanıklık yollardan gelmelidir.
+  \item \textbf{Düğümler tek başına yetmez.} Bir epokta tek bir yol sızdırmıyorsa,
+        bütün düğümlerin iş birliği o epoku tam sızıntı yapmaz.
+  \item \textbf{Hesap gücü tek başına yetmez.} Tek bir düğüm dürüstse, $B=\cF$ ve
+        bütün yolların kaydı o epoku tam sızıntı yapmaz.
+\end{enumerate}
+\end{corollary}
+
+\begin{remark}[Ele geçirme sonrası güvenliğin sınırı]
+İmza anahtarını çalan ve her epokta etkin olarak araya giren bir saldırgana karşı
+hiçbir protokol kendiliğinden iyileşemez. Bu, ele geçirme sonrası güvenlik
+literatüründe bilinen sınırdır \cite{CCG16}. Buradaki yanıt bu sınırı aşmak değil,
+saldırıyı görünür kılmak (Teorem~\ref{thm:fork}) ve kimliği iptal etmektir
+(Teorem~\ref{thm:revoke}).
+\end{remark}
+
+\begin{remark}[Sınamalar]
+v0.1'in tüketici sınaması (245 saldırgan yapısı) burada da geçerlidir. Lean
+ifadelerinin birebir Python aynası 754\,000 durumda doğru çıktı. Eşikli düğüm
+varyantı küçük bir sonlu cisimde tüketici sayımla sınandı, ihlal yok. v0.4 onay
+değeri $C^y=G^y\oplus\mathrm{H}(\Khat^y\|R^y)$ görüşe dahilken teorem ayrıca 65
+saldırgan yapısında bütün pay değerleri sayılarak sınandı; ihlal yok.
+\end{remark}
+
+% =====================================================================
+\section{Bütünlük ve uzlaşma}\label{sec:integrity}
+
+\begin{theorem}[Pay bütünlüğü]\label{thm:integrity}\status{Kanıtlı; Sınandı}
+Epok $x$'te $\Auth(x)$ doğru olsun ve en az bir yolun eki saldırgandan gizli
+kalsın. Kötü niyetli bir düğümün, $B$'ye $u'\ne u$ olan bir pay kabul ettirme
+olasılığı en fazla
+\[
+  \varepsilon_{\mathrm{mac}} \;=\; L/p+2^{-125}
+\]
+olur. $c=2$ ve $80$ baytlık bloklar için $L=19$ ve $\varepsilon_{\mathrm{mac}}<2^{-122}$.
+\end{theorem}
+\begin{proof}
+Önsav~\ref{lem:xor} gereği MAC anahtarı $(a,b)$, düğümün görüşünden ve $u$'dan
+bağımsız olarak tekdüzedir. $2^{-125}$ terimi, $128$ bitten $\bmod p$ indirgemenin
+iki öğedeki istatistiksel uzaklığıdır. Düğüm $(u,\tau)$'yu görür; $b$ tekdüze
+olduğundan $\tau$, $a$ hakkında bilgi vermez. Sahtecilik, ancak
+$\tau'-\tau=\sum_i(\mu'_i-\mu_i)a^i$ ise başarılı olur. Dilimler $p$'den küçük
+olduğundan ve $u'\ne u$ olduğundan bu, sıfır olmayan ve derecesi en çok $L$ olan
+bir polinomun kökü olmak demektir. Böyle bir polinomun en çok $L$ kökü vardır, $a$
+da tekdüzedir \cite{WC81}. Sınır sıkıdır: $p=31$, $L=3$ için tüketici arama en kötü
+durumu tam $3/31$ buldu.
+\end{proof}
+
+\begin{corollary}[Uzlaşma]\label{cor:agree}\status{Kanıtlı}
+Teorem~\ref{thm:integrity}'nin koşulları altında $m$ düğümlü bir epokta
+$\Pr[\text{iptal yok}\wedge F^x_A\ne F^x_B]\le m\,\varepsilon_{\mathrm{mac}}$. Aynı
+durumdan başlayan taraflar aynı anahtarı türetir.
+\end{corollary}
+
+\begin{proposition}[Onay]\label{prop:confirm}\status{Kanıtlı; Sınandı}
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Gizlilik.} $G^x$ tekdüze ve $\Khat^x$ ile görüşten bağımsız iken
+        $C^x$ da öyledir; $C^x$'nin yayımlanması bilgi-kuramsal olarak hiçbir şey
+        sızdırmaz.
+  \item \textbf{Tespit.} $\mathrm{H}$ rastlantısal kehanet olarak modellensin.
+        $(K^x_A,R^x_A)\ne(K^x_B,R^x_B)$ ise ve fark, $A$'nın değerlerini bilmeyen
+        bir taraftan kaynaklanıyorsa, $\Pr[C^x_A=C^x_B]\le 2^{-|G|}+q_{\mathrm H}\,2^{-\Hmin}$
+        olur. Burada $q_{\mathrm H}$ kehanet sorgu sayısı, $\Hmin$ ise
+        $\Khat^x_A$'nın saldırgan görüşü altındaki min-entropisidir.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) Önsav~\ref{lem:xor}. (b) Fark yalnızca $G$ koordinatlarındaysa $C$'ler
+kesin olarak ayrışır. Fark $\Khat$'ye ya da duruma da dokunuyorsa,
+$\mathrm{H}(\Khat_A\|R_A)$ ile $\mathrm{H}((\Khat_A\|R_A)\oplus\Delta)$ değerleri, saldırgan $\Khat_A$'yı sorgulamadıkça
+bağımsız ve tekdüzedir; eşitlik $2^{-|G|}$ olasılıkla oluşur. Sorgulama olasılığı
+ikinci terimle sınırlıdır.
+\end{proof}
+
+\begin{remark}[Neden yalnızca hash]
+Tespit bir bütünlük güvencesidir ve kalıcı olması gerekmez; bu yüzden hesaplamalı
+bir varsayıma dayanması kalıcı gizliliği zayıflatmaz. Gizlilik tarafı (a) koşulsuzdur.
+\end{remark}
+
+\begin{remark}[Sınır]\label{rem:integrity-limit}
+Bütün yolların ekleri sızdığı bir epokta kötü niyetli düğüm geçerli sahte etiket
+üretebilir; referans uygulamada bu gösterildi. O epokta bütünlük yalnızca düğüm
+dürüstlüğüne ya da denetime (§\ref{sec:hubs}) dayanır. Gizlilik bundan etkilenmez,
+çünkü değiştirilmiş bir payı kabul etmek anahtarı saldırgana açmaz.
+\end{remark}
+
+% =====================================================================
+\section{Hesaplamalı gerçekleme ve kalıcılık}\label{sec:realize}
+
+\begin{construction}[Yol kanalı]\label{con:path}
+Alıcı, $\pi_x(i)$ ailesinden taze bir geçici anahtar çifti üretir ve açık yarısını
+imzalayarak gönderir. Gönderici $(\mathit{ct},k)\getsr\mathsf{Encap}(\mathit{pk})$
+yapar, $(s\|e)\oplus\mathsf{PRG}(k)$ hesaplar ve $\mathit{ct}$ ile birlikte
+imzalayarak gönderir. Alıcı açar ve gizli yarıyı siler.
+\end{construction}
+
+\begin{theorem}[Hesaplamalı gizlilik]\label{thm:comp}\status{Kanıtlı}
+Teorem~\ref{thm:main}'in koşulları, $\neg T(x)$ dışında sağlansın. $x\notin E$
+olsun, iki tarafın imza anahtarı $x$'ten önce çalınmamış (ya da çalındıysa iptal
+edilip yenilenmiş) olsun ve epok $x$'in bir payı $h$, ailesi $f=\pi_x(i)$ olan bir
+yoldan gitmiş olsun. Her olasılıksal polinom zamanlı ayırt edici $D$ için
+\[
+  \bigl|\Pr[D(\View,\Khat^e_P)=1]-\Pr[D(\View,\U{})=1]\bigr|
+  \;\le\; \varepsilon_{\mathrm{sig}}+\varepsilon^{\mathrm{cpa}}_{f}+\varepsilon_{\mathrm{prg}} .
+\]
+Terimler sırasıyla imza sahteciliği, $f$'nin seçilmiş düz metin güvenliği ve
+üretecin sözde rastgeleliği için saldırgan üstünlükleridir.
+\end{theorem}
+\begin{proof}
+Ara oyunlarla ilerlenir.
+\begin{itemize}
+  \item[$H_0$] Gerçek protokol.
+  \item[$H_1$] Epok $x$'te alıcının açık anahtarı ya da göndericinin şifreli metni
+        taklit edilirse oyun durur. İmza anahtarları çalınmadığı için taklit ancak
+        sahtecilikle mümkündür: $|H_0-H_1|\le\varepsilon_{\mathrm{sig}}$.
+  \item[$H_2$] $(i,x)$ için KEM anahtarı tekdüze bir $k^*$ ile değiştirilir.
+        İndirgeme, kendisine verilen $(\mathit{pk}^*,\mathit{ct}^*,k_b)$ üçlüsünü
+        bu yuvaya yerleştirir. Diğer her şeyi kendisi yürütür; alıcının açması
+        gerekmez, çünkü $h$'yi kendisi seçmiştir. $y>e$ ele geçirmeleri geçici
+        gizli anahtarı açmaz (silinmiştir); $y<x$ ele geçirmeleri onu henüz
+        içermez. $|H_1-H_2|\le\varepsilon^{\mathrm{cpa}}_f$.
+  \item[$H_3$] $\mathsf{PRG}(k^*)$ tekdüze bir dizi ile değiştirilir.
+        $|H_2-H_3|\le\varepsilon_{\mathrm{prg}}$.
+\end{itemize}
+$H_3$'te $h$'nin şifreli metni $h$'den bağımsızdır; bu tam olarak $h$ için
+sızdırmayan ideal kanaldır. Teorem~\ref{thm:main}'in kanıtı yalnızca bu tek kanalın
+ideal olmasını kullanır; $H_3$'te ayırt edicinin üstünlüğü sıfırdır.
+\end{proof}
+
+\begin{theorem}[Kalıcı gizlilik]\label{thm:everlasting}\status{Kanıtlı}
+Teorem~\ref{thm:main}'in tanık payı $h$ \emph{bilgi-kuramsal} olsun: hiç
+kaydedilmemiş bir yoldan ya da şeritleri gizli kalan dürüst bir düğümden geçmiş
+olsun. Saldırgan oturumlar sırasında sınırlı, sonrasında sınırsız ise
+$\SD\bigl((\View,\Khat^e_P),(\View,\U{})\bigr)\le\varepsilon_{\mathrm{sig}}$; burada
+$\varepsilon_{\mathrm{sig}}$ yalnızca oturum süresince geçerli imza sahteciliği
+olasılığıdır.
+\end{theorem}
+\begin{proof}
+Sahtecilik ancak oturum sırasında işe yarar ve olasılığı
+$\varepsilon_{\mathrm{sig}}$ ile sınırlıdır. Sahtecilik yoksa döküm,
+$h$'nin kanalının ideal ve sızdırmayan olduğu ideal modeldeki dökümle aynı
+dağılıma sahiptir. Diğer bütün yollar en kötü durumda sızıyor sayılır ($B=\cF$).
+Teorem~\ref{thm:main} sınırsız ayırt ediciye karşı geçerlidir.
+\end{proof}
+
+\begin{remark}[v0.1'in açık sorusu]
+v0.1 Açık soru~7.6 (kalıcılık ile hesaplamalı güvenliğin bileşimi) oyun tabanlı
+modelde kapatılmıştır: Teorem~\ref{thm:comp} ve~\ref{thm:everlasting}. Evrensel
+bileşebilirlik çerçevesinde uzun dönem güvenlik \cite{MQU10} daha güçlü bir
+iddiadır ve burada kanıtlanmamıştır.
+\end{remark}
+
+\begin{proposition}[Aile rotasyonu ne kazandırır]\label{prop:rotation}\status{Kanıtlı}
+Epok $x$'in yol bileşeni ancak $\forall i:(i,x)\in O\wedge\pi_x(i)\in B$ ise sızar.
+\begin{enumerate}[label=(\alph*)]
+  \item $\pi_x$ her epokta $\cF$'nin tamamını kapsıyorsa (yani $n\ge|\cF|$ ve atama
+        örten ise), kırılmamış tek bir aile her epoku korur. Bu durumda rotasyon hiçbir
+        şey eklemez.
+  \item $n<|\cF|$ ise kırılmamış bir $f$ ailesi yalnızca $f$'nin atandığı epokları
+        korur. Rotasyon, korunmasız epokların ardışık kalma süresini kısaltır.
+\end{enumerate}
+Rotasyon takvimi pazarlıkla değil, ortak durumdan türetilmelidir; aksi hâlde
+saldırgan zayıf aileye düşürme yapabilir.
+\end{proposition}
+\begin{proof}
+Tanım~\ref{def:leak}'ten doğrudan. (a)'da her epokta $f$'ye bağlı bir yol vardır;
+o yol için $\pi_x(i)\notin B$.
+\end{proof}
+
+% =====================================================================
+\section{Dayanıklılık ile gizlilik arasındaki sınır}\label{sec:tradeoff}
+
+\begin{theorem}[Sıkı sınır]\label{thm:tradeoff}\status{Kanıtlı; Sınandı}
+$A$ ve $B$ önceden ortak bir sırra sahip olmadan, $N$ kimlik doğrulamalı kanal
+üzerinden etkileşimli olarak bir anahtar kursun. Saldırgan en çok $\lambda$ kanalı
+dinleyebilsin ve en çok $\delta$ kanalı susturabilsin. Kimlik doğrulama altında
+değiştirmek susturmakla eşdeğerdir. Şu iki gereklilik birlikte ancak ve ancak
+$\lambda+\delta<N$ ise sağlanabilir:
+\begin{enumerate}[label=(\alph*)]
+  \item en çok $\delta$ kanal susturulduğunda iki taraf da aynı anahtarı üretir;
+  \item en çok $\lambda$ kanalı dinleyen saldırgan anahtar hakkında hiçbir şey
+        öğrenmez.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+\emph{Gereklilik.} $\lambda+\delta\ge N$ olsun. Saldırgan $\delta$ kanalı sustursun
+ve kalan $N-\delta\le\lambda$ kanalı dinlesin. Teslim edilen bütün trafik ($\mathcal
+T$) saldırganın görüşündedir. Tarafların rastgelelikleri bağımsızdır. Belirli bir
+$\mathcal T$ dökümüyle tutarlı $(r_A,r_B)$ çiftleri bir çarpım kümesi oluşturur;
+dolayısıyla $\mathcal T$ verildiğinde $r_A$ ile $r_B$ koşullu olarak bağımsızdır.
+$K_A=f(r_A,\mathcal T)$ ve $K_B=g(r_B,\mathcal T)$ olasılık~1 ile eşitse, koşullu
+bağımsız iki değişkenin fonksiyonlarının hemen her yerde eşit olması ancak ikisi
+de sabitse mümkündür. Bu yüzden anahtar $\mathcal T$'nin bir fonksiyonudur ve
+saldırgan onu hesaplar; (b) çiğnenir.
+
+\emph{Yeterlilik.} $\lambda\le N-\delta-1$ olsun. Her taraf kendi bileşenini, eşiği
+$t=N-\delta$ olan Shamir paylaşımıyla \cite{Shamir79} kanal başına bir pay olacak
+biçimde gönderir. En az $t$ kanal ulaşır; değiştirilenler doğrulamada elenir;
+(a) sağlanır. Dinlenen $\lambda\le t-1$ pay bileşen hakkında bilgi vermez; (b)
+sağlanır. Küçük bir sonlu cisimde tüketici sayımla sınandı.
+\end{proof}
+
+\begin{remark}[Diyalektik sentezin kesin biçimi]
+v0.1'deki XOR tasarımı sınırın $\delta=0$, $\lambda=N-1$ uç noktasıdır: en güçlü
+gizlilik, sıfır dayanıklılık. Gizlilik bütün payların saklanmasını, erişilebilirlik
+bütün payların ulaşmasını ister. Teorem~\ref{thm:tradeoff} bu gerilimin tam olarak
+nerede uzlaştığını söyler: her susturma toleransı, bir dinleme toleransı pahasına
+alınır. Sınırın ötesi imkânsızdır. Zincir durumu bu sınırı aşmaz; yalnızca tam
+sızıntı epoklarını gizlilik açısından $c$ epok boyunca tolere eder.
+\end{remark}
+
+\begin{corollary}[Eşikli varyant]\label{cor:threshold}\status{Kanıtlı; Sınandı}
+Taze malzeme $N=n+m$ kanal üzerinden $t$-de-$N$ Shamir ile paylaşılırsa
+Teorem~\ref{thm:main}, $T(x)$'in son teriminin ``epok $x$'te en az $t$ kanal
+sızdırıyor'' ile değiştirilmesiyle geçerlidir ve protokol $N-t$ kanal kaybını tolere
+eder.
+\end{corollary}
+\begin{proof}
+Teorem~\ref{thm:main}'in kanıtında $h$ yerine paylaşılan bileşen $U$ alınır.
+Sızdıran kanal kümesi $S$ için $|S|\le t-1$'dir. $\Delta(0)=\delta$ ve
+$\Delta|_S=0$ olan, derecesi en çok $t-1$ olan bir $\Delta$ polinomu vardır
+(interpolasyon). Paylaşım polinomunu $\Delta$ ile kaydırmak ölçüyü korur, $S$'deki
+payları değiştirmez ve $U$'yu $\delta$ kadar kaydırır. Değişen paylar sızdırmayan
+kanallardadır; düğümlerde şerit düzeltmesi yapılır. Gerisi aynıdır.
+\end{proof}
+
+% =====================================================================
+\section{Rastgelelik alt sistemi}\label{sec:rng}
+
+\begin{definition}[Kaynak modelleri]\label{def:sources}
+\textbf{M1} kaynaklar bağımsız, en az biri tekdüze. \textbf{M2} bağımsız, her biri
+yüksek min-entropili. \textbf{M3} en az biri yüksek min-entropili, diğerleri keyfî
+bağımlı ama çıkarıcı tohumundan bağımsız. \textbf{M4} kötü niyetli bir kaynak
+tohumu ve diğer kaynakları görür. M1'de XOR yeter. M3'te XOR yetmez: kötü kaynak
+iyi kaynağı kopyalarsa XOR sıfır verir. M4'te hiçbir yöntem çalışmaz.
+\end{definition}
+
+\begin{construction}[Gruplu üretim]\label{con:rng}
+Kaynaklar fiziksel olarak yalıtılmış gruplara ayrılır. \textbf{Grup a} (tohumsuz):
+iki yalıtılmış kaynağa iki kaynaklı çıkarıcı (Teorem~\ref{thm:multibit}).
+\textbf{Grup b} (tohumlu): çıktılar birleştirilir, evrensel hash ile sıkıştırılır;
+tohum, örneklemeden \emph{sonra} belirlenir. \textbf{Grup c}: karşı tarafın ve
+düğümlerin katkıları. Nihai çıktı grup çıktılarının XOR'udur. Sağlık testi
+başarısız olan grup çıktı vermez. Bilgi-kuramsal kademede çıktı, sözde rastgele
+üreteçle uzatılmaz.
+\end{construction}
+
+\begin{proposition}[Grup b]\label{prop:groupb}\status{Kanıtlı}
+Bir $i$ için $\Havg(X_i\mid E)\ge k_0$ ise
+$\SD((h_S(X),S,E),(\U{m},S,E))\le\tfrac12\,2^{-(k_0-m)/2}$.
+\end{proposition}
+\begin{proof}
+Önsav~\ref{lem:concat} ve Önsav~\ref{lem:lhl}.
+\end{proof}
+
+\begin{proposition}[Gruplar arası XOR]\label{prop:groups}\status{Kanıtlı}
+Bir grup çıktısı $R_a$, diğer gruplar ve görüş verildiğinde $\varepsilon$-tekdüze ise
+$\bigoplus_b R_b$ de görüş verildiğinde $\varepsilon$-tekdüzedir.
+\end{proposition}
+\begin{proof}
+Önsav~\ref{lem:dp} ve Önsav~\ref{lem:xor}.
+\end{proof}
+
+\begin{lemma}[Hadamard normu]\label{lem:hadamard}\status{Kanıtlı}
+$H[x,y]=(-1)^{\ip{x}{y}}$, $x,y\in\bits{N}$ ise $HH^{\top}=2^NI$; dolayısıyla
+$\|H\|_2=2^{N/2}$.
+\end{lemma}
+\begin{proof}
+$\sum_y(-1)^{\ip{x\oplus x'}{y}}$, $x=x'$ ise $2^N$, değilse $0$'dır.
+\end{proof}
+
+\begin{theorem}[İç çarpım biti]\label{thm:twosource}\status{Kanıtlı; Sınandı}
+$X,Y\in\bits{N}$ bağımsız, $\Hmin(X)\ge k_1$ ve $\Hmin(Y)\ge k_2$ ise
+$\bigl|\mathbb{E}[(-1)^{\ip{X}{Y}}]\bigr|\le 2^{(N-k_1-k_2)/2}$ \cite{CG88}.
+\end{theorem}
+\begin{proof}
+$p,q$ dağılım vektörleri olsun. Önsav~\ref{lem:hadamard} ile
+$|p^{\top}Hq|\le\|p\|_2\,2^{N/2}\,\|q\|_2$. Ayrıca
+$\|p\|_2^2=\sum p_x^2\le\max_x p_x=2^{-k_1}$; aynısı $q$ için de geçerlidir.
+\end{proof}
+
+\begin{theorem}[Çok bitli çıkarım]\label{thm:multibit}\status{Kanıtlı; Sınandı}
+$\alpha$, $\mathrm{GF}(2^N)$'nin derecesi $N$ olan bir öğesi ve $m\le N$ olsun.
+$Z_i=\ip{X}{\alpha^{i-1}Y}$ ($i=1,\dots,m$; çarpım cisimde) ise
+\[
+  \SD(Z,\U{m})\;\le\;2^{(m+N-k_1-k_2)/2-1}.
+\]
+Her $e$ için $E=e$ koşulunda bağımsızlık ve min-entropi sınırları sağlanıyorsa aynı
+sınır $(Z,E)$ için de geçerlidir.
+\end{theorem}
+\begin{proof}
+$c\ne0$ için $\ip{c}{Z}=\ip{X}{\gamma_cY}$, burada
+$\gamma_c=\sum_ic_i\alpha^{i-1}$. $1,\alpha,\dots,\alpha^{m-1}$ doğrusal bağımsız
+olduğundan $\gamma_c\ne0$'dır; $\gamma_c$ ile çarpma tersinirdir ve
+$\Hmin(\gamma_cY)=\Hmin(Y)$. Teorem~\ref{thm:twosource} her sapmayı
+$2^{(N-k_1-k_2)/2}$ ile sınırlar; Önsav~\ref{lem:vazirani} sonucu verir.
+\end{proof}
+
+\begin{remark}[Örnek parametre]
+Kaynak başına $N=1024$ bitlik örnek ve ihtiyatlı min-entropi oranı $0{,}75$
+($k_1=k_2=768$) ile $m=256$ bit için $\SD\le2^{-129}$. Daha verimli iki kaynaklı
+çıkarıcılar için \cite{DEOR04}.
+\end{remark}
+
+\begin{remark}[Açık rastgelelik hatları ve sınırlar]
+Herkesin gördüğü bir akış gizli anahtar kaynağı olamaz; doğru rolü çıkarıcı
+tohumudur ve ``önce örnekle, sonra tohum'' kuralı tohumun kaynaklardan bağımsızlığını
+sağlar. Bir işaret ağının çıktısı çoğu zaman yalnızca hesaplamalı olarak
+öngörülemezdir; bu durumda grup b'nin güvencesi hesaplamalıdır ve bilgi-kuramsal
+iddia grup a ya da c'den gelir. Sağlık testleri arka kapılı bir üreteci yakalayamaz.
+Min-entropi tahminleri kaynağın fiziksel modeline dayanır; doğrulanamaz.
+\end{remark}
+
+% =====================================================================
+\section{Uç nokta: tespit ve iptal}\label{sec:endpoint}
+
+\begin{definition}[Oturum kaydı]
+Her dürüst taraf, oturum bitince günlüğe
+\[(x,\ \text{kendi},\ \text{karşı taraf},\ \mathit{sid},\ C^x)\]
+kaydını yazar. $\mathit{sid}=\mathrm{H}(\nu_A,\nu_B,x)$ iki tarafın taze
+rastlantısal sayılarından türer. Her taraf katıldığı oturum kimliklerini yerelde
+tutar ($S_A$) ve günlüğü en geç $\Delta_c$ aralıklarla okur.
+\end{definition}
+
+\begin{theorem}[Etkin kullanımın tespiti]\label{thm:fork}\status{Kanıtlı; Sınandı}
+Varsayım~\ref{as:log} altında, saldırgan çaldığı durum ve imza anahtarıyla dürüst
+bir $B$ ile $A$ adına bir oturum tamamlarsa, $A$ en geç $\Delta+\Delta_c$ içinde
+alarm verir. Başarısızlık olasılığı en fazla $q^2/2^{|\mathit{sid}|}$'dir; $q$
+oturum sayısıdır.
+\end{theorem}
+\begin{proof}
+$B$ dürüsttür ve karşı tarafı $A$ olarak kaydeden bir kayıt yazar. Tutarlılık gereği
+kayıt $\Delta$ içinde $A$'ya görünür. $\mathit{sid}$, $B$'nin taze sayısını
+içerdiği için $S_A$'da ancak bir çakışmayla bulunabilir. Dolayısıyla $A$,
+katılmadığı bir oturum görür.
+\end{proof}
+
+\begin{proposition}[Sonraki değişim]\label{prop:next}\status{Kanıtlı; Sınandı}
+Böyle bir oturumdan sonra $B$'nin epok sayacı ilerlemiştir; $A$'nın sonraki
+dürüst değişimi sayaç uyuşmazlığıyla durur. Sayaç yoksa ve $c\ge1$ ise,
+Önerme~\ref{prop:confirm} gereği günlükte çelişen onay değeri olarak görünür.
+\end{proposition}
+\begin{proof}
+Sayaç kısmı tanımdandır. $c\ge1$ ise $B$'nin durumu, $A$'nın görmediği tekdüze
+paylarla güncellenmiştir; sonraki anahtarlar ayrışır ve Önerme~\ref{prop:confirm}
+uygulanır. $c=0$ için durum yoktur ve bu ikinci sinyal oluşmaz.
+\end{proof}
+
+\begin{proposition}[Edilgen kopyalama tespit edilemez]\label{prop:passive}\status{Kanıtlı}
+Bir tarafın belleğini kopyalayıp başka hiçbir şey yapmayan saldırgan için, bütün
+dürüst tarafların görüşlerinin ortak dağılımı kopyalamanın olmadığı durumla
+aynıdır. Hiçbir protokol bunu tespit edemez.
+\end{proposition}
+\begin{proof}
+Dürüst görüşler, dürüst rastgeleliğin ve teslim edilen iletilerin fonksiyonudur.
+Okuma bunların hiçbirini değiştirmez. Hasar Sonuç~\ref{cor:props}(b) ile sınırlıdır.
+\end{proof}
+
+\begin{construction}[İptal]\label{con:kill}
+$N_r$ yetkili vardır. İptal kaydı, $t_{\mathrm{rev}}$ farklı yetkili imzası taşıyorsa
+geçerlidir. Dürüst taraflar ve dürüst düğümler, günlük görüşlerinde iptal edilmiş
+bir kimlikle yeni oturum başlatmaz ve ona aktarım yapmaz (\emph{esirgeme}).
+\end{construction}
+
+\begin{theorem}[İptal]\label{thm:revoke}\status{Kanıtlı; Sınandı}
+En çok $t_{\mathrm{rev}}-1$ yetkili kötü niyetli olsun ve Varsayım~\ref{as:log}
+geçerli olsun.
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Haksız iptal yok.} Dürüst bir kimlik, en az bir dürüst yetkili
+        onaylamadıkça iptal edilemez ($\varepsilon_{\mathrm{sig}}$ dışında).
+  \item \textbf{Etki.} İptal kaydı $\tau$ anında yazılırsa, $\tau+\Delta$'dan sonra
+        başlayan hiçbir oturumda iptal edilen kimlikle bir dürüst taraf arasında
+        anahtar kurulmaz. Çalınan durumu tutan saldırgan böyle bir anahtar elde
+        edemez, çünkü böyle bir anahtar yoktur. Diğer çiftlerin anahtarları ayrı
+        paylardan oluştuğu için etkilenmez.
+  \item \textbf{Canlılık.} $t_{\mathrm{rev}}$ dürüst yetkili onaylarsa kayıt yazılır
+        ve $\Delta$ içinde etkili olur.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(a) Geçerli kayıt $t_{\mathrm{rev}}$ imza ister; kötü niyetliler en çok
+$t_{\mathrm{rev}}-1$ imza atabilir, kalanı sahtecilik gerektirir. (b) Tutarlılık
+ve esirgeme kuralından; anahtar kurmak dürüst tarafın katılımını gerektirir.
+(c) Tanımdan.
+\end{proof}
+
+\begin{remark}[Tasarım gerilimi]
+İptal bir saldırı yüzeyidir: dürüst bir cihazı iptal ettirmek hizmet engellemedir.
+$t_{\mathrm{rev}}$ büyüdükçe kötüye kullanım zorlaşır, tepki yavaşlar. Bu,
+Teorem~\ref{thm:tradeoff}'teki gerilimin yönetişimdeki karşılığıdır.
+\end{remark}
+
+% =====================================================================
+\section{Düğüm katmanı}\label{sec:hubs}
+
+\paragraph{Üç özellik.} Gizlilik: Sonuç~\ref{cor:props}(c) gereği düğümlerin tamamı
+iş birliği yapsa bile tek başına anahtar açılmaz. Bütünlük:
+Teorem~\ref{thm:integrity}. Erişilebilirlik: Sonuç~\ref{cor:threshold} ve sınırı
+Teorem~\ref{thm:tradeoff}.
+
+\begin{proposition}[Şeritlerin yeniden kurulması]\label{prop:reprov}\status{Kanıtlı}
+$A$ ile düğüm $j$ arasındaki şerit, $A$--$j$ çifti arasında aynı zincir protokolü
+yollar üzerinden yürütülerek yenilenir. Ele geçirme $y$'den sonra, $A$--$j$
+zincirinde bilgi-kuramsal tanığı olan ve taklit içermeyen ilk değişim epoku
+$\rho_j$ ise, $\rho_j$'den itibaren üretilen şeritler saldırgandan gizlidir.
+\end{proposition}
+\begin{proof}
+Teorem~\ref{thm:everlasting}, $A$--$j$ çiftine uygulanır.
+\end{proof}
+
+\subsection{Gradyan Kanıtı ve bağımsızlık}
+
+Leviathan'ın Gradyan Kanıtı \cite{Leviathan} teminat, rastgele yeniden yürütme
+denetimi ve kesintiden oluşur. Düğüm katmanına aktarıldığında sahte kimlik
+çoğaltmayı (her kimlik teminat ister) ve yanlış iletimi (ikili sahtecilik kanıtı)
+çözer; gizli iş birliğini çözemez.
+
+\begin{construction}[Teslim denetimi]\label{con:audit}
+Düğüm teminat $\mathsf{B}$ yatırır ve her iletimin özetini günlüğe yazar. Her iletim,
+ortak rastgelelikten türetilen bir çekilişle $p$ olasılığıyla denetlenir: alıcının
+makbuzu ile düğümün taahhüdü karşılaştırılır. Uyuşmazlık teminatı keser.
+\end{construction}
+
+\begin{proposition}[Başa baş teminat]\label{prop:bond}\status{Kanıtlı; Sınandı}
+Tur başına ödül $r$, bağımsız denetim olasılığı $p$ ve yakalanınca teminatın tamamı
+kesiliyorsa, sürekli hile yapan bir düğümün beklenen kârı ancak ve ancak
+$\mathsf{B}\ge r(1-p)/p$ ise pozitif değildir. Hilenin dışsal değeri $V$ ise $r$
+yerine $r+V$ alınır.
+\end{proposition}
+\begin{proof}
+Yakalanmadan geçen tur sayısı geometrik dağılımlıdır ve beklentisi $(1-p)/p$'dir.
+Beklenen kazanç $r(1-p)/p$, kayıp $\mathsf{B}$'dir.
+\end{proof}
+
+\begin{proposition}[Gizli iş birliği tespit edilemez]\label{prop:collusion}\status{Kanıtlı}
+Düğümlerin kendi aralarında yalnızca pay değiş tokuş ettiği bir iş birliği, hiçbir
+dürüst tarafın görüşünü değiştirmez; protokol içinden tespit edilemez.
+\end{proposition}
+\begin{proof}
+Önerme~\ref{prop:passive} ile aynıdır.
+\end{proof}
+
+\begin{remark}
+Önerme~\ref{prop:collusion}, birinci savunmanın tespit değil yeterlilik yokluğu
+olması gerektiğini gösterir: Sonuç~\ref{cor:props}(c). İkinci savunma, iş birliğini
+ekonomik olarak kararsız kılmaktır (§\ref{sec:betrayal}).
+\end{remark}
+
+% =====================================================================
+\section{İhanet ödülü}\label{sec:betrayal}
+
+Amaç: gizli iş birliği yapan düğümleri birbirine karşı çevirmek. Sızan bir değeri
+ibraz eden herkes ödül alır; sızdıran ceza öder. Önce bunun neden basit biçimde
+yapılamadığını, sonra yapılabilir biçimini veriyoruz.
+
+\begin{proposition}[Atıf imkânsızlığı]\label{prop:attrib}\status{Kanıtlı}
+Kanıt olarak kullanılan değer $w$, hem düğüm $j$'nin hem de meşru uç noktanın
+(örneğin $A$'nın) bildiği bir değerin fonksiyonu olsun (şerit, düğüm payı ya da
+bunlardan türeyen her şey). O hâlde hiçbir karar kuralı, ``$w$'yi düğüm sızdırdı''
+ile ``$w$'yi $A$ ya da $A$'yı ele geçiren biri sızdırdı'' durumlarını ayırt edemez.
+\end{proposition}
+\begin{proof}
+İki durumda da ibraz edilen değer aynı rastgele değişkenin aynı fonksiyonudur;
+karar kuralının girdileri aynı dağılıma sahiptir.
+\end{proof}
+
+\begin{remark}
+\cite{GSS21}'teki izlenebilir gizli paylaşım bu sorunu, dağıtıcının payları
+bilmediği bir iki taraflı hesapla çözer. Simetrik bir şeritte iki taraf da aynı
+değeri bilmek zorunda olduğundan o yol burada kapalıdır.
+\end{remark}
+
+\begin{construction}[Ortak sorumluluk]\label{con:joint}
+Her $(A,j)$ çifti, $A$ için $D_A$ ve düğüm için $D_H$ tutarında teminat yatırır.
+Her epokta $A$, düğüm $j$'den geçen payın taahhüdünü
+$\mathrm{H}(\text{``ihbar''},j,x,u^x_j)$ olarak günlüğe yazar; düğüm bu değeri
+bildiği için doğruluğunu denetler, yanlışsa itiraz eder. Ayrıca $A$ ve $B$ her
+epokta $\mathrm{H}(\text{``ihbar''},x,\Khat^x)$ yazar. Herhangi biri, süresi
+dolmamış bir taahhüdün önimgesini ibraz ederse:
+\begin{itemize}
+  \item payla ilgili ibrazda $D_A$ ve $D_H$ yakılır; anahtarla ilgili ibrazda
+        $A$'nın, $B$'nin ve o epokun bütün düğümlerinin teminatı yakılır;
+  \item ihbarcıya $R$ ödenir ($R<D_A$ ve $R<D_H$);
+  \item ilgili şeritler emekliye ayrılır; çift yeniden kurulur
+        (Önerme~\ref{prop:reprov}).
+\end{itemize}
+Taahhütler yüksek entropili değerlere ait olduğundan, rastlantısal kehanet
+modelinde gizliliği hesaplamalı olarak korur. Bilgi-kuramsal tanığı olan epoklarda
+bu taahhütler kalıcı gizliliği zayıflatır; bu yüzden mekanizma isteğe bağlıdır
+(Not~\ref{rem:betrayal-limits}).
+\end{construction}
+
+\begin{theorem}[Teşvikler]\label{thm:betrayal}\status{Kanıtlı; Sınandı}
+Varsayımlar: (i) taraflar rasyonel ve risk-nötrdür; (ii) gizli anlaşmalar dışarıdan
+zorlanamaz; (iii) ihbar herkese açık ve anonimdir; (iv) sızıntıdan yararlanan alıcı,
+yararlanmak için taahhüt edilmiş bir değeri ($u_j$ ya da $\Khat$) öğrenmek
+zorundadır. O hâlde:
+\begin{enumerate}[label=(\alph*)]
+  \item $A$'nın (ya da başka bir meşru tarafın) sahte ihbarı net $R-D_A<0$ getirir.
+  \item Payını satan bir düğüm, alıcı rasyonelse kesinlikle $D_H$ kaybeder; satış
+        ancak fiyat $\pi\ge D_H$ ise yapılır.
+  \item $m$ düğümün tamamını satın alan bir alıcının net maliyeti en az
+        $m\,(D_H-R)$'dir.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(a) Doğrudan. (b) (iv) gereği alıcı taahhüt edilmiş değeri öğrenir. İbraz, alıcıya
+maliyetsiz $R>0$ kazandırır ve (ii) gereği engellenemez; rasyonel alıcı ihbar eder.
+Düğümün getirisi $\pi-D_H$'dir. (c) Her düğüme en az $D_H$ ödenir ve her düğüm
+için en çok $R$ geri alınır.
+\end{proof}
+
+\begin{remark}[Sınırlar]\label{rem:betrayal-limits}
+\begin{enumerate}
+  \item \textbf{(iv) delinebilir.} Düğümler ile alıcı, çok taraflı bir hesapla
+        anahtarı hiç açığa çıkarmadan yalnızca düz metni üretebilir. Alıcı hiçbir
+        taahhüt edilmiş değer görmez, ihbar edemez. Mekanizma bu iş birliği
+        biçimine karşı korumaz. \status{Açık}
+  \item \textbf{Ele geçirilmiş uç nokta.} $A$'yı ele geçiren saldırgan çaldığı
+        şeritlerle sonraki düğüm paylarını okuyup ihbar edebilir ve $R$ kazanır.
+        Bu, saldırganın kendini ifşa etmesine yapılan bir ödemedir: ihbar çifti
+        emekliye ayırır ve sessiz okumayı bitirir. $R$, sessiz okumanın değerinden
+        küçük seçildiğinde saldırgan ihbarı seçmez; ama seçerse bu, bir alarmdır.
+  \item \textbf{Kalıcılık bedeli.} Taahhütler hesaplamalıdır ve görüşe girer.
+        Sınırsız bir saldırgan, ilkesel olarak $\mathrm{H}(\cdot,u_j)$'den $u_j$'yi,
+        $\mathrm{H}(\cdot,\Khat)$'den $\Khat$'yi bulabilir. Dolayısıyla mekanizma
+        açıkken düğüm payları bilgi-kuramsal tanık olamaz; Teorem~\ref{thm:everlasting}
+        yalnızca kaydedilmemiş bir yolla geçerli kalır ve anahtar taahhüdü kalıcı
+        gizliliği tamamen kaldırır. Kalıcılığın önemli olduğu kurulumlarda anahtar
+        taahhüdü kapatılmalıdır; düğüm teminatının caydırıcılığı ile düğümün
+        bilgi-kuramsal tanıklığı arasında bir seçim yapılır.
+\end{enumerate}
+\end{remark}
+
+% =====================================================================
+\section{Varsayım çeşitliliği ölçüsü}\label{sec:diversity}
+
+\begin{definition}[Öldürücü küme ve kırılma derinliği]
+$\cD$ keşif olayları, $\cK(f)\subseteq\cD$ $f$'yi kırdığı bilinen olaylar,
+$\cD^\circ$ evrensel olaylar çıkarıldıktan sonra kalan kümedir.
+$\tau(\Phi)=\min\{|D|:D\subseteq\cD^\circ,\ \forall f\in\Phi:D\cap\cK(f)\ne\emptyset\}$
+(küme boşsa $\tau=\infty$). Bağımsız olay olasılıkları $p_d$ ile
+$P_{\mathrm{fail}}(\Phi)=\Pr[\forall f\in\Phi:\ \cK(f)\text{'den bir olay gerçekleşir}]$.
+\end{definition}
+
+\begin{proposition}[Özellikler]\label{prop:divprops}\status{Kanıtlı}
+\begin{enumerate}[label=(\alph*)]
+  \item $\Phi\subseteq\Phi'$ ise $\tau(\Phi)\le\tau(\Phi')$ ve
+        $P_{\mathrm{fail}}(\Phi')\le P_{\mathrm{fail}}(\Phi)$.
+  \item Her $f$ için $\cK(f)\cap\cD^\circ\ne\emptyset$ ise $\tau(\Phi)\le|\Phi|$.
+  \item $\tau$ hesaplamak, $\{\cK(f)\cap\cD^\circ\}$ ailesi için en küçük vurma
+        kümesi problemidir: genelde NP-zor, küçük portföylerde kaba kuvvetle
+        çözülür.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) $\Phi'$'nün tamamını vuran her küme $\Phi$'yi de vurur; $\Phi'$ olayı
+$\Phi$ olayının alt kümesidir. (b) Her aileden bir olay seçilir. (c) Tanımın
+kendisidir.
+\end{proof}
+
+\begin{remark}[Kafes çifti, düzeltilmiş]\label{rem:lwe}
+ML-KEM (modül LWE) ile FrodoKEM (düz LWE) için doğru gerekçe şudur: ``genel kafes
+problemleri için verimli algoritma'' olayı iki ailenin öldürücü kümesinde de vardır;
+dolayısıyla $\tau=1$'dir. Yalnızca modül yapısını kullanan bir keşif yalnızca
+ML-KEM'i kırar. Kafes ve kod aileleri arasında, bildiğimiz kadarıyla, kullanılan
+parametrelerde birini ötekine indirgeyen bir sonuç yoktur; böyle bir çift için
+$\tau=2$'dir. Ölçü yalnızca bilinen indirgemeleri görür; $\tau$'nun yüksek olması
+bağımsızlığın kanıtı değildir. Bilgi-kuramsal tanık bu ölçüye hiç bağımlı olmayan
+tek savunmadır.
+\end{remark}
+
+% =====================================================================
+\section{Uzun ömürlü sırlar}\label{sec:proactive}
+
+Saklanan bir sır $t$-de-$N$ paylaşılır ve her epokta ``sıfırın payları'' eklenerek
+yenilenir. Her epokta $t$'den az tutucu ele geçiren gezgin bir saldırgan sır
+hakkında bilgi edinemez \cite{OY91,HJKY95}. \status{Bilinen} Yenileme mesajları
+tutucular arasında bilgi-kuramsal kanallardan taşınmalıdır; aksi hâlde
+Not~\ref{rem:record}'daki kayıt sorunu geri gelir.
+
+% =====================================================================
+\section{Protokol (referans uygulama)}\label{sec:protocol}
+
+\paragraph{İletiler.} Epok $x$'te:
+\begin{enumerate}
+  \item[M1] Her yol $i$, iki yön: imzalı $(x,i,\mathit{pk}^{x}_{i},\nu)$.
+  \item[M2] Her yol $i$, iki yön: imzalı
+        $(x,i,\mathit{ct},(s^x_i\,\|\,e^x_i)\oplus\mathsf{PRG}(k))$.
+  \item[M3] Her düğüm $j$: $A\to j$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{A,j}_x$;
+        $j\to B$: $(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$.
+  \item[M4] Günlük: $(x,\text{kendi},\text{karşı},\mathit{sid},C^x)$; ihbar
+        mekanizması açıksa pay ve anahtar taahhütleri.
+\end{enumerate}
+
+\paragraph{Durum makinesi.} \textsc{Boşta} $\to$ \textsc{Değişim}$(x)$ $\to$
+\textsc{Onay}$(x)$ $\to$ \textsc{Boşta}. Değişimde sırayla: iptal listesi, epok
+sayacı eşitliği, imzalar, MAC etiketleri denetlenir. Bunlardan biri başarısız olursa
+\textsc{İptal} edilir; durum değişmez, paylar atılır ve yeniden kullanılmaz.
+Başarılı değişimde yeni durum hesaplanır, \emph{ama eski durum ancak günlükte iki
+tarafın aynı $C^x$'i yazdığı görülünce silinir} (\textsc{Onay}). Bu, tek taraflı
+güncellemeden doğan senkron kaybını önler; bedeli ileri gizliliğin bir günlük
+turu kadar gecikmesidir. Günlük okuması \textsc{Alarm} üretirse taraf iptal oyu
+verir.
+
+\paragraph{Senaryo sınamaları.} \status{Sınandı} Referans uygulama
+(\texttt{fluid\_proto.py}). Yol
+iletileri, yalnızca \texttt{hashlib} kullanan durumlu bir Lamport ve Merkle imzasıyla
+imzalanır (\texttt{hashsig.py}; araştırma kodu, üretim için SLH-DSA ya da XMSS).
+ML-KEM ailesine bağlı yollar \emph{gerçektir}: alıcı her epokta taze bir ML-KEM
+anahtarı üretir, gönderici kapsüller, pay $\mathrm{SHAKE256}(K)$ ile maskelenir,
+alıcı açar ve geçici gizli anahtarı siler (\texttt{mlkem.py}, FIPS~203, NIST ACVP
+vektörlerinde 240/240). HQC, Classic McEliece ve FrodoKEM ideal kanal olarak
+soyut kalır.
+
+\begin{center}
+\begin{tabular}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
+\toprule
+Senaryo & Sonuç \\
+\midrule
+Dürüst çalışma, 20 epok & Anahtarlar eşit; Önsav~\ref{lem:expand} ile aynı \\
+Düğüm, paya hedefli XOR farkı ekliyor & MAC reddediyor \\
+Bütün yollar sızıyor & Düğüm geçerli sahte etiket üretebiliyor (Not~\ref{rem:integrity-limit}) \\
+MAC anahtarı biliniyor, düğüm dürüst & Ağda etiket yok, aday pay sınanamıyor (v0.2 düzeltmesi) \\
+Edilgen durum hırsızlığı & Tek kaydedilmemiş yol tahmini boşa çıkarıyor; hepsi sızarsa tahmin doğru \\
+Etkin taklit & Günlük alarmı ve sonraki değişimde epok uyuşmazlığı \\
+Eşikli iptal (2 oy) & Tek oy yetmiyor; ikinci oyla esirgeme \\
+Teslim denetimi & Uyuşmazlık teminatı kesiyor \\
+$c=2$ ile iyileşme & Tam sızıntı epokunda açık; sonraki epokta kapalı \\
+İmzalı yolda bit değiştirme & İmza reddediyor, durum korunuyor \\
+Tek taraflı bozulma & $C$ uyuşmazlığı; iki taraf eski durumda (Düzeltme 5) \\
+Eşikli, 5 kanal, $t=3$ & 2 kayıp tolere, 3 kayıpta iptal \\
+Eşikli, $t-1$ / $t$ dinleme & Gizli / saldırgan tam çözer (sınır sıkı) \\
+Bozulma yalnızca ileri blokta & $C$ hemen ayrışıyor; durumlar eşit kalıyor (Düzeltme 6) \\
+Gerçek ML-KEM (512/768/1024 rotasyonu) & Anahtarlar eşit; kayıtlı ama kırılmamış yoldan yalnızca şifreli metin; teldeki bit değişikliği yakalanıyor \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% =====================================================================
+\section{Biçimsel doğrulama (Lean 4)}\label{sec:lean}
+
+\texttt{Fluid.lean} Mathlib kullanmaz. İçerik:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean & Belgedeki karşılığı & Kapsam \\
+\midrule
+\texttt{xor\_cancel}, \texttt{xor\_inj}, \texttt{xor\_surj} & Önsav~\ref{lem:xor} & genel \\
+\texttt{bigxor\_append} & Önsav~\ref{lem:concat}'ün cebiri & genel \\
+\texttt{rstate\_closed}, \texttt{kchain\_closed} & Önsav~\ref{lem:expand} & genel $c$, $c<e$ \\
+\texttt{flip\_terms}, \texttt{kchain\_flip} & kaydırma çekirdeği & genel $c$ \\
+\texttt{key\_hit}, \texttt{key\_miss}, \texttt{rstate\_flip} & Sonuç~\ref{cor:disjoint}, Teorem~\ref{thm:main}(b) & genel $c$ \\
+\texttt{key\_unique\_preimage} & tekdüzelik, tek bit & genel \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Durum.} Kaynak yazıldı, ancak bu çalışmanın yapıldığı ortam Lean
+ikilisini çalıştırmaya izin vermediği için \emph{derlenmedi}. Her ifade, Lean'in
+\texttt{Nat} kesik çıkarmasıyla birebir aynı Python aynasıyla 754\,000 durumda
+sınandı; hipotezlerin gerekli olduğu da gösterildi (örneğin $c<e$ olmadan kapalı
+form bozulur). Kalan tek adım \texttt{lean Fluid.lean} ile derlemedir.
+\texttt{sorry} yoktur.
+
+\paragraph{Lean'in kapsamı dışında kalan.} Ölçü koruma ve görüşün tanımı (modelleme),
+fiziksel varsayımlar, hesaplamalı indirgemeler (bunlar için VCVio gibi oyun tabanlı
+bir çerçeve gerekir \cite{VCVio26}).
+
+% =====================================================================
+\section{Kapanmayanlar ve nedenleri}\label{sec:limits}
+
+Kuramın kapatılabilen kısmı kapatılmıştır. Aşağıdakiler ya ilkesel olarak
+kapanamaz ya da bu çalışmanın dışındadır.
+
+\begin{enumerate}
+  \item \textbf{Fiziksel varsayımlar.} Bir yolun kaydedilmemiş olması, kaynak
+        yalıtımı ve min-entropi tahminleri matematikle kanıtlanamaz. Kalıcı
+        gizlilik bunlardan en az birine dayanır: saldırganın görmediği bir yol
+        \cite{DDWY93}, dürüst bir düğüm ya da sınırlı depolama modeli
+        \cite{Maurer92,ADR02}.
+  \item \textbf{Erişilebilirliğin sınırı.} Teorem~\ref{thm:tradeoff} gereği
+        $\lambda+\delta\ge N$ bölgesinde hiçbir protokol hem gizli hem dayanıklı
+        olamaz. Bu bir eksik değil, kanıtlanmış bir imkânsızlıktır.
+  \item \textbf{Etkin, sürekli taklit.} Çalınan imza anahtarıyla her epokta araya
+        giren saldırgana karşı iyileşme imkânsızdır \cite{CCG16}; yanıt tespit ve
+        iptaldir.
+  \item \textbf{Uç nokta.} Düz metni gören cihaz ele geçirilirse o veri açıktır.
+  \item \textbf{Hesabın gizlenmesi.} ``Akışkan devre'' burada durumun ve payların
+        her epokta yeniden rastgelelenmesi ile aile rotasyonudur (kanıtlı).
+        Hesabın kendisini gizlemek genel program karartma gerektirir; bugün
+        pratik değildir ve kapsam dışıdır.
+  \item \textbf{İhanet ödülü.} Kısmen kapandı: atıf imkânsızlığı kanıtlandı ve
+        ortak sorumluluk mekanizması (iv) varsayımı altında iş birliğini pahalı
+        kılıyor (Teorem~\ref{thm:betrayal}). Anahtarı açmadan düz metin üreten
+        çok taraflı iş birliğine karşı açık. \status{Açık}
+  \item \textbf{Gerçek KEM.} ML-KEM gerçek ve resmî vektörlerle doğrulanmış;
+        ancak sabit zamanlı değil, yan kanallara açık. Diğer aileler (HQC,
+        McEliece, FrodoKEM) referans uygulamada soyut. İmzalar gerçek (hash
+        tabanlı).
+  \item \textbf{Hacimli veri.} Bilgi-kuramsal kademe yalnızca anahtar boyutunda
+        veriye uygundur; hacimli veri simetrik şifreleme ister ve güvence
+        hesaplamalıya düşer.
+  \item \textbf{Evrensel bileşebilirlik.} Uzun dönem UC güvenliği \cite{MQU10}
+        kanıtlanmamıştır.
+  \item \textbf{Lean derlemesi} ve \textbf{dış hakem incelemesi} henüz yapılmadı.
+\end{enumerate}
+
+% =====================================================================
+\begin{thebibliography}{99}\small
+
+\bibitem{ADR02} Y.~Aumann, Y.~Z.~Ding, M.~O.~Rabin. Everlasting security in the
+bounded storage model. \emph{IEEE Trans.\ Inf.\ Theory} 48(6), 2002.
+
+\bibitem{CCG16} K.~Cohn-Gordon, C.~Cremers, L.~Garratt. On post-compromise
+security. \emph{IEEE CSF}, 2016.
+
+\bibitem{CG88} B.~Chor, O.~Goldreich. Unbiased bits from sources of weak
+randomness and probabilistic communication complexity. \emph{SIAM J.\ Comput.}
+17(2):230--261, 1988.
+
+\bibitem{DDWY93} D.~Dolev, C.~Dwork, O.~Waarts, M.~Yung. Perfectly secure message
+transmission. \emph{J.\ ACM} 40(1), 1993.
+
+\bibitem{DEOR04} Y.~Dodis, A.~Elbaz, R.~Oliveira, R.~Raz. Improved randomness
+extraction from two independent sources. \emph{RANDOM}, 2004.
+
+\bibitem{DORS08} Y.~Dodis, R.~Ostrovsky, L.~Reyzin, A.~Smith. Fuzzy extractors.
+\emph{SIAM J.\ Comput.} 38(1), 2008.
+
+\bibitem{DSKE22} H.-K.~Lo, M.~Montagna, M.~von Willich. Distributed symmetric key
+establishment. arXiv:2205.00615, 2022.
+
+\bibitem{GSS21} V.~Goyal, Y.~Song, A.~Srinivasan. Traceable secret sharing and
+applications. \emph{CRYPTO}, 2021.
+
+\bibitem{HJKY95} A.~Herzberg, S.~Jarecki, H.~Krawczyk, M.~Yung. Proactive secret
+sharing. \emph{CRYPTO}, 1995.
+
+\bibitem{ILL89} R.~Impagliazzo, L.~Levin, M.~Luby. Pseudo-random generation from
+one-way functions. \emph{STOC}, 1989.
+
+\bibitem{Leviathan} Wiener Labs. Leviathan: trustless training for the People's
+model. \texttt{github.com/wienerlabs/leviathan}, 2026.
+
+\bibitem{Maurer92} U.~Maurer. Conditionally-perfect secrecy and a provably-secure
+randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
+
+\bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal
+composability. \emph{J.\ Cryptology} 23(4):594--671, 2010.
+
+\bibitem{OY91} R.~Ostrovsky, M.~Yung. How to withstand mobile virus attacks.
+\emph{PODC}, 1991.
+
+\bibitem{Shamir79} A.~Shamir. How to share a secret. \emph{Commun.\ ACM} 22(11),
+1979.
+
+\bibitem{Vaz87} U.~Vazirani. Strong communication complexity or generating
+quasi-random sequences from two communicating semi-random sources.
+\emph{Combinatorica} 7(4):375--392, 1987.
+
+\bibitem{VCVio26} D.~Tuma, Q.~Dao, J.~Waters, A.~Hicks, N.~Hopper. VCVio: verified
+cryptography in Lean via oracle effects and handlers. IACR ePrint 2026/899.
+
+\bibitem{WC81} M.~N.~Wegman, J.~L.~Carter. New hash functions and their use in
+authentication and set equality. \emph{J.\ Comput.\ Syst.\ Sci.} 22(3), 1981.
+
+\end{thebibliography}
+
+\end{document}
