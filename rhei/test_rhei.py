@@ -581,4 +581,72 @@ assert [coverage(WEIGHTS, kills, d) for d in (1, 2)] == [2, 4] and [coverage([1]
 assert all(weighted_threshold(kills, [1] * n, broken, (), 2) == depth_threshold(kills, broken, (), 2)
            for broken in ({0}, {4}, {0, 3}))
 print(f"  time {time.time() - t0:.1f} s")
+
+section("9. Board governance: one Byzantine authority that double-signs")
+t0 = time.time()
+LOG = [("broken", "Goppa-distinguisher")]
+
+def status_of(prefix):
+    return hit(kills, {name for kind, name in prefix if kind == "broken"}), set()
+
+class HonestAuthority:
+    def __init__(self, board, index):
+        self.board, self.index, self.signed = board, index, {}
+    def sign(self, x, prefix, previous):
+        broken, unavailable = status_of(prefix)
+        digest = bulletin_digest(x, broken, unavailable, previous)
+        if self.signed.setdefault(x, digest) != digest:
+            return None
+        return self.index, self.board.signers[self.index].sign(digest)
+
+def one_epoch(board, byzantine, lagging, byzantine_views):
+    prefixes = {"current": LOG, "stale": []}
+    signatures = {"current": [], "stale": []}
+    for j in range(len(board.signers)):
+        if j == byzantine:
+            continue
+        authority = HonestAuthority(board, j)
+        view, other = ("stale", "current") if j in lagging else ("current", "stale")
+        signatures[view].append(authority.sign(1, prefixes[view], GENESIS))
+        assert authority.sign(1, prefixes[other], GENESIS) is None
+    for view in byzantine_views:
+        broken, unavailable = status_of(prefixes[view])
+        signatures[view].append((byzantine, board.signers[byzantine].sign(
+            bulletin_digest(1, broken, unavailable, GENESIS))))
+    accepted = {}
+    for view, prefix in prefixes.items():
+        broken, unavailable = status_of(prefix)
+        candidate = {"x": 1, "broken": tuple(sorted(broken)), "unavailable": tuple(sorted(unavailable)),
+                     "previous": GENESIS, "signatures": signatures[view]}
+        chain = BulletinChain(board.roots, board.t)
+        accepted[view] = chain.accept(candidate) and depth_threshold(kills, *chain.status(1), 2)
+    return accepted
+
+def every_behaviour(board, byzantine):
+    honest_authorities = [j for j in range(len(board.signers)) if j != byzantine]
+    return {(lagging, views): one_epoch(board, byzantine, set(lagging), views)
+            for size in range(len(honest_authorities) + 1)
+            for lagging in itertools.combinations(honest_authorities, size)
+            for views in ((), ("current",), ("stale",), ("current", "stale"))}
+
+outcomes = every_behaviour(Authorities(N=4, t=3, height=6), 3)
+assert not any(all(result.values()) for result in outcomes.values())
+assert all(result == {"current": 5, "stale": False} for (lagging, _), result in outcomes.items() if not lagging)
+stalled = sum(not any(result.values()) for result in outcomes.values())
+stale_wins = sum(bool(result["stale"]) for result in outcomes.values())
+assert (len(outcomes), stalled, stale_wins) == (32, 12, 10)
+print(f"  3-of-4 board, authority 3 Byzantine: in all {len(outcomes)} behaviours (which honest authorities "
+      f"lag behind the log, which bulletins the Byzantine one signs) at most one bulletin of the epoch is "
+      f"valid; with a common log prefix the current one is valid and gives k=5 even if the Byzantine "
+      f"authority withholds; with lagging authorities {stalled} behaviours stall and in {stale_wins} the "
+      f"unique valid bulletin is the stale one (k=4)")
+default = every_behaviour(Authorities(N=3, t=2, height=6), 2)
+forks = [behaviour for behaviour, result in default.items() if all(result.values())]
+assert forks == [((0,), ("current", "stale")), ((1,), ("current", "stale"))]
+assert all(default[fork] == {"current": 5, "stale": 4} for fork in forks)
+assert not any(all(result.values()) for (lagging, _), result in default.items() if not lagging)
+print(f"  default 2-of-3 board, authority 2 Byzantine: no fork while the honest authorities share the log "
+      f"prefix; when one of them lags and the Byzantine one signs both, two valid bulletins of the same "
+      f"epoch exist ({len(forks)} of {len(default)} behaviours) and two parties start the epoch with k=5 "
+      f"and k=4; time {time.time() - t0:.1f} s")
 print("\nALL TESTS PASSED")

@@ -13,6 +13,7 @@ RESEARCH CODE; not for production use (not constant time, no side-channel protec
 | `check/threshold_rules.py` | Exhaustive check of the threshold rule theorems on small portfolios |
 | `check/weighted_rules.py` | Exhaustive check of the weighted threshold rule, the decoder over families, and byte identity of unit weights with v0.2 |
 | `check/cca_simulator.py` | Randomised check that CCA decapsulation can be simulated without secret keys |
+| `check/board_rules.py` | Exhaustive check of the board arithmetic (unique and existing bulletins, N >= 3f + 1) |
 | `check/kat/` | Vector digests and their sources (`SOURCES.md`) |
 | `mlkem.py`, `hashsig.py` | Real ML-KEM (FIPS 203) and hash-based signatures |
 
@@ -35,6 +36,7 @@ python3 -m venv .venv
 | `python3 check/threshold_rules.py` | THRESHOLD RULE CHECKS PASSED |
 | `python3 check/weighted_rules.py [hndl directory]` | WEIGHTED RULE CHECKS PASSED (about 20 s) |
 | `python3 check/cca_simulator.py` | CCA SIMULATOR CHECKS PASSED |
+| `python3 check/board_rules.py` | BOARD RULE CHECKS PASSED |
 | `RHEI_IDEAL=1 python3 test_rhei.py` | without liboqs: ALL TESTS PASSED (1 real, 5 ideal) |
 
 Real: ML-KEM-768 (`mlkem.py`), FrodoKEM-976-SHAKE, sntrup761, HQC-3 and
