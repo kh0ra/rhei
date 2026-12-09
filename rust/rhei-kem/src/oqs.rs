@@ -1,6 +1,7 @@
 use std::cell::Cell;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::ptr::{self, NonNull};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, Once};
 
 use subtle::{Choice, ConstantTimeEq};
@@ -31,14 +32,11 @@ struct OqsKem {
     length_shared_secret: usize,
     length_keypair_seed: usize,
     length_encaps_seed: usize,
-    keypair_derand: Option<unsafe extern "C" fn(*mut u8, *mut u8, *const u8) -> c_int>,
-    keypair: Option<unsafe extern "C" fn(*mut u8, *mut u8) -> c_int>,
-    encaps_derand: Option<unsafe extern "C" fn(*mut u8, *mut u8, *const u8, *const u8) -> c_int>,
-    encaps: Option<unsafe extern "C" fn(*mut u8, *mut u8, *const u8) -> c_int>,
-    decaps: Option<unsafe extern "C" fn(*mut u8, *const u8, *const u8) -> c_int>,
+    reserved: [*const c_void; 5],
 }
 
 const OQS_SUCCESS: c_int = 0;
+const SUPPORTED_VERSION: &[u8] = b"0.16.0";
 const SYSTEM_RANDOM: &CStr = c"system";
 
 #[link(name = "oqs")]
@@ -67,6 +65,7 @@ unsafe extern "C" {
 
 static LIBOQS: Mutex<()> = Mutex::new(());
 static INIT: Once = Once::new();
+static SUPPORTED: AtomicBool = AtomicBool::new(false);
 
 type Reader<'a> = &'a mut dyn FnMut(&mut [u8]);
 
@@ -75,8 +74,12 @@ thread_local! {
 }
 
 fn liboqs() -> MutexGuard<'static, ()> {
+    assert!(READER.with(Cell::get).is_null(), "liboqs entered from an encaps_derand reader");
     let guard = LIBOQS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    INIT.call_once(|| unsafe { OQS_init() });
+    INIT.call_once(|| unsafe {
+        OQS_init();
+        SUPPORTED.store(CStr::from_ptr(OQS_version()).to_bytes() == SUPPORTED_VERSION, Ordering::Relaxed);
+    });
     guard
 }
 
@@ -89,6 +92,19 @@ extern "C" fn read_from_installed_reader(buffer: *mut u8, length: usize) {
         std::process::abort();
     }
     unsafe { (*reader)(std::slice::from_raw_parts_mut(buffer, length)) }
+}
+
+fn remove_installed_reader() -> c_int {
+    READER.with(|slot| slot.set(ptr::null_mut()));
+    unsafe { OQS_randombytes_switch_algorithm(SYSTEM_RANDOM.as_ptr()) }
+}
+
+struct InstalledReader;
+
+impl Drop for InstalledReader {
+    fn drop(&mut self) {
+        remove_installed_reader();
+    }
 }
 
 pub fn liboqs_version() -> String {
@@ -118,6 +134,9 @@ impl Component {
         let c_name = CString::new(name).map_err(|_| Error::UnknownComponent)?;
         let kem = {
             let _guard = liboqs();
+            if !SUPPORTED.load(Ordering::Relaxed) {
+                return Err(Error::UnsupportedLiboqs);
+            }
             unsafe { OQS_KEM_new(c_name.as_ptr()) }
         };
         let kem = NonNull::new(kem).ok_or(Error::UnknownComponent)?;
@@ -175,10 +194,10 @@ impl Component {
         let _guard = liboqs();
         READER.with(|slot| slot.set((&raw mut reader).cast()));
         unsafe { OQS_randombytes_custom_algorithm(read_from_installed_reader) };
+        let installed = InstalledReader;
         let result = self.encaps_locked(public_key);
-        READER.with(|slot| slot.set(ptr::null_mut()));
-        let restored = unsafe { OQS_randombytes_switch_algorithm(SYSTEM_RANDOM.as_ptr()) };
-        if restored != OQS_SUCCESS {
+        std::mem::forget(installed);
+        if remove_installed_reader() != OQS_SUCCESS {
             return Err(Error::RandomSource);
         }
         result
@@ -263,6 +282,23 @@ mod tests {
     }
 
     #[test]
+    fn the_linked_liboqs_is_the_supported_version() {
+        assert_eq!(liboqs_version().as_bytes(), SUPPORTED_VERSION);
+        assert!(SUPPORTED.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn entering_liboqs_with_a_reader_installed_panics_instead_of_deadlocking() {
+        let entered = std::thread::spawn(|| {
+            READER.with(|slot| slot.set(NonNull::<c_void>::dangling().as_ptr()));
+            let _guard = liboqs();
+        })
+        .join();
+        let message = entered.expect_err("liboqs was entered while a reader was installed");
+        assert_eq!(message.downcast_ref::<&str>(), Some(&"liboqs entered from an encaps_derand reader"));
+    }
+
+    #[test]
     fn struct_layout_reads_the_known_sizes() {
         assert_eq!(liboqs_version(), "0.16.0");
         assert_eq!(std::mem::size_of::<OqsKem>(), 112);
@@ -276,14 +312,6 @@ mod tests {
             assert_eq!((raw.length_keypair_seed, raw.length_encaps_seed), seeds, "{name}");
             assert_eq!(raw.claimed_nist_level, if name == "sntrup761" { 2 } else { 3 }, "{name}");
             assert!(raw.ind_cca && !raw.alg_version.is_null(), "{name}");
-            let functions = [
-                raw.keypair_derand.is_some(),
-                raw.keypair.is_some(),
-                raw.encaps_derand.is_some(),
-                raw.encaps.is_some(),
-                raw.decaps.is_some(),
-            ];
-            assert_eq!(functions, [true; 5], "{name}");
         }
         assert_eq!(Component::new("isogeny").err(), Some(Error::UnknownComponent));
     }

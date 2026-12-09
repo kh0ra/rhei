@@ -14,6 +14,7 @@ pub mod shamir;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
+    UnsupportedLiboqs,
     UnknownComponent,
     InvalidLength,
     Liboqs,
@@ -28,6 +29,7 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Error::UnsupportedLiboqs => "the linked liboqs is not version 0.16.0, the only one this crate supports",
             Error::UnknownComponent => "liboqs does not provide this component",
             Error::InvalidLength => "key or ciphertext has the wrong length",
             Error::Liboqs => "liboqs reported an error",
