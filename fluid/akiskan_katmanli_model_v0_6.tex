@@ -65,7 +65,7 @@
 \title{Akışkan Katmanlı Anahtar Kurulumu\\[4pt]
 \large Ayrışımlı varsayımlar altında kalıcı gizlilik:\\ model, teoremler ve protokol}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.6.1, 10 Aralık 2026\\[2pt]
+\date{Sürüm 0.6.2, 10 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.\\
 CC BY 4.0 ile lisanslıdır.}
 
@@ -111,6 +111,91 @@ kanıtlanamayan her şey §\ref{sec:limits}'te ayrıca listelenmiştir.
 % =====================================================================
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.6.1 $\to$ v0.6.2}
+
+İkinci bir bağımsız inceleme sürüm 0.6.1'i okudu. Teorem~\ref{thm:main}'in yeni biçimdeki
+kanıtına ve Önerme~\ref{prop:relay}'e karşı örnek bulmadı. Fazla şey ileri süren bir
+ifade, iki boşluk ve birkaç küçük nokta buldu. Protokolün sınırlı bir simgesel modeli
+yenidir. Referans uygulamada 32 senaryo vardır.
+
+\paragraph{Düzeltme 28 (sahte bir kaydın tespiti).}
+Sürüm 0.6, Teorem~\ref{thm:fork}'u saldırganın $A$ adına tamamladığı bir oturumdan, $A$
+adına yazılmış ve $A$'nın yazmadığı her kayda genişletmişti. Kanıt yalnızca ilk durumu
+kapsıyordu ve bir tarafın uyguladığı sınama, kaydın oturum kimliğinin kendi
+kimliklerinden biri olup olmadığıydı. $A$'nın çalınmış anahtarıyla yazılmış ve $A$'nın
+bir oturum kimliğini sonraki bir epokta ya da başka bir değerle yineleyen bir kayıt bu
+sınamadan geçiyordu: referans uygulamada $A$ böyle bir kayıt için alarm vermeden kayıp
+epok adımını atıyordu. Artık bir taraf yazdığı kayıtları tutar ve kendi adına yazılmış
+olup bunlardan biri olmayan her kayıt için alarm verir. Böylece geniş ifade geçerlidir ve
+çakışma terimi yalnızca tamamlanmış oturum durumuna aittir. Değişenler: oturum kaydı,
+Teorem~\ref{thm:fork} ve kanıtı, referans uygulama ve yeni bir senaryo.
+
+\paragraph{Düzeltme 29 (eşikli ve rampa varyantları teoremi uyarlamamıştı).}
+Sonuç~\ref{cor:threshold} ve~\ref{cor:ramp}(b), Teorem~\ref{thm:main}'i tanık payın yerine
+bir tarafın bileşenini koyarak alır. Sürüm 0.6.1'den beri teorem sağlam yürütmelerden söz
+eder ve kanıtının 4.~adımı tek bir payı kaydırır. İkisi de uyarlanmamıştı. Olduğu gibi
+okunduğunda, $t$ kanalın sızdığı ve tek bir payın sızmadığı bir yürütme sağlamdı; oysa
+saldırgan o zaman bileşeni bilir ve $\varepsilon_{\mathrm{conf}}$'un kapalı biçimi bu
+yürütme için yanlıştı; ayrıca tek bir payın kaydırılması paylaşılmış bir bileşeni
+kaydırmaz. Sonuçlar artık kendileri için sağlam yürütmenin ne olduğunu söyler ve
+kanıtları 4.~adımı paylaşım polinomunun kaydırılmasıyla yineler. Değişenler: iki ifade ve
+iki kanıt.
+
+\paragraph{Düzeltme 30 (etiketin bir düğüm payını ne zaman koruduğu).}
+Sürüm 0.6.1, Teorem~\ref{thm:main} içindeki (ii) koşulunun son kısmını bir düğüm payı
+için etiketin desteklediğini söylüyordu: değiştirilmiş bir pay en çok
+$\varepsilon_{\mathrm{mac}}$ olasılıkla kabul edilir. Teorem~\ref{thm:integrity} bu sınırı
+yalnızca bir yolun eki gizli kaldığında verir. Bir düğüm payı özellikle bütün yollar
+sızdırdığında tanıktır ve o zaman bütün ekler de sızar
+(Not~\ref{rem:integrity-limit}). Yapı artık o kısmın iki desteğini, etiketi ve imzaları,
+koşullarıyla birlikte adlandırır ve iki koşul da sağlanmadığında o kısmın bir koşuldan
+başka bir şey olmadığını söyler. Değişen: Yapı~\ref{con:relay}'in son paragrafı.
+
+\paragraph{Düzeltme 31 (sahte bir kaydın yanında kesinleştirme; hangi kayıtların sayıldığı).}
+Tanım~\ref{def:agreed} içinde, karşılaştırması başarılı olan ama günlükte kendi adına
+yazmadığı bir kayıt bulunan bir taraf iki sonucun, kesinleştirmenin ve kayıp epokun,
+kapsamına giriyordu ve referans uygulama kesinleştiriyordu. Teorem~\ref{thm:fork}'un
+söylediği gibi öncelik kayıp epoktadır. Tanım ayrıca epok $x$ için $A$ ya da $B$ adına
+bir kayıttan söz ediyor, ama başka zincirlerin, örneğin Önerme~\ref{prop:reprov}
+içindeki şerit zincirlerinin kayıtlarının sayılmadığını söylemiyordu. Değişenler:
+Tanım~\ref{def:agreed}, durum makinesi, referans uygulama ve yeni senaryo.
+
+\paragraph{Düzeltme 32 (koşulu eksik dört ifade).}
+Not~\ref{rem:conditional} örneği anahtarı ancak saldırgan tarafın yeni durumunu biliyorsa
+sınırlar; örnek artık $e=x+c$ ve sonraki epoklarda bilinen malzeme için verilir.
+Önerme~\ref{prop:reprov} hâlâ $W$ verildiğinde geçerli bir sınır gibi okunuyordu;
+Düzeltme~25 bu okumayı teoremden kaldırmıştı. Önerme~\ref{prop:confirm}(c) ve
+Önerme~\ref{prop:next}, bir tarafın kesinleştirip ötekinin kaybettiği bir epoktan sonra
+izleyen epokların anahtar bloklarının o epokun malzemesinin blokları kadar ayrıldığını
+söylüyordu; bunun için iki tarafın o epoklarda aynı taze malzemeyi tutması gerekir.
+Değişenler: bu dört ifade.
+
+\paragraph{Düzeltme 33 (Düzeltme 27'den kalanlar).}
+Türkçe baskı üçüncü bir özet etiketini, ``betrayal'', çevirmişti ve Düzeltme~23'ünün bir
+cümlesi, İngilizce baskının ``itibaren'' dediği yerde ``sonraki'' diyordu. Oturum kimliği
+senaryosu yanıtlayanın rastlantısal sayısını sınamıyordu: o sayı sabitlendiğinde de
+geçiyordu, çünkü iki kimliği yalnızca epok ayırıyordu. Referans uygulama bir düğümün iki
+şeridini tek nesnede tutar; bu yüzden alıcısı, imzaların adlandırdığı dilim için
+Yapı~\ref{con:relay} kuralını uygulamaz ve README bunu söylemiyordu. Dördü de düzeltildi
+ya da belirtildi.
+
+\paragraph{Yeni: simgesel bir model.} §\ref{sec:lean}, protokolün Tamarin kanıtlayıcısı
+için sınırlı bir modelini anlatır. Çalıştırılabilirlik, uzlaşma, uzun dönem anahtarların,
+şeritlerin ve payların gizliliği ile zincirin durumu üzerine on beş önsav kanıtlanmıştır;
+anahtarların gizliliği üzerine önsavlar bitmemiştir ve ileri sürülmez. Modelin yazılması
+bu belgenin kesin olmadığı iki yeri gösterdi. Oturum kaydı ve M4 iletisi bir kaydın
+imzalı olduğunu söylemiyordu; oysa ifadeler çalınmış bir anahtarla yazılan kayıtlardan
+söz eder; artık söylüyorlar. Not~\ref{rem:agreed}, çalınmış bir imza anahtarı olan bir
+saldırganın her tarafa karşı ötekinin yerine geçtiğini söylüyordu; tek anahtar yalnızca
+sahibinin iletilerinin yerini alır, karşı örnek için bu yeter ve not artık böyle söyler.
+
+\paragraph{Diğer değişiklikler.} Sonuç~\ref{cor:threshold} kanıtı $t$ harfini hem eşik hem
+de $e-x$ uzaklığı için kullanıyordu; artık $e-x$ yazar. Sonuç, sızdırmayan bir kanalda
+yolda değiştirilmiş bir payın, alıcı onu reddetse de, koşulunun dışında olduğunu söyler.
+Teorem~\ref{thm:main} kanıtının 2.~adımındaki paylar maddesi, değişimden önceki hiçbir
+şeyin şeritlere bağlı olmadığını söylüyordu; farklarına verilen taahhüt bağlıdır ve madde
+artık bunun nerede ele alındığını söyler.
 
 \subsection*{v0.6 $\to$ v0.6.1}
 
@@ -170,7 +255,7 @@ kurmasına izin verir ve Tanım~\ref{def:compromise}(b) şeritlerin açıklığ�
 epokta bitiriyordu. Bu yolla yapılan şeritler başka bir zincirin paylarının
 fonksiyonudur. $\Gamma_j(x)$ yanlışken o zincirin sızdıran yolları üzerinden görüşte
 olabilirler ve o zincirin onay değerlerine bağlıdırlar; bunlar günlük kayıtlarıdır ve
-kaydırma eşlemesi onları düzeltmez. Önerme ayrıca ilk iyi epoktan sonraki bütün
+kaydırma eşlemesi onları düzeltmez. Önerme ayrıca ilk iyi epoktan itibaren bütün
 şeritlerin gizli olduğunu söylüyordu; oysa Teorem~\ref{thm:main} $c$ epokluk bir
 pencereyi kapsar. Artık Tanım~\ref{def:leak}, şeritleri taze ve önceden paylaşılmış
 olmayan bir düğümü sızdırıyor sayar, Önerme~\ref{prop:reprov} ana teoremin yalnızca
@@ -901,18 +986,23 @@ $P$ tarafı için epok $x$'in bir denemesi üç yoldan biriyle biter.
 \begin{itemize}
   \item \emph{İptal.} Onaydan önceki bir denetim başarısız olur. $P$ günlüğe hiçbir şey
         yazmamıştır; durumu ve sayacı değişmez, paylar atılır ve epok $x$ yeniden
-        denenebilir; ancak günlük epok $x$ için $A$ ya da $B$ adına bir onay kaydı
-        içeriyorsa epok, aşağıdaki gibi, $P$ için kayıptır.
+        denenebilir; ancak günlük epok $x$ için bir kayıt içeriyorsa epok, aşağıdaki
+        gibi, $P$ için kayıptır.
   \item \emph{Kesinleştirme.} $P$ onay kaydını yazmıştır, günlük aynı oturum için karşı
-        tarafın bir kaydını içerir ve böyle ilk kayıttaki değer, $P$'nin karşı taraf için
-        kendi anahtarından ve durumundan hesapladığı değere eşittir. $P$ yeni durum
+        tarafın bir kaydını içerir, böyle ilk kayıttaki değer $P$'nin karşı taraf için
+        kendi anahtarından ve durumundan hesapladığı değere eşittir ve o anda günlük,
+        epok $x$ için $P$ adına $P$'nin yazmadığı hiçbir kayıt içermez. $P$ yeni durum
         $R^x$'i benimser, $\Khat^x$'i çıktı olarak verir ve sayacını $x+1$ yapar.
-  \item \emph{Kayıp epok.} Günlük, epok $x$ için $A$ ya da $B$ adına bir onay kaydı
-        içerir ve $P$ kesinleştirmez: değer uyuşmaz, karşı tarafın kaydı zamanında
-        görünmez, $P$ kendi denemesini iptal etmiştir ya da $P$ kendi adına yazmadığı
-        bir kayıt görür. $P$ kayıp epok adımını atar, anahtar üretmez ve sayacını $x+1$
+  \item \emph{Kayıp epok.} Günlük epok $x$ için bir kayıt içerir ve $P$ kesinleştirmez:
+        değer uyuşmaz, karşı tarafın kaydı zamanında görünmez, $P$ kendi denemesini iptal
+        etmiştir ya da hiç deneme yapmamıştır, ya da günlük $P$ adına $P$'nin yazmadığı
+        bir kayıt içerir. $P$ kayıp epok adımını atar, anahtar üretmez ve sayacını $x+1$
         yapar.
 \end{itemize}
+Burada \emph{epok $x$ için bir kayıt}, bu zincirin epok $x$ için bir onay kaydıdır:
+yazarı olarak $A$ ile $B$'den birini, karşı taraf olarak ötekini adlandırır. Başka
+zincirlerin, örneğin Önerme~\ref{prop:reprov} içindeki şerit zincirlerinin kayıtları
+sayılmaz.
 Karşı tarafın değerinin denetimi bir \emph{karşılaştırmadır}. Bir taraf bir epokta en
 çok bir karşılaştırma yapar: oturum için karşı tarafı adına yazılmış ilk kaydı kullanır
 ve o oturum için sonraki kayıtlar kararını değiştirmez. $P$, epok $x$'te günlükteki bir
@@ -1177,7 +1267,9 @@ uyarlanarak seçse de, sızıntı kümeleri, $E$ kümesi ve $h$ seçimi aynıdı
 \begin{itemize}
   \item \emph{Paylar.} $h$ sızmaz. Öteki paylar ve bütün ekler değişmez; dolayısıyla MAC
         anahtarları ve öteki düğüm paylarının etiketleri de değişmez. Değişimden önceki
-        hiçbir şey $h$'ye ya da iki şeride bağlı değildir; epok $x$'in iptal edilen
+        hiçbir şey $h$'ye bağlı değildir. İki şeritten ise değişimden önce yalnızca
+        XOR'ları bir şeye girer: Yapı~\ref{con:relay} taahhüdüne; bunu sonraki madde ele
+        alır. Epok $x$'in iptal edilen
         değişimleri başka paylar ve başka şeritler kullanmıştır.
   \item \emph{Düğüm payı.} $h$ bir düğüm payıysa ağdaki şifreli metinler aynıdır; bu
         şifreli metinlerin fonksiyonu olan teslim denetimi özetleri de
@@ -1304,15 +1396,20 @@ $\varepsilon_{\mathrm{conf}}\le2^{-|G|}+(q_{\mathrm H}+1)\,2^{-|\Khat|}$.
 \begin{remark}[Sınır, $W$ verildiğinde geçerli bir sınır değildir]\label{rem:conditional}
 $\SD_W$, kütlesi $\Pr[W]$ olan iki alt dağılımı karşılaştırır; dolayısıyla $W$
 verildiğinde uzaklık en çok $2a\,\varepsilon_{\mathrm{conf}}/\Pr[W]$'dir ve $a\ge1$ için
-$1/\Pr[W]$ çarpanı atılamaz. $e>x$ olsun ve iki imza anahtarı da $x$'ten önce çalınmış
-olsun. Epok $e$'de saldırgan her tarafa karşı ötekinin yerine geçer ve iki tarafa,
+$1/\Pr[W]$ çarpanı atılamaz. $c\ge1$ ve $e=x+c$ olsun, iki imza anahtarı da $x$'ten önce
+çalınmış olsun ve saldırgan, örneğin bütün kanalları sızdırdığı için, $x+1,\dots,e$
+epoklarının taze malzemesini bilsin. Önsav~\ref{lem:expand} gereği yeni durum $R^e_P$ o
+zaman tanık payın hiçbir bloğunu içermez ve saldırganca bilinir. Epok $e$'de saldırgan
+her tarafa karşı ötekinin yerine geçer ve iki tarafa,
 bildiği miktarlarla ayrılan taze malzeme verir. $P$'nin oturumu için, öteki taraf adına
 bir kayda, öteki tarafın yazdığı değeri maskelerin bilinen farkı ve bir $g$ tahmini
 kadar kaydırarak yazar. $P$'nin karşılaştırması eşleşmeyendir ve tam olarak iki tarafın
 girdilerindeki özetler ilk $|G|$ bitte $g$ kadar ayrıldığında başarılıdır; bunun
 olasılığı yaklaşık $2^{-|G|}$'dir. Dolayısıyla $\Pr[W]$ bu mertebededir ve $W$ ile görüş
 verildiğinde sınırsız bir saldırgan, $\Khat^e_P$ adaylarının yalnızca yaklaşık
-$2^{-|G|}$ kadarının sağladığı bir bağıntı bilir. Teorem bunun en çok
+$2^{-|G|}$ kadarının sağladığı bir bağıntı bilir. Durumun bir kısmı da gizliyse bağıntı
+gizli kısmı ve durumu birlikte sınırlar, gizli kısmı tek başına daha az sınırlar. Teorem
+bunun en çok
 $2a\,\varepsilon_{\mathrm{conf}}$ olasılıkla olduğunu söyler; olduğunda anahtarın
 tekdüze göründüğünü söylemez.
 \end{remark}
@@ -1407,8 +1504,10 @@ XOR'ları maskeden arınır: bilinen bir dizi ile iki özetin XOR'udur ve her ö
 bilinmeyen gizli kısımdan ve durumdan bilinen miktarlarla ayrılır. Sınırsız bir saldırgan
 gizli bloklar için adayları bu değere karşı sınayabilir; yani $\Khat^e$ görüşten bağımsız
 değildir. Bu iki yolla oluyordu. (1)~$x$'ten önce çalınmış bir imza anahtarını tutan
-saldırgan, $x<y\le e$ olan bir epok $y$'de her tarafa karşı ötekinin yerine geçer ve iki
-taraf da bir değer yazar. (2)~Bir taraf değerini yazar, sonra değişim başarısız olur
+saldırgan, $x<y\le e$ olan bir epok $y$'de anahtarın sahibinin gönderdiği payların yerine
+kendi paylarını koyar; o zaman iki taraf farklı taze malzeme tutar ve ikisi de bir değer
+yazar. Bunun için çalınmış tek anahtar yeter; iki anahtarı da tutup araya giren bir
+saldırgan aynısını iki yönde yapabilir. (2)~Bir taraf değerini yazar, sonra değişim başarısız olur
 (örneğin saldırgan öteki tarafın iletilerini düşürür) ve epok eski durumla yinelenir.
 Sızan bir özet bağıntısıdır. Rastlantısal kehanet modelindeki sınırlı bir saldırgana
 hiçbir şey söylemez; ama ifade bilgi-kuramsaldır. \texttt{check/view\_scope.py}, hedef
@@ -1524,7 +1623,8 @@ durumdan başlayan taraflar aynı anahtarı türetir.
         farklıysa iki karşılaştırma da eşleşmeyendir ve eşleşmeyen bir karşılaştırma
         başarılı olmadıkça iki taraf da epoku kaybeder. Bir taraf bir epok $y$'nin taze
         malzemesi $F$'yi tutuyor, öteki ise (epok $y$'yi kaybettiği ya da saldırgan epoku
-        onun adına tamamladığı için) hiç tutmuyorsa, aradaki epoklar iki taraf için aynı
+        onun adına tamamladığı için) hiç tutmuyorsa, iki taraf $y$'den sonraki epoklarda
+        aynı taze malzemeyi tuttuğu ve aradaki epoklar iki taraf için aynı
         biçimde bittiği sürece, $1\le r\le c$ için epok $y+r$'nin anahtar blokları
         $F$'nin $r$. bloğu kadar ayrılır; bu $c$ epok ikisi için de kaybedilirse,
         onlardan sonra iki durum da boştur ve taraflar yeniden uzlaşır.
@@ -1555,8 +1655,8 @@ değiştirildiğinde de böyledir. Gizli kısımlar ya da durumlar farklıysa ka
 tanım gereği eşleşmeyendir. Son iddia için, kayıp bir epokta $F=0$ alınarak uygulanan
 Önsav~\ref{lem:expand} gereği $F$'yi tutan tarafın epok $y+r$'deki anahtar bloğunda
 $F$'nin $r$. bloğu, durumunda ise $F$'nin daha büyük indisli blokları vardır; öteki
-tarafta ikisi de yoktur; ikisinin de kesinleştirdiği bir epok iki zincire aynı malzemeyi
-ekler. Art arda $c$ kayıp epok adımı atmış bir durum sıfırdır.
+tarafta ikisi de yoktur; ikisinin de aynı taze malzemeyle kesinleştirdiği bir epok iki
+zincire aynı malzemeyi ekler. Art arda $c$ kayıp epok adımı atmış bir durum sıfırdır.
 \end{proof}
 
 \begin{remark}[Neden yalnızca hash]
@@ -1707,10 +1807,15 @@ sızıntı epoklarını gizlilik açısından $c$ epok boyunca tolere eder.
 
 \begin{corollary}[Eşikli varyant]\label{cor:threshold}\status{Kanıtlı; Sınandı}
 Taze malzeme $N=n+m$ kanal üzerinden $t$-de-$N$ Shamir ile paylaşılırsa
-Teorem~\ref{thm:main}, $T(x)$'in son teriminin ``epok $x$'te en az $t$ kanal
-sızdırıyor'' ile değiştirilmesiyle ve tanık payın yerine bir tarafın bileşeni alınarak
-geçerlidir: (ii) o zaman bu bileşenin sızdırmayan bir kanaldaki her payının ya
-gönderildiği gibi kabul edilmesini ya da hiç teslim edilmemesini ister. İki taraf da her kanal üzerinden paylaştırır; bu yüzden düğümler iki yönde aktarır ve
+Teorem~\ref{thm:main} üç değişiklikle geçerlidir. $T(x)$'in son terimi ``epok $x$'te en
+az $t$ kanal sızdırıyor'' olur. Tanık payın yerini bir tarafın bileşeni alır: (ii) o
+zaman bu bileşenin sızdırmayan bir kanaldaki her payının ya gönderildiği gibi kabul
+edilmesini ya da hiç teslim edilmemesini ister. Bir yürütme ise, bir ana kadar
+$\Auth(x)$ sağlanıyorsa, $x$'ten $e$'ye kadarki hiçbir epokta bir uç nokta ele
+geçirilmemişse, o değişimin $t$'den az kanalı sızmışsa ve bileşenin sızmamış bir
+kanaldaki her payı ya gönderildiği gibi kabul edilmiş ya da teslim edilmemişse o ana
+kadar sağlamdır. Böyle bir kanalda yolda değiştirilmiş bir pay, alıcı onu reddetse de,
+koşulun dışındadır. İki taraf da her kanal üzerinden paylaştırır; bu yüzden düğümler iki yönde aktarır ve
 düğüm payları Yapı~\ref{con:kappa} içindeki gibi doğrulanır. O zaman protokol, en çok
 $n-t_\kappa$ tanesi yol olan $N-t$ kanalın kaybını tolere eder
 (Önerme~\ref{prop:kappa}). Her kanalın kimliği kendi başına doğrulanıyorsa, yani ulaşan
@@ -1725,15 +1830,20 @@ Sızdıran kanal kümesi $S$ için $|S|\le t-1$'dir. Her $v$ değeri için $\Del
 $\Delta|_S=0$ olan, derecesi en çok $t-1$ olan bir $\Delta$ polinomu vardır
 (interpolasyon). Paylaşım polinomunu $\Delta$ ile kaydırmak ölçüyü korur, $S$'deki
 payları değiştirmez ve $U$'yu $v$ kadar kaydırır. $v$ olarak, Teorem~\ref{thm:main}
-içinde $\sigma_\delta$ eşlemesinin yaptığı değişikliğin tamamını alalım: $t$. bloğun
-$\Khat$ koordinatlarında $\delta$ ve $s\le t$ bloklarının maske koordinatlarında $d_{s,Q}$
+içinde $\sigma_\delta$ eşlemesinin yaptığı değişikliğin tamamını alalım: $(e-x)$. bloğun
+$\Khat$ koordinatlarında $\delta$ ve $s\le e-x$ bloklarının maske koordinatlarında $d_{s,Q}$
 düzeltmeleri; bu, Sonuç~\ref{cor:ramp}(b) kanıtının $u=1$ ve $r=t$ durumudur. $S$
 kümesi saldırganın uyarlanarak yaptığı seçimlere bağlı olabilir; kaydırılmış dökümün
 görüşü, dolayısıyla $S$ kümesi aynıdır ve eşleme iyi tanımlıdır. Değişen paylar sızdırmayan
 kanallardadır. Teslim edilmemiş bir pay kimseye ulaşmaz: bir yolda görüşte değildir, bir
 düğümde ise şeritler düzeltilir ve gönderilmiş şifreli metinler değişmez. Teslim edilmiş
 bir pay (ii) gereği gönderildiği gibi kabul edilir ve düğümlerde şeritler aynı biçimde
-düzeltilir. Gerisi aynıdır. Kayıp toleransı:
+düzeltilir. Gerisi aynıdır. 4.~adım aynı kaydırmayla yinelenir. O adımın $Z$ olayı
+üzerinde karşılaştırmaya kadar $t$'den az kanal sızmıştır; $\Delta$ bu kanallarda sıfır
+olacak biçimde seçilir ve sağlam yürütme tanımı gereği öteki paylar ya gönderildikleri
+gibi kabul edilmiş ya da teslim edilmemiştir. O zaman kaydırma ne karşılaştırmaya kadarki
+görüşü ne de başka bir rastgele seçimi değiştirir, $\Khat^{x+s}_Q$'yu $\delta$ kadar
+kaydırır ve üç sonuç teoremdeki gibi çıkar. Kayıp toleransı:
 ulaşan ve kabul edilen herhangi $t$ pay, Teorem~\ref{thm:tradeoff} kanıtının yeterlilik
 kısmındaki gibi, bileşeni interpolasyonla belirler. Bir yol payı imzasıyla kabul edilir.
 Bir düğüm payı etiketiyle kabul edilir ve Önerme~\ref{prop:kappa}(a) gereği alıcı,
@@ -1766,7 +1876,9 @@ olsun. O hâlde:
         değişiklik fark edilir.
   \item Teorem~\ref{thm:main}, $T(x)$'in son teriminin ``epok $x$'te $p$'den çok kanal
         sızdırıyor'' ile değiştirilmesiyle ve, Sonuç~\ref{cor:threshold} içindeki gibi,
-        tanık payın yerine bir tarafın bileşeni alınarak geçerlidir.
+        tanık payın yerine bir tarafın bileşeni alınarak geçerlidir; bir yürütme, o
+        değişimin en çok $p$ kanalı sızmışsa ve o sonucun öteki koşulları sağlanıyorsa
+        sağlamdır.
   \item Epok $x$'te $p+j$ kanal sızdırıyorsa ($1\le j\le u$), bunların payları
         saldırgana her bayt konumunda $F^x$'in $u$ parçası arasında tam $j$ bağımsız
         doğrusal bağıntı verir ve parçalar hakkında bundan fazlasını vermez.
@@ -1811,7 +1923,8 @@ değişmez ve $S$, görüşün ve saldırganın rastgeleliğinin bir fonksiyonud
 terslenebilir, çünkü
 parçaların değişimi Teorem~\ref{thm:main} kanıtındaki gibi bulunur ve öteki
 katsayıların değişimini belirler; dolayısıyla tekdüze ölçüyü korur. Kanıtın gerisi
-aynıdır.
+aynıdır ve 4.~adım, Sonuç~\ref{cor:threshold} içindeki gibi, karşılaştırmaya kadar sızmış
+kanallar için bu eşlemeyle yinelenir.
 
 (c) Tek bir tarafın paylaştırması için bu, $n-s=r$, $L=u$ ve $\lambda'=p+j$ ile
 \cite[Önerme~3.5(b)]{HNDL01} sonucudur: bağıntılar, $\beta B=0$ sağlayan $\beta$
@@ -2056,30 +2169,35 @@ Min-entropi tahminleri kaynağın fiziksel modeline dayanır; doğrulanamaz.
 \begin{definition}[Oturum kaydı]
 Bir değişimin denetimleri geçtiğinde her dürüst $P$ tarafı günlüğe
 \[(x,\ P,\ \text{karşı taraf},\ \mathit{sid},\ C^x_P)\]
-kaydını, durum başına bir kez yazar (Yapı~\ref{con:chain}) ve ardından aynı oturum için
+kaydını, imza anahtarıyla imzalayarak, durum başına bir kez yazar
+(Yapı~\ref{con:chain}) ve ardından aynı oturum için
 karşı tarafın ilk kaydındaki değeri kendi hesabıyla karşılaştırır
-(Tanım~\ref{def:agreed}). Oturum kimliği $\mathit{sid}=\mathrm{H}(\nu_A,\nu_B,x)$ iki tarafın taze
-rastlantısal sayılarından türer. Her taraf katıldığı oturum kimliklerini yerelde
-tutar ($S_A$) ve günlüğü en geç $\Delta_c$ aralıklarla okur.
+(Tanım~\ref{def:agreed}). Bir taraf adına yazılmış bir kayıt ancak o tarafın geçerli
+imzasıyla sayılır; dolayısıyla tarafın yazmadığı bir kayıt onun imza anahtarını
+gerektirir. Oturum kimliği $\mathit{sid}=\mathrm{H}(\nu_A,\nu_B,x)$ iki tarafın taze
+rastlantısal sayılarından türer. Her taraf yazdığı kayıtları yerelde tutar ($A$ için
+$S_A$) ve günlüğü en geç $\Delta_c$ aralıklarla okur; kendi adına yazılmış olup bu kümede
+olmayan bir kayıt, yazmadığı bir kayıttır.
 \end{definition}
 
 \begin{theorem}[Etkin kullanımın tespiti]\label{thm:fork}\status{Kanıtlı; Sınandı}
-Varsayım~\ref{as:log} altında, günlük $A$ adına $A$'nın yazmadığı bir kayıt içeriyorsa,
-özellikle saldırgan çaldığı durum ve imza anahtarıyla dürüst bir $B$ ile $A$ adına bir
-oturum tamamlarsa, $A$ en geç $\Delta+\Delta_c$ içinde alarm verir. Başarısızlık
-olasılığı en fazla $q^2/2^{|\mathit{sid}|}$'dir; $q$ oturum sayısıdır. $A$ kaydın
-epokunu henüz bitirmemişse o epok için kayıp epok adımını atar
-(Tanım~\ref{def:agreed}); $A$ epoku kayıt görünmeden önce kesinleştirmişse alarmdan
-başka bir şey olmaz.
+Varsayım~\ref{as:log} altında, günlük $A$ adına $A$'nın yazmadığı bir kayıt içeriyorsa
+$A$ en geç $\Delta+\Delta_c$ içinde alarm verir. Özellikle, saldırgan çaldığı durum ve
+imza anahtarıyla dürüst bir $B$ ile $A$ adına bir oturum tamamlarsa $A$ en geç
+$\Delta+\Delta_c$ içinde alarm verir; başarısızlık olasılığı en fazla
+$q^2/2^{|\mathit{sid}|}$'dir; $q$ oturum sayısıdır. $A$ kaydın epokunu henüz
+bitirmemişse o epok için kayıp epok adımını atar (Tanım~\ref{def:agreed}); $A$ epoku
+kayıt görünmeden önce kesinleştirmişse alarmdan başka bir şey olmaz.
 \end{theorem}
 \begin{proof}
-Tutarlılık gereği $A$ adına yazılmış bir kayıt $\Delta$ içinde $A$'ya görünür ve $A$
-günlüğü en geç $\Delta_c$ aralıklarla okur. Saldırganın $B$ ile tamamladığı bir oturumda
-dürüst $B$, karşı tarafı $A$ olarak kaydeden bir kayıt yazar ve $B$ ancak günlük o oturum
-için $A$ adına da bir kayıt içeriyorsa kesinleştirir; o kaydı saldırgan yazmak
-zorundadır. $\mathit{sid}$, $B$'nin taze sayısını içerdiği için $S_A$'da ancak bir
-çakışmayla bulunabilir. Dolayısıyla $A$, katılmadığı bir oturum için kendi adına bir
-kayıt görür. $A$ o epoku henüz bitirmemişse epok, Tanım~\ref{def:agreed} gereği, $A$ için
+Tutarlılık gereği $A$ adına yazılmış bir kayıt $\Delta$ içinde $A$'ya görünür; $A$
+günlüğü en geç $\Delta_c$ aralıklarla okur ve kendi adına yazılmış her kaydı $S_A$
+içindeki kayıtlarla karşılaştırır; ilk iddia budur. Saldırganın $B$ ile tamamladığı bir
+oturumda dürüst $B$, karşı tarafı $A$ olarak kaydeden bir kayıt yazar ve $B$ ancak günlük
+o oturum için $A$ adına da bir kayıt içeriyorsa kesinleştirir; o kaydı saldırgan yazmak
+zorundadır. $\mathit{sid}$, $B$'nin taze sayısını içerdiği için bu kayıt $S_A$ içindeki
+bir kaydın oturum kimliğini ancak bir çakışmayla taşır; değilse $A$'nın yazmadığı bir
+kayıttır. $A$ o epoku henüz bitirmemişse epok, Tanım~\ref{def:agreed} gereği, $A$ için
 kayıptır; $A$'nın kesinleştirdiği bir epok geri alınmaz.
 \end{proof}
 
@@ -2089,7 +2207,8 @@ sonraki dürüst değişimi sayaç uyuşmazlığıyla durur. $A$ günlüğü oku
 attıktan sonra sayaçlar yeniden eşittir. O zaman $B$'nin durumu oturumun taze malzemesi
 $F$'yi içerir, $A$'nınki içermez. Saldırgan kendi paylarını göndermeden önce $B$'nin
 paylarını görmüştür; yani $F$'yi o seçmiştir. $F$'nin $1,\dots,c$ blokları sıfırsa iki
-durum hemen uzlaşır. Değilse, oturumdan sonraki $r$. epokta ($1\le r\le c$), aradaki
+durum hemen uzlaşır. Değilse, oturumdan sonraki $r$. epokta ($1\le r\le c$), iki taraf
+sonraki epoklarda aynı taze malzemeyi tuttuğu ve aradaki
 epoklar iki taraf için aynı biçimde bittiği sürece, anahtar blokları $F$'nin $r$. bloğu
 kadar, durumlar ise daha büyük indisli blokları kadar ayrılır. Fark bir gizli kısma ya da
 bir duruma dokunuyorsa, eşleşmeyen bir karşılaştırma başarılı olmadıkça epok iki taraf
@@ -2108,8 +2227,8 @@ malzeme $B$'nin payları ile saldırganın, $B$'nin paylarını aldıktan sonra 
 payların XOR'udur; $A$ ise kayıp epok adımını atmıştır. Kayıp bir epokta $F=0$ alınarak
 uygulanan Önsav~\ref{lem:expand} gereği oturumdan sonraki $r$. epokta $F$'nin $r$. bloğu
 $B$'nin anahtar bloğunda, daha büyük indisli blokları durumundadır; $A$'da ikisi de
-yoktur; ikisinin de kesinleştirdiği bir epok iki zincire aynı malzemeyi ekler ve farkı
-değiştirmez. Olası hâller Önerme~\ref{prop:confirm}(c) içindekilerdir.
+yoktur; ikisinin de aynı taze malzemeyle kesinleştirdiği bir epok iki zincire aynı
+malzemeyi ekler ve farkı değiştirmez. Olası hâller Önerme~\ref{prop:confirm}(c) içindekilerdir.
 $c=0$ için durum yoktur ve sonraki epokun anahtarları hemen uzlaşır.
 \end{proof}
 
@@ -2172,8 +2291,9 @@ zincir protokolünü yollar üzerinden yürütür ve anahtarlarının gizli kıs
 kesilir. Bir şerit, $(A,j)$ zincirinin ikisinin de kesinleştirdiği bir epok $e'$'den
 alınsın. Teorem~\ref{thm:main} koşulları $(A,j)$ çifti, hedef $e'$ ve
 $\max(1,e'-c)\le x'\le e'$ olan bir tanık epok $x'$ için sağlanıyorsa, o teoremin $W$
-olayı üzerinde şerit, $(A,j)$ zincirinin görüşünden bağımsız tekdüze bir diziye en çok
-$2a\,\varepsilon_{\mathrm{conf}}$ uzaklıktadır. Böyle bir tanığı olmayan bir epoktan
+olayının, $(A,j)$ zincirinin görüşünün ve şeridin ortak dağılımının, şeridin yerine o
+görüşten bağımsız tekdüze bir dizi konduğundaki dağılıma uzaklığı en çok
+$2a\,\varepsilon_{\mathrm{conf}}$'tur. Böyle bir tanığı olmayan bir epoktan
 alınan şeritler kapsanmaz; özellikle, $y$'deki bir ele geçirmeden sonra kapsanan ilk
 şeridin tanık epoku $y$'den sonradır.
 \end{proposition}
@@ -2299,11 +2419,19 @@ deneme, iki payın etiketleriyle birlikte XOR'unu ağa koyar; bütün yolların 
 sızdığı bir epokta etiketler payların bilinen fonksiyonlarıdır ve sınırsız bir saldırgan
 aday payları sınayabilirdi. Teslim denetimi özetini, aktarım başına bir tane olmak
 üzere, korur (Yapı~\ref{con:audit}). İmzalar atfa yarar. Bir düğüm payı bakımından
-Teorem~\ref{thm:main} içindeki (ii) koşulunun son kısmını vermezler: bir düğümün imza
-anahtarı uzun dönem sırdır (Tanım~\ref{def:longterm}) ve değişimin şeritleri tazeyken,
-$\Gamma_j(x)$ yanlışken saldırganın elinde olabilir. O kısmı etiket destekler:
-değiştirilmiş bir düğüm payı en çok $\varepsilon_{\mathrm{mac}}$ olasılıkla kabul edilir
-(Teorem~\ref{thm:integrity}).
+Teorem~\ref{thm:main} içindeki (ii) koşulunun son kısmı, yani alıcının payı gönderildiği
+gibi kabul etmesi, bir koşul olarak kalır. Onu, her biri kendi koşuluyla, iki şey
+destekler. Etiket: değiştirilmiş bir düğüm payı, en az bir yolun eki gizli kaldığında en
+çok $\varepsilon_{\mathrm{mac}}$ olasılıkla kabul edilir (Teorem~\ref{thm:integrity});
+Yapı~\ref{con:kappa} ile, saldırgan $t_\kappa$'dan az ek bildiğinde de öyledir
+(Önerme~\ref{prop:kappa}). İmzalar: alıcının kabul ettiği bir pay düğümün imzası altında
+aktarılmıştır; dolayısıyla dürüst bir düğümle, düğümün imza anahtarı saldırganın elinde
+olmadıkça, gönderildiği gibi ulaşır; o anahtar uzun dönem sırdır
+(Tanım~\ref{def:longterm}) ve değişimin şeritleri tazeyken, $\Gamma_j(x)$ yanlışken
+çalınmış olabilir. Bir düğüm payı özellikle bütün yollar sızdırdığında tanıktır. O zaman
+bütün ekler de sızar ve etiket hiçbir sınır vermez (Not~\ref{rem:integrity-limit});
+düğümün imza anahtarı da çalınmışsa, yolda değiştirilmiş bir payın kabul edilme
+olasılığını bu belgedeki hiçbir şey sınırlamaz.
 \end{construction}
 
 \begin{proposition}[Değiştirilmiş bir aktarımın atfı]\label{prop:relay}\status{Kanıtlı; Sınandı}
@@ -2423,9 +2551,9 @@ değeri bilmek zorunda olduğundan o yol burada kapalıdır.
 \begin{construction}[Ortak sorumluluk]\label{con:joint}
 Her $(A,j)$ çifti, $A$ için $D_A$ ve düğüm için $D_H$ tutarında teminat yatırır.
 Her epokta $A$, düğüm $j$'den geçen payın taahhüdünü
-$\mathrm{H}(\text{``ihbar''},j,x,u^x_j)$ olarak günlüğe yazar; düğüm bu değeri
+$\mathrm{H}(\text{``betrayal''},j,x,u^x_j)$ olarak günlüğe yazar; düğüm bu değeri
 bildiği için doğruluğunu denetler, yanlışsa itiraz eder. Ayrıca $A$ ve $B$ her
-epokta $\mathrm{H}(\text{``ihbar''},x,\Khat^x)$ yazar. Herhangi biri, süresi
+epokta $\mathrm{H}(\text{``betrayal''},x,\Khat^x)$ yazar. Herhangi biri, süresi
 dolmamış bir taahhüdün önimgesini ibraz ederse:
 \begin{itemize}
   \item payla ilgili ibrazda $D_A$ ve $D_H$ yakılır; anahtarla ilgili ibrazda
@@ -2543,7 +2671,7 @@ Not~\ref{rem:record}'daki kayıt sorunu geri gelir.
         imzaladığı $\mathit{out}_j=(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$
         (Yapı~\ref{con:relay}). Şeritler sıradaki kullanılmamış dilimlerdir ve imzalı
         iletiler dilimi adlandırır.
-  \item[M4] Günlük: her $P$ tarafı için bir kayıt,
+  \item[M4] Günlük: her $P$ tarafı için, $P$'nin imzaladığı bir kayıt,
         $(x,P,\text{karşı},\mathit{sid},C^x_P)$; teslim
         denetimi açıksa düğümün M3 şifreli metninin özeti; her düğümün şerit
         dilimlerinin farklarına verdiği $c_{j,d,k}$ taahhütleri
@@ -2558,7 +2686,9 @@ değişim \textsc{İptal} edilir: günlüğe hiçbir şey yazılmamıştır, dur
 atılır ve yeniden kullanılmaz, epok yeniden denenebilir; ancak günlük o epok için bir
 kayıt içeriyorsa epok kayıptır (aşağıya bakınız). Değilse her taraf anahtarını ve
 yeni durumunu hesaplar, $C^x_P$ içeren kaydını günlüğe bir kez yazar ve oturum için
-karşı tarafın ilk kaydındaki değeri kendi hesabıyla karşılaştırır. Eşitse taraf \textsc{Kesinleştirir}:
+karşı tarafın ilk kaydındaki değeri kendi hesabıyla karşılaştırır. Eşitse ve günlük o
+epok için tarafın kendi adına yazmadığı hiçbir kayıt içermiyorsa taraf
+\textsc{Kesinleştirir}:
 yeni durumu benimser, eskisini siler, $\Khat^x$'i çıktı olarak verir ve sayacını $x+1$
 yapar. Günlük epok $x$ için $A$ ya da $B$ adına bir kayıt içeriyorsa ve taraf
 kesinleştirmiyorsa (değer farklıdır, karşı tarafın kaydı süre sınırı içinde görünmez,
@@ -2605,7 +2735,8 @@ sntrup761 için 1\,158 ve 1\,039, HQC-3 için 4\,514 ve 8\,978, Classic-McEliece
 için 524\,160 ve 156 bayttır; sonuncusunun anahtar üretimi sınama makinesinde yaklaşık
 0,8~s sürdü; senaryolar gerçek bileşenlerle, bu sürümün üç kısmının her birinden sonra
 birer kez çalıştırıldı: 27, 28 ve 29 senaryo aynı makinede, makinede başka işler de
-çalışırken 279~s, 248~s ve 342~s sürdü; sürüm 0.6.1'in 31 senaryosu 309~s sürdü. Benzetimde iki taraf tek bir işlev çağrısı içinde
+çalışırken 279~s, 248~s ve 342~s sürdü; sürüm 0.6.1'in 31 senaryosu 309~s, sürüm
+0.6.2'nin 32 senaryosu, yine başka işler çalışırken, 450~s sürdü. Benzetimde iki taraf tek bir işlev çağrısı içinde
 davranır: bir onay uyuşmazlığında her taraf kendi karşılaştırmasının verdiği adımı atar
 ve çağrı kayıp epoku, kesinleştiren bir tarafın anahtarıyla birlikte, bildirir; bir
 değişime katılmamış bir taraf günlüğü okuduğunda kayıp epok adımını atar. Benzetimdeki
@@ -2629,7 +2760,8 @@ Etkin taklit & Günlük alarmı; $A$ günlüğü okuyana kadar sayaç uyuşmazl�
 Eşikli iptal (2 oy) & Tek oy yetmiyor; ikinci oyla esirgeme \\
 Teslim denetimi & Taahhüt, alıcının aldığı şifreli metnin özeti; uyuşmazlık teminatı kesiyor; payı taahhütten önce değiştiren düğüm denetimden geçiyor ve etiketle yakalanıyor \\
 İmzalı aktarımla iki kez denenen epok (Düzeltme 21) & Dürüst düğüm iki dilim kullanıyor ve iki aktarımda da, her biri kendi diliminin taahhüdüne göre, suçsuz; iki denetim özeti de temiz; bir dilimin delili başka bir dilim için hüküm vermiyor; düğümün reddettiği bir ileti dilimini tüketiyor \\
-Oturum kimliği, yabancı ad taşıyan kayıt (Düzeltme 27) & Eski bir oturumun rastlantısal sayısını yineleyen bir taklitçi yeni bir kimlik alıyor ve çatal denetimi onu bildiriyor; üçüncü bir taraf adına yazılmış bir kayıt hiçbir epoku kaybettirmiyor \\
+Oturum kimliği (Düzeltme 27 ve 33) & Tek bir durumun kopyalarından, başlatanın aynı rastlantısal sayısıyla ve aynı epokta yapılan iki değişim farklı kimlikler alıyor; eski bir oturumun rastlantısal sayısını yineleyen bir taklitçi bildiriliyor \\
+Sahte ve yabancı kayıtlar (Düzeltme 28 ve 31) & $A$ adına yazılmış ve $A$'nın bir oturum kimliğini yineleyen bir kayıt alarm verdiriyor ve epok iki taraf için de kaybediliyor; üçüncü bir taraf adına yazılmış bir kayıt hiçbir epoku kaybettirmiyor; günlükte kendi adına sahte bir kayıt varken $A$, karşılaştırması başarılı olan bir değişimi kesinleştirmiyor, $B$ ise kesinleştiriyor \\
 İmzalı aktarım ve şerit farkına taahhüt (Yapı~\ref{con:relay}) & Dürüst düğüm: suçsuz. Payı değiştiren düğüm: etiket reddediyor, denetim özeti temiz, delil suçlu diyor. Yolda değiştirilmiş bir çıkış, eksik bir imza ya da göndericinin imzaladığı ikinci bir giriş: delil yok. Yanlış taahhüt: uyuşan aktarım etikette başarısız oluyor ve suçsuz bulunuyor, dürüst aktarım suçlu bulunuyor. Tükenmiş düğüm imzalayıcısı: iptal, durum aynı \\
 $c=2$ ile iyileşme & Tam sızıntı epokunda açık; sonraki epokta kapalı \\
 İmzalı yolda bit değiştirme & İmza reddediyor, durum korunuyor \\
@@ -2655,7 +2787,7 @@ Prototipin geçersiz girdileri & 12 girdi reddediliyor, aralarında yanlış yaz
 \end{longtable}
 
 % =====================================================================
-\section{Biçimsel doğrulama (Lean 4)}\label{sec:lean}
+\section{Biçimsel doğrulama (Lean 4 ve Tamarin)}\label{sec:lean}
 
 \texttt{Fluid.lean} Mathlib kullanmaz. İçerik:
 
@@ -2688,6 +2820,24 @@ kapalı form bozulur).
 \paragraph{Lean'in kapsamı dışında kalan.} Ölçü koruma ve görüşün tanımı (modelleme),
 fiziksel varsayımlar, hesaplamalı indirgemeler (bunlar için VCVio gibi oyun tabanlı
 bir çerçeve gerekir \cite{VCVio26}).
+
+\paragraph{Simgesel model (Tamarin).} \status{Sınandı} \texttt{formal/fluid.spthy},
+protokolün Tamarin kanıtlayıcısı \cite{MSCB13} (sürüm 1.12.0) için sınırlı bir simgesel
+modelidir: iki taraf, tek yönde bir yol, bir düğüm, derinlik $c=1$, iki ya da üç epok.
+Modelde bu sürümün onay değerleri, kesinleştirme ve kayıp epok adımı, imzalı düğüm
+iletileri ve yol anahtarları, düğüm şeritleri, imza anahtarları ile bir uç noktanın
+durumu için açma kuralları vardır. Üç örneğin her birinde on beş önsav kanıtlanmıştır.
+Dürüst bir yürütme iki epoku kesinleştirir. Bir epoku kesinleştiren taraf, karşı
+tarafının imza anahtarı önceden açılmamışsa, anahtar ve taze malzeme üzerinde onunla
+uzlaşır. İmza anahtarlarını, geçici anahtarları, şeritleri ve iki payı saldırgan ancak
+modelin adlandırdığı açmadan sonra bilir. Bir kesinleştirmeden ve kayıp bir epoktan
+sonraki durum Yapı~\ref{con:chain} içindeki durumdur. Bir epok anahtarının ve zincirin
+gizliliği üzerine önsavlar denenen sınırlar içinde, önsav başına 1\,500~s'ye kadar,
+bitmemiştir: ne kanıtlanmış ne de çürütülmüştür ve bu belge onlardan hiçbir şey ileri
+sürmez. Model simgeseldir. Bilgi-kuramsal gizliliği hesaplamalı gizlilikten ayıramaz,
+koordinat işlevleri serbesttir ve modelde oturum kimlikleri, eşikler ve denetim yoktur;
+neyi kapsadığı, neyi kapsamadığı ve yazılmasının bu belge hakkında ne gösterdiği
+\texttt{formal/README.md} içindedir.
 
 % =====================================================================
 \section{Kapanmayanlar ve nedenleri}\label{sec:limits}
@@ -2829,6 +2979,10 @@ randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
 
 \bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal
 composability. \emph{J.\ Cryptology} 23(4):594-671, 2010.
+
+\bibitem{MSCB13} S.~Meier, B.~Schmidt, C.~Cremers, D.~Basin. The TAMARIN prover for the
+symbolic analysis of security protocols. \emph{Computer Aided Verification (CAV 2013)},
+LNCS, Springer, sayfa 696-701, 2013.
 
 \bibitem{OY91} R.~Ostrovsky, M.~Yung. How to withstand mobile virus attacks.
 \emph{PODC}, 1991.

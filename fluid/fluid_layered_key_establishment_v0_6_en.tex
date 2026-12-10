@@ -55,7 +55,7 @@
 \title{Fluid Layered Key Establishment\\[4pt]
 \large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
 \author{Baturalp Güvenç}
-\date{Version 0.6.1, 10 December 2026\\[2pt]
+\date{Version 0.6.2, 10 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use. Licensed under CC BY 4.0.}
 
 \begin{document}
@@ -101,6 +101,91 @@ listed separately in §\ref{sec:limits}.
 % =====================================================================
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.6.1 $\to$ v0.6.2}
+
+A second independent review read version 0.6.1. It found no counterexample to the proof
+of Theorem~\ref{thm:main} in its new form or to Proposition~\ref{prop:relay}. It found one
+statement that claimed too much, two gaps and a number of smaller points. A bounded
+symbolic model of the protocol is new. The reference implementation has 32 scenarios.
+
+\paragraph{Correction 28 (detection of a forged record).}
+Version 0.6 widened Theorem~\ref{thm:fork} from a session that the adversary completes in
+the name of $A$ to every record in the name of $A$ that $A$ did not write. The proof
+covered the first case only, and the test that a party applied was whether the session
+identifier of the record is one of its own. A record written under the stolen key of $A$
+that repeats a session identifier of $A$, in a later epoch or with another value, passed
+that test: in the reference implementation $A$ took the lost-epoch step for it without an
+alarm. A party now keeps the records that it wrote and raises the alarm for every record
+in its name that is not one of them. So the wide statement holds, and the collision term
+belongs to the case of a completed session only. Changed: the session record,
+Theorem~\ref{thm:fork} and its proof, the reference implementation, and a new scenario.
+
+\paragraph{Correction 29 (the threshold and ramp variants did not adapt the theorem).}
+Corollaries~\ref{cor:threshold} and~\ref{cor:ramp}(b) take Theorem~\ref{thm:main} with
+the component of a party in the place of the witness share. Since version 0.6.1 the
+theorem speaks of intact runs, and Step~4 of its proof shifts one share. Neither was
+adapted. Read as it stood, a run in which $t$ channels leak and one share does not was
+intact, although the adversary then knows the component, and the closed form of
+$\varepsilon_{\mathrm{conf}}$ was false for it; and a shift of one share does not shift a
+shared component. The corollaries now say what an intact run is for them, and their
+proofs repeat Step~4 with the shift of the sharing polynomial. Changed: both statements
+and both proofs.
+
+\paragraph{Correction 30 (when the tag protects a hub share).}
+Version 0.6.1 said that the last clause of hypothesis (ii) of Theorem~\ref{thm:main} is
+supported, for a hub share, by the tag: a modified share is accepted with probability at
+most $\varepsilon_{\mathrm{mac}}$. Theorem~\ref{thm:integrity} gives this bound only when
+the extension of a path stays hidden. A hub share is the witness in particular when every
+path leaks, and then every extension leaks too (Remark~\ref{rem:integrity-limit}). The
+construction now names the two supports of the clause with their conditions, the tag and
+the signatures, and says that when neither condition holds the clause is a hypothesis and
+nothing more. Changed: the last paragraph of Construction~\ref{con:relay}.
+
+\paragraph{Correction 31 (a commit beside a forged record; which records count).}
+In Definition~\ref{def:agreed} a party whose comparison succeeds while the log holds a
+record in its own name that it did not write was covered by two outcomes, commit and lost
+epoch, and the reference implementation committed. The lost epoch has precedence, as
+Theorem~\ref{thm:fork} says. The definition also spoke of a record for epoch $x$ in the
+name of $A$ or of $B$ without saying that records of other chains, such as the pad chains
+of Proposition~\ref{prop:reprov}, do not count. Changed: Definition~\ref{def:agreed}, the
+state machine, the reference implementation, and the new scenario.
+
+\paragraph{Correction 32 (four statements with a missing condition).}
+The example of Remark~\ref{rem:conditional} confines the key only if the adversary knows
+the new state of the party; it is now stated for $e=x+c$ and known material in the later
+epochs. Proposition~\ref{prop:reprov} still read as a bound given $W$, the reading that
+Correction~25 removed from the theorem. Proposition~\ref{prop:confirm}(c) and
+Proposition~\ref{prop:next} said that after an epoch which one party commits and the other
+loses the key blocks of the following epochs differ by the blocks of its material; this
+needs that the two parties hold the same fresh material in those epochs. Changed: these
+four statements.
+
+\paragraph{Correction 33 (what Correction 27 left).}
+The Turkish edition translated a third hash label, ``betrayal'', and one sentence of its
+Correction~23 said ``after'' where this edition says ``from''. The scenario for the
+session identifier did not test the nonce of the responder: it passed with that nonce
+fixed, because the epoch alone separated the two identifiers. The reference
+implementation keeps both pads of a hub in one object, so its receiver does not apply the
+rule of Construction~\ref{con:relay} for the slice that the signatures name, and its
+README did not say so. All four are fixed or stated.
+
+\paragraph{New: a symbolic model.} §\ref{sec:lean} describes a bounded model of the
+protocol for the Tamarin prover. Fifteen lemmas on executability, agreement, the secrecy
+of long-term keys, pads and shares, and the state of the chain are proved; the lemmas on
+the secrecy of keys did not finish and are not claimed. Writing the model showed two
+places where this paper was imprecise. The session record and message M4 did not say that
+a record is signed, although the statements speak of records written under a stolen key;
+they say it now. Remark~\ref{rem:agreed} said that an adversary with a stolen signing key
+takes the place of each party towards the other; one key replaces the messages of its
+owner only, which is enough for the counterexample, and the remark says so.
+
+\paragraph{Other changes.} The proof of Corollary~\ref{cor:threshold} used the letter $t$
+for the threshold and for the distance $e-x$; it now writes $e-x$. The corollary states
+that a share on a channel that does not leak and that was modified in transit is outside
+its hypothesis, also when the receiver rejects it. The item on shares in Step~2 of the
+proof of Theorem~\ref{thm:main} said that nothing before the exchange depends on the
+pads; the commitment to their difference does, and the item now says where it is treated.
 
 \subsection*{v0.6 $\to$ v0.6.1}
 
@@ -916,18 +1001,23 @@ per state are in Construction~\ref{con:chain}; the order of the checks is in
 \begin{itemize}
   \item \emph{Abort.} A check before the confirmation fails. $P$ has written nothing to
         the log; its state and its counter do not change, the shares are discarded, and
-        epoch $x$ may be attempted again, unless the log holds a confirmation record for
-        epoch $x$ in the name of $A$ or of $B$: then the epoch is lost for $P$, as below.
+        epoch $x$ may be attempted again, unless the log holds a record for epoch $x$:
+        then the epoch is lost for $P$, as below.
   \item \emph{Commit.} $P$ wrote its confirmation record, the log holds a record of its
-        counterpart for the same session, and the value in the first such record equals
-        the value that $P$ computes for the counterpart from its own key and state. $P$
-        adopts the new state $R^x$, outputs $\Khat^x$ and counts $x+1$.
-  \item \emph{Lost epoch.} The log holds a confirmation record for epoch $x$ in the name
-        of $A$ or of $B$, and $P$ does not commit: the value does not match, the record of
-        the counterpart does not appear in time, $P$ aborted its own attempt, or $P$ sees
-        a record in its own name that it did not write. $P$ takes the lost-epoch step,
-        outputs no key and counts $x+1$.
+        counterpart for the same session, the value in the first such record equals
+        the value that $P$ computes for the counterpart from its own key and state, and
+        at that moment the log holds no record for epoch $x$ in the name of $P$ that $P$
+        did not write. $P$ adopts the new state $R^x$, outputs $\Khat^x$ and counts
+        $x+1$.
+  \item \emph{Lost epoch.} The log holds a record for epoch $x$, and $P$ does not commit:
+        the value does not match, the record of the counterpart does not appear in time,
+        $P$ aborted its own attempt or made none, or the log holds a record in the name
+        of $P$ that $P$ did not write. $P$ takes the lost-epoch step, outputs no key and
+        counts $x+1$.
 \end{itemize}
+Here a \emph{record for epoch $x$} is a confirmation record of this chain for epoch $x$:
+it names one of $A$ and $B$ as its writer and the other as the counterpart. Records of
+other chains, such as the pad chains of Proposition~\ref{prop:reprov}, do not count.
 The check of the counterpart's value is a \emph{comparison}. A party makes at most one
 comparison in an epoch: it uses the first record in the name of its counterpart for the
 session, and later records for that session do not change its decision. Let $P$ compare
@@ -1192,7 +1282,9 @@ chooses adaptively.
 \begin{itemize}
   \item \emph{Shares.} $h$ does not leak. The other shares and all extensions are
         unchanged, so the MAC keys and the tags of the other hub shares are unchanged.
-        Nothing before the exchange depends on $h$ or on the two pads, and exchanges of
+        Nothing before the exchange depends on $h$. Of the two pads only their XOR
+        enters anything before the exchange, in the commitment of
+        Construction~\ref{con:relay}, which the next item treats. Exchanges of
         epoch $x$ that were aborted used other shares and other pads.
   \item \emph{Hub share.} If $h$ is a hub share, the network ciphertexts are the same,
         and so are the digests of the delivery audit (Construction~\ref{con:audit}),
@@ -1319,18 +1411,21 @@ $\varepsilon_{\mathrm{conf}}\le2^{-|G|}+(q_{\mathrm H}+1)\,2^{-|\Khat|}$.
 \begin{remark}[The bound is not a bound given $W$]\label{rem:conditional}
 $\SD_W$ compares two sub-distributions of mass $\Pr[W]$, so given $W$ the distance is at
 most $2a\,\varepsilon_{\mathrm{conf}}/\Pr[W]$, and for $a\ge1$ the factor $1/\Pr[W]$ cannot
-be dropped. Let $e>x$ and let both signing keys be stolen before $x$. In epoch $e$ the
-adversary takes
-the place of each party towards the other and gives the two parties fresh material that
-differs by amounts it knows. Into a record for the session of $P$, in the name of the
-other party, it writes the value that the other party wrote, shifted by the known
+be dropped. Let $c\ge1$ and $e=x+c$, let both signing keys be stolen before $x$, and let
+the adversary know the fresh material of the epochs $x+1,\dots,e$, for instance because
+all their channels leak. By Lemma~\ref{lem:expand} the new state $R^e_P$ then holds no
+block of the witness share and is known to the adversary. In epoch $e$ the adversary
+takes the place of each party towards the other and gives the two parties fresh material
+that differs by amounts it knows. Into a record for the session of $P$, in the name of
+the other party, it writes the value that the other party wrote, shifted by the known
 difference of the pads and by a guess $g$. The comparison of $P$ is unmatched, and it
 succeeds exactly if the hashes at the inputs of the two parties differ by $g$ on the first
 $|G|$ bits, which has probability about $2^{-|G|}$. So $\Pr[W]$ is of that order, and
 given $W$ and the view an unbounded adversary knows a relation that only about a
-$2^{-|G|}$ fraction of the candidates for $\Khat^e_P$ satisfy. The theorem says that this
-happens with probability at most $2a\,\varepsilon_{\mathrm{conf}}$, not that the key
-looks uniform when it has happened.
+$2^{-|G|}$ fraction of the candidates for $\Khat^e_P$ satisfy. When a part of the state
+is hidden as well, the relation confines the secret part and the state together, and the
+secret part alone less. The theorem says that this happens with probability at most
+$2a\,\varepsilon_{\mathrm{conf}}$, not that the key looks uniform when it has happened.
 \end{remark}
 
 \begin{remark}[With the betrayal mechanism]
@@ -1427,8 +1522,11 @@ adversary knows, their XOR is free of the pad: it is a known string plus the XOR
 hashes, each of an input that differs from the unknown secret part and state by known
 amounts. An unbounded adversary can test candidates for the hidden blocks against this
 value, so $\Khat^e$ is not independent of the view. This happened in two ways. (1)~An
-adversary that holds a signing key stolen before $x$ takes the place of each party
-towards the other in an epoch $y$ with $x<y\le e$, and both parties write a value. (2)~A
+adversary that holds a signing key stolen before $x$ replaces, in an epoch $y$ with
+$x<y\le e$, the shares that the owner of the key sends by shares of its own; the two
+parties then hold different fresh material, and both write a value. One stolen key is
+enough for this; an adversary in the middle with both keys can do it in both directions.
+(2)~A
 party writes its value, the exchange then fails, for instance because the adversary
 drops the messages of the other party, and the epoch is repeated with the old state.
 What leaks is a hash relation. It says nothing to a bounded adversary in the random
@@ -1545,7 +1643,8 @@ Parties starting from the same state derive the same key.
         one party holds fresh material $F$ of an epoch $y$ and the other holds none,
         because it lost epoch $y$ or because the adversary completed the epoch in its
         name, the key blocks of epoch $y+r$ differ by block $r$ of $F$ for $1\le r\le c$,
-        as long as the epochs in between end in the same way for both; if these $c$
+        as long as the two parties hold the same fresh material in the epochs after $y$
+        and the epochs in between end in the same way for both; if these $c$
         epochs are lost for both, both states are empty after them, and the parties agree
         again.
 \end{enumerate}
@@ -1575,7 +1674,8 @@ roles exchanged. If the secret parts or the states differ, the comparisons are u
 by definition. For the last claim, by Lemma~\ref{lem:expand} with $F=0$ for a lost
 epoch, the party that holds $F$ has block $r$ of $F$ in its key block of epoch $y+r$ and
 the blocks of $F$ with larger index in its state, and the other party has neither; an
-epoch that both commit adds the same material to both chains. A
+epoch that both commit with the same fresh material adds the same material to both
+chains. A
 state that has taken $c$ lost-epoch steps in a row is zero.
 \end{proof}
 
@@ -1728,10 +1828,15 @@ not beat the bound; it only lets secrecy survive full-leak epochs for $c$ epochs
 
 \begin{corollary}[Threshold variant]\label{cor:threshold}\status{Proved; Tested}
 If fresh material is shared $t$-of-$N$ over $N=n+m$ channels with Shamir sharing,
-Theorem~\ref{thm:main} holds with the last term of $T(x)$ replaced by ``at least $t$
-channels leak in epoch $x$'' and with the component of a party in place of the witness
-share: (ii) then asks that every share of this component on a channel that does not leak
-is accepted as it was sent or is not delivered at all. Both parties share over every channel, so the hubs relay in both directions, and the
+Theorem~\ref{thm:main} holds with three changes. The last term of $T(x)$ becomes ``at
+least $t$ channels leak in epoch $x$''. The component of a party takes the place of the
+witness share: (ii) then asks that every share of this component on a channel that does
+not leak is accepted as it was sent or is not delivered at all. And a run is intact up to
+a point if up to that point $\Auth(x)$ holds, no endpoint was compromised in an epoch
+from $x$ to $e$, fewer than $t$ channels of that exchange have leaked, and every share of
+the component on a channel that has not leaked was accepted as it was sent or was not
+delivered. A share on such a channel that was modified in transit is outside the
+hypothesis, also when the receiver rejects it. Both parties share over every channel, so the hubs relay in both directions, and the
 hub shares are authenticated as in Construction~\ref{con:kappa}. Then the protocol
 tolerates the loss of $N-t$ channels of which at most $n-t_\kappa$ are paths
 (Proposition~\ref{prop:kappa}). If every channel is authenticated on its own, so that a
@@ -1746,15 +1851,20 @@ $h$. For the set $S$ of leaking channels, $|S|\le t-1$. For every value $v$ ther
 $\Delta$ of degree at most $t-1$ with $\Delta(0)=v$ and $\Delta|_S=0$ (interpolation).
 Shifting the sharing polynomial by $\Delta$ preserves the measure, leaves the shares in
 $S$ unchanged and shifts $U$ by $v$. Take for $v$ the whole change that $\sigma_\delta$
-makes in Theorem~\ref{thm:main}: $\delta$ on the $\Khat$ coordinates of block $t$ and
-the adjustments $d_{s,Q}$ on the pad coordinates of the blocks $s\le t$; this is the proof
+makes in Theorem~\ref{thm:main}: $\delta$ on the $\Khat$ coordinates of block $e-x$ and
+the adjustments $d_{s,Q}$ on the pad coordinates of the blocks $s\le e-x$; this is the proof
 of Corollary~\ref{cor:ramp}(b) with $u=1$ and $r=t$. The set $S$ may depend on adaptive
 choices of the adversary; the shifted outcome has the same view and therefore the same
 $S$, so the map is well defined. The changed shares
 are on non-leaking channels. One that was not delivered reaches no one: on a path it is
 not in the view, and at a hub the pads are adjusted, so the ciphertexts that were sent do
 not change. One that was delivered is accepted as it was sent, by (ii), and at hubs the
-pads are adjusted in the same way. The rest is unchanged.
+pads are adjusted in the same way. The rest is unchanged. Step~4 is repeated with the
+same shift. On its event $Z$ fewer than $t$ channels have leaked up to the comparison;
+$\Delta$ is taken to vanish on these channels, and by the definition of an intact run the
+other shares were accepted as they were sent or not delivered. The shift then changes
+neither the view up to the comparison nor any other random choice and moves
+$\Khat^{x+s}_Q$ by $\delta$, and the three consequences follow as in the theorem.
 Loss tolerance: any $t$ delivered and accepted shares determine the component by
 interpolation, as in the sufficiency part of Theorem~\ref{thm:tradeoff}. A path share is
 accepted on its signature. A hub share is accepted on its tag, and by
@@ -1788,7 +1898,9 @@ $\alpha_1,\dots,\alpha_N$ are distinct and nonzero. Let $p=r-u$. Then:
         them is detected.
   \item Theorem~\ref{thm:main} holds with the last term of $T(x)$ replaced by ``more
         than $p$ channels leak in epoch $x$'' and with the component of a party in place
-        of the witness share, as in Corollary~\ref{cor:threshold}.
+        of the witness share, as in Corollary~\ref{cor:threshold}; a run is intact if at
+        most $p$ channels of the exchange have leaked and the other conditions of that
+        corollary hold.
   \item If $p+j$ channels leak in epoch $x$, with $1\le j\le u$, their shares give the
         adversary exactly $j$ independent linear relations among the $u$ pieces of
         $F^x$ at each byte position, and nothing more about them.
@@ -1833,7 +1945,9 @@ the shifted outcome has the same leak set: the view is unchanged, and $S$ is a
 function of the view and of the adversary's randomness. The new map is invertible,
 because the change of the pieces
 is recovered as in Theorem~\ref{thm:main} and determines the change of the other
-coefficients, so it preserves the uniform measure. The rest of the proof is unchanged.
+coefficients, so it preserves the uniform measure. The rest of the proof is unchanged,
+and Step~4 is repeated with this map for the channels that have leaked up to the
+comparison, as in Corollary~\ref{cor:threshold}.
 
 (c) For the sharing of one party this is \cite[Proposition~3.5(b)]{HNDL01} with
 $n-s=r$, $L=u$ and $\lambda'=p+j$: the relations are the vectors $\beta A$ with
@@ -2083,18 +2197,22 @@ source and cannot be verified.
 \begin{definition}[Session record]
 When the checks of an exchange have passed, each honest party $P$ writes the entry
 \[(x,\ P,\ \text{counterpart},\ \mathit{sid},\ C^x_P)\]
-to the log, once for every state (Construction~\ref{con:chain}), and then compares the
+to the log, signed with its signing key, once for every state
+(Construction~\ref{con:chain}), and then compares the
 value in the first entry of its counterpart for the same session with its own computation
-(Definition~\ref{def:agreed}). The session identifier $\mathit{sid}=\mathrm{H}(\nu_A,\nu_B,x)$ derives from both
-parties' fresh nonces. Each party keeps the set of session identifiers it
-participated in ($S_A$) and reads the log at least every $\Delta_c$.
+(Definition~\ref{def:agreed}). An entry in the name of a party counts only with a valid
+signature of that party, so a record that the party did not write needs its signing key.
+The session identifier $\mathit{sid}=\mathrm{H}(\nu_A,\nu_B,x)$ derives from both
+parties' fresh nonces. Each party keeps the records that it wrote ($S_A$ for $A$) and
+reads the log at least every $\Delta_c$; a record in its name that is not in this set is
+a record that it did not write.
 \end{definition}
 
 \begin{theorem}[Detection of active use]\label{thm:fork}\status{Proved; Tested}
 Under Assumption~\ref{as:log}, if the log holds a record in $A$'s name that $A$ did not
-write, in particular if the adversary uses a stolen state and signing key to complete a
-session in $A$'s name with an honest $B$, then $A$ raises an alarm within
-$\Delta+\Delta_c$, except with probability at most
+write, then $A$ raises an alarm within $\Delta+\Delta_c$. In particular, if the adversary
+uses a stolen state and signing key to complete a session in $A$'s name with an honest
+$B$, then $A$ raises an alarm within $\Delta+\Delta_c$, except with probability at most
 $q^2/2^{|\mathit{sid}|}$, where $q$ is the number of sessions. If $A$ has not completed
 the epoch of the record, it takes the lost-epoch step for that epoch
 (Definition~\ref{def:agreed}); if $A$ committed the epoch before the record appeared, the
@@ -2102,12 +2220,13 @@ alarm is all that follows.
 \end{theorem}
 \begin{proof}
 By consistency a record in $A$'s name is visible to $A$ within $\Delta$, and $A$ reads
-the log at least every $\Delta_c$. In a session that the adversary completes with $B$,
+the log at least every $\Delta_c$ and compares every record in its name with the records
+in $S_A$; this is the first claim. In a session that the adversary completes with $B$,
 the honest $B$ writes an entry naming $A$ as counterpart, and $B$ commits only if the log
 also holds a record in $A$'s name for that session, which the adversary must write.
-Because $\mathit{sid}$ contains $B$'s fresh nonce, it can be in $S_A$ only through a
-collision. So $A$ sees a record in its own name for a session it did not take part in.
-If $A$ has not completed that epoch, the epoch is lost for $A$ by
+Because $\mathit{sid}$ contains $B$'s fresh nonce, this record has the session identifier
+of a record in $S_A$ only through a collision; otherwise it is a record that $A$ did not
+write. If $A$ has not completed that epoch, the epoch is lost for $A$ by
 Definition~\ref{def:agreed}; an epoch that $A$ has committed is not undone.
 \end{proof}
 
@@ -2118,7 +2237,8 @@ lost-epoch step, the counters agree again. The state of $B$ then holds the fresh
 $F$ of the session and that of $A$ does not. The adversary saw the shares of $B$ before
 it sent its own, so it chose $F$. If blocks $1,\dots,c$ of $F$ vanish, the two states
 agree at once. Otherwise, in the $r$-th epoch after the session, $1\le r\le c$, and as
-long as the epochs in between ended in the same way for both parties, the key blocks
+long as the two parties hold the same fresh material in the later epochs and the epochs
+in between ended in the same way for both parties, the key blocks
 differ by block $r$ of $F$ and the states by its blocks with larger index. If the
 difference touches a secret part or a state, the epoch is lost for both unless an
 unmatched comparison succeeds. If it touches only pad coordinates of the key block, a
@@ -2136,8 +2256,8 @@ of the session, the XOR of the shares of $B$ and of the shares that the adversar
 after it had received those of $B$, while $A$ took the lost-epoch step. By
 Lemma~\ref{lem:expand} with $F=0$ for a lost epoch, block $r$ of $F$ is in the key block
 of $B$ in the $r$-th epoch after the session and the blocks with larger index are in its
-state, and $A$ has neither; an epoch that both commit adds the same material to both
-chains and does not change the difference. The cases are those of
+state, and $A$ has neither; an epoch that both commit with the same fresh material adds
+the same material to both chains and does not change the difference. The cases are those of
 Proposition~\ref{prop:confirm}(c).
 For $c=0$ there is no state, and the keys of the next epoch agree at once.
 \end{proof}
@@ -2202,9 +2322,10 @@ Pads between $A$ and hub $j$ can be re-established in band: the pair $(A,j)$ run
 chain protocol over paths, and the secret parts of its keys are cut into pads. Let a pad
 be taken from an epoch $e'$ of the $(A,j)$ chain that both commit. If the hypotheses of
 Theorem~\ref{thm:main} hold for the pair $(A,j)$, the target $e'$ and a witness epoch $x'$
-with $\max(1,e'-c)\le x'\le e'$, then on the event $W$ of that theorem the pad is within
-the distance $2a\,\varepsilon_{\mathrm{conf}}$ of a uniform string that is independent of
-the view of the $(A,j)$ chain. Pads taken from an epoch without such a witness are not
+with $\max(1,e'-c)\le x'\le e'$, then the joint distribution of the event $W$ of that
+theorem, the view of the $(A,j)$ chain and the pad is within the distance
+$2a\,\varepsilon_{\mathrm{conf}}$ of the one in which the pad is replaced by a uniform
+string that is independent of that view. Pads taken from an epoch without such a witness are not
 covered; in particular, after a compromise at $y$ the witness epoch of the first covered
 pad is later than $y$.
 \end{proposition}
@@ -2334,13 +2455,21 @@ convict an honest hub. One slice for each epoch would not do. Two attempts under
 slice put the XOR of two shares with their tags on the network, and in an epoch in which
 the extensions of all paths leak the tags are known functions of the shares, so an
 unbounded adversary could test candidate shares. The delivery audit keeps its digest,
-one for each relay (Construction~\ref{con:audit}). The signatures serve attribution.
-They do not give the last clause of hypothesis (ii) of Theorem~\ref{thm:main} for a hub
-share: the signing key of a hub is a long-term secret (Definition~\ref{def:longterm}),
-and it can be in the hands of the adversary while the pads of the exchange are fresh and
-$\Gamma_j(x)$ is false. That clause is supported by the tag: a hub share that was modified
-is accepted with probability at most $\varepsilon_{\mathrm{mac}}$
-(Theorem~\ref{thm:integrity}).
+one for each relay (Construction~\ref{con:audit}). The signatures serve attribution. For
+a hub share, the last clause of hypothesis (ii) of Theorem~\ref{thm:main}, that the
+receiver accepts the share as it was sent, remains a hypothesis. Two things support it,
+each under a condition. The tag: a modified hub share is accepted with probability at
+most $\varepsilon_{\mathrm{mac}}$ when the extension of at least one path stays hidden
+(Theorem~\ref{thm:integrity}), and with Construction~\ref{con:kappa} when the adversary
+knows fewer than $t_\kappa$ extensions (Proposition~\ref{prop:kappa}). The signatures: a
+share that the receiver accepts was relayed under the signature of the hub, so with an
+honest hub it arrives as it was sent, as long as the signing key of the hub is not in the
+hands of the adversary; that key is a long-term secret (Definition~\ref{def:longterm})
+and can be stolen while the pads of the exchange are fresh and $\Gamma_j(x)$ is false. A
+hub share is the witness in particular when every path leaks. Then every extension leaks
+too and the tag gives no bound (Remark~\ref{rem:integrity-limit}); if the signing key of
+the hub is stolen as well, nothing in this paper bounds the probability that a share
+modified in transit is accepted.
 \end{construction}
 
 \begin{proposition}[Attribution of a modified relay]\label{prop:relay}\status{Proved; Tested}
@@ -2582,8 +2711,8 @@ the recording problem of Remark~\ref{rem:record} returns.
         $\mathit{out}_j=(u^x_j\|\tau_j)\oplus\mathrm{pad}^{B,j}_x$, signed by hub $j$
         together with $\mathit{in}_j$ (Construction~\ref{con:relay}). The pads are the
         next unused slices, and the signed messages name the slice.
-  \item[M4] Log: $(x,P,\text{counterpart},\mathit{sid},C^x_P)$, one record for each
-        party $P$; with the
+  \item[M4] Log: $(x,P,\text{counterpart},\mathit{sid},C^x_P)$, signed by $P$, one
+        record for each party $P$; with the
         delivery audit, the hub's digest of its ciphertext of M3; the commitments
         $c_{j,d,k}$ of every hub to the differences of its pad slices
         (Construction~\ref{con:relay}); with
@@ -2599,7 +2728,9 @@ not change, the shares are discarded, never reused, and the epoch may be attempt
 again, unless the log holds a record for the epoch (then the epoch is lost, see below).
 Otherwise each party computes its key and its new state, writes its record with
 $C^x_P$ to the log, once, and compares the value in the first record of its counterpart
-for the session with its own computation. If they are equal the party \textsc{Commits}: it adopts the new
+for the session with its own computation. If they are equal, and the log holds no record
+for the epoch in the name of the party that it did not write, the party \textsc{Commits}:
+it adopts the new
 state, erases the old one, outputs $\Khat^x$ and counts $x+1$. If the log holds a record
 for epoch $x$ in the name of $A$ or of $B$ and the party does not commit (the value
 differs, the record of the counterpart does not appear within the time limit, the party
@@ -2647,7 +2778,8 @@ sntrup761, 4\,514 and 8\,978 for HQC-3, and 524\,160 and 156 for
 Classic-McEliece-460896, whose key generation took about 0.8~s on the test machine;
 there the scenarios were run with real components once after each of the three parts of
 this version: 27, 28 and 29 scenarios took 279~s, 248~s and 342~s, with other jobs
-running on the machine; the 31 scenarios of version 0.6.1 took 309~s. In the simulation both parties act inside one function call: on
+running on the machine; the 31 scenarios of version 0.6.1 took 309~s and the 32 of
+version 0.6.2 450~s, again with other jobs running. In the simulation both parties act inside one function call: on
 a confirmation mismatch each party takes the step that its own comparison gives and the
 call reports the lost epoch, with the key of a party that committed; a party that did not
 take part in an exchange takes the lost-epoch step when it reads the log. The simulated
@@ -2672,7 +2804,8 @@ Active impersonation & Log alarm; counter mismatch until $A$ reads the log; then
 Threshold revocation (2 votes) & One vote is not enough; the second triggers withholding \\
 Delivery audit & The commitment is the digest of the ciphertext the receiver got; a mismatch slashes the bond; a hub that modifies the share before committing passes the audit and is caught by the tag \\
 Epoch attempted twice with the signed relay (Correction 21) & The honest hub uses two slices and is innocent for both relays, each against the commitment of its own slice; both audit digests are clean; the evidence of one slice gives no verdict for another; a message that the hub refuses uses up its slice \\
-Session identifier, record in a foreign name (Correction 27) & An impersonator that repeats the nonce of an old session gets a new identifier, and the fork check reports it; a record in the name of a third party makes no epoch lost \\
+Session identifier (Corrections 27 and 33) & Two exchanges from copies of one state, with the same nonce of the initiator and the same epoch, get different identifiers; an impersonator that repeats the nonce of an old session is reported \\
+Forged and foreign records (Corrections 28 and 31) & A record in the name of $A$ that repeats a session identifier of $A$ raises the alarm, and the epoch is lost for both; a record in the name of a third party makes no epoch lost; with a forged record in its name in the log, $A$ does not commit an exchange whose comparison succeeds, while $B$ commits \\
 Signed relay and commitment to the pad difference (Construction~\ref{con:relay}) & Honest hub: innocent. Hub that modifies the share: the tag rejects, the audit digest is clean, the evidence says guilty. An out modified in transit, a missing signature, or a second in signed by the sender: no evidence. False commitment: the matching relay fails the tag and is found innocent, the faithful relay is found guilty. Spent hub signer: abort, state unchanged \\
 Recovery with $c=2$ & Open in the full-leak epoch; closed in the next \\
 Bit flip on a signed path & Signature rejects, state preserved \\
@@ -2698,7 +2831,7 @@ Invalid inputs of the prototype & 12 inputs rejected, among them a misspelled fa
 \end{longtable}
 
 % =====================================================================
-\section{Formal verification (Lean 4)}\label{sec:lean}
+\section{Formal verification (Lean 4 and Tamarin)}\label{sec:lean}
 
 \texttt{Fluid.lean} does not use Mathlib. Contents:
 
@@ -2731,6 +2864,24 @@ example, without $c<e$ the closed form fails).
 \paragraph{Outside Lean's scope.} Measure preservation and the definition of the
 view (modelling), the physical assumptions, and the computational reductions (which
 need a game-based framework such as VCVio \cite{VCVio26}).
+
+\paragraph{Symbolic model (Tamarin).} \status{Tested} \texttt{formal/fluid.spthy} is a
+bounded symbolic model of the protocol for the Tamarin prover \cite{MSCB13}, version
+1.12.0: two parties, one path in one direction, one hub, depth $c=1$, two or three
+epochs. It has the confirmation values, the commit and the lost-epoch step of this
+version, the signed hub messages, and reveal rules for path keys, hub pads, signing keys
+and the state of one endpoint. Fifteen lemmas are proved in each of three instances. An
+honest run commits two epochs. A party that commits an epoch agrees with its counterpart
+on the key and on the fresh material, unless the signing key of the counterpart was
+revealed before. Signing keys, ephemeral keys, pads and the two shares are known to the
+adversary only after the reveal that the model names. The state after a commit and after
+a lost epoch is the one of Construction~\ref{con:chain}. The lemmas on the secrecy of an
+epoch key and of the chain did not finish within the limits that were tried, up to
+1\,500~s for a lemma: they are neither proved nor refuted, and this paper claims nothing
+from them. The model is symbolic. It cannot tell information-theoretic from computational
+secrecy, its coordinate functions are free, and it has no session identifiers, no
+thresholds and no audit; \texttt{formal/README.md} lists what it covers, what it does not
+and what writing it showed about this paper.
 
 % =====================================================================
 \section{What remains open, and why}\label{sec:limits}
@@ -2872,6 +3023,10 @@ randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
 
 \bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal
 composability. \emph{J.\ Cryptology} 23(4):594-671, 2010.
+
+\bibitem{MSCB13} S.~Meier, B.~Schmidt, C.~Cremers, D.~Basin. The TAMARIN prover for the
+symbolic analysis of security protocols. \emph{Computer Aided Verification (CAV 2013)},
+LNCS, Springer, pages 696-701, 2013.
 
 \bibitem{OY91} R.~Ostrovsky, M.~Yung. How to withstand mobile virus attacks.
 \emph{PODC}, 1991.

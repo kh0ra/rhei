@@ -41,7 +41,7 @@ mathematics is left in LaTeX, which the form renders.
 | Field | Value |
 |---|---|
 | Title | Fluid Layered Key Establishment: Everlasting secrecy under diversified assumptions: model, theorems and protocol |
-| Version | 0.6.1, 10 December 2026 |
+| Version | 0.6.2, 10 December 2026 |
 | PDF | `fluid/fluid_layered_key_establishment_v0_6_en.pdf` |
 | Category | Cryptographic protocols |
 | Keywords | key establishment, everlasting security, information-theoretic security, secret sharing, hybrid key exchange, post-quantum cryptography |

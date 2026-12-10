@@ -6,7 +6,7 @@ the protocol, and a verified lemma says nothing outside the model described here
 
 Tools: Tamarin 1.12.0, Maude 3.5.1.
 
-The model follows version 0.6.1 of the paper
+The model follows version 0.6.2 of the paper
 (`../fluid_layered_key_establishment_v0_6_en.pdf`) for the confirmation step: one
 confirmation pad per party, the epoch number in the confirmation hash, commit and lost
 epoch (Construction 5.1 and Definition 4.6). The hub messages are signed as in
@@ -234,8 +234,8 @@ such goal Tamarin explores deconstruction chains from every message.
   active use (Theorem 11.2), revocation, the audit of the hub and the commitments and
   pad slices of the attributable relay are not modelled.
 - The log is the network: a record is a signed message. One party may commit an epoch
-  that the other loses. A commit does not require that the log holds no other record,
-  and a party does not take the first record only.
+  that the other loses. A commit does not require that the log holds no forged record in
+  the name of the party (Definition 4.6), and a party does not take the first record only.
 - Decryption under the wrong key fails explicitly. A KEM with implicit rejection returns
   a pseudorandom share instead.
 - The thresholds, the ramp variant, family rotation, the randomness subsystem and the
@@ -253,18 +253,18 @@ Checked by a verified lemma:
   counterpart is trusted: `agree_A_with_B` holds for the material, and for the two
   shares only in the direction `agree_B_with_A`.
 
-Found by reading while modelling, not checked by a lemma, with what version 0.6.1 of the
+Found by reading while modelling, not checked by a lemma, with what version 0.6.2 of the
 paper says about each:
 
 - Records. The model signs the log records. The record format of the paper had no
   signature, although its statements speak of records written under a stolen signing
-  key. Version 0.6.1 says that a record is signed by the party that it names.
+  key. Version 0.6.2 says that a record is signed by the party that it names.
 - One stolen key. The remark on why one pad per party is needed (Remark 6.9, case (1))
   said that an adversary with a stolen signing key takes the place of each party towards
   the other. With M1 signed by the receiver and M2 by the sender, one key replaces the
   messages of one party only. Two different values in one epoch need the signing key of
   a sender, or a forged hub share (path and hub of the epoch revealed, Remark 7.5), which
-  needs no signing key of a party. Version 0.6.1 words the case in this way. The lemma
+  needs no signing key of a party. Version 0.6.2 words the case in this way. The lemma
   `two_values_need_leak` states it for the model; its proof search did not finish.
 - Timeouts. "The record of the counterpart does not appear in time" is a local timeout,
   so one party can commit an epoch that the other declares lost. The paper says so
@@ -278,5 +278,5 @@ paper says about each:
   confirmation values of a lost epoch concerns a block that is discarded. The pad of
   each party matters from c = 2 on, which this model does not reach.
 - Shares and their sum. Version 0.6 defined agreement by the shares, but a confirmation
-  value depends on their XOR only. Version 0.6.1 defines a matched comparison by the
-  secret part and the state, which is what a confirmation value can confirm.
+  value depends on their XOR only. Since version 0.6.1 a matched comparison is defined by
+  the secret part and the state, which is what a confirmation value can confirm.
