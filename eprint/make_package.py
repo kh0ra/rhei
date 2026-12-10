@@ -52,6 +52,15 @@ Cryptology ePrint Archive operates".
   shown publicly. The form also says that the PDF should include the e-mail address;
   the title pages do. The affiliation field of the form asks for an institution name
   and is not marked as required.
+- The Generative AI Policy of the IACR (last revised 10 November 2026, read on
+  10 December 2026) covers the archive. Every author must be a person, and the article
+  must display one of three designations of AI use and should describe how AI was
+  used. The title pages carry the designation "Predominantly AI-generated work", and a
+  statement follows the abstract. The policy says that such works may be subject to a
+  different process; the pages of the archive describe none, and the form has no field
+  for the designation.
+- The papers name the repository `https://github.com/kh0ra/rhei`. It is private until
+  the author makes it public, which has to happen before a paper is submitted.
 - The editors accept submissions that address research in cryptology, are clear,
   readable and self-contained, look somewhat new and interesting, and contain proofs
   or convincing arguments for their claims. Acceptance does not mean that the editors
@@ -68,6 +77,8 @@ Cryptology ePrint Archive operates".
 | Author | Baturalp Güvenç |
 | Affiliation | None; the title pages say "Independent researcher" |
 | E-mail | The contact address on the title pages |
+| AI-use designation | Predominantly AI-generated work (on the title pages) |
+| Message to the editors (a suggestion) | This paper carries the designation "Predominantly AI-generated work" of the Generative AI Policy of the IACR; the statement is on the first page. |
 | Publication information | Published nowhere else |
 | License | CC BY: Creative Commons Attribution (the title pages say CC BY 4.0) |
 

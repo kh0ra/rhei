@@ -9,6 +9,13 @@ discoveries, recordings and failures the key survives.
 This is research code and is not for production use. It is not constant time and has
 no side-channel protection. The papers are not peer reviewed.
 
+The work is predominantly AI-generated, in the terms of the Generative AI Policy of the
+IACR. AI systems (the models Claude Fable 5.2 and Claude Opus 5.5 of Anthropic, used
+through the agent Claude Code) produced the papers, the code and the reviews that the
+release notes mention; the author posed the questions, set the direction and decided
+between alternatives. No independent human expert has checked the proofs. Every paper
+says so on its first page.
+
 ## Contents
 
 | Directory | Paper | What it is |
