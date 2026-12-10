@@ -41,7 +41,7 @@ def t_honest():
         Fh[A.epoch] = F
         assert KA == KB
         assert KA == closed_form(Fh, A.c, A.epoch)       # Lemma 5.2
-    assert not check_fork(log, "A", A.sessions, A.epoch)
+    assert not check_fork(log, "A", A.records, A.epoch)
     return "20 epochs: keys equal, same as the closed form, no alarm"
 
 def t_hub_tamper():
@@ -119,9 +119,9 @@ def t_active_theft():
     A, B, paths, hubs, adv, log, _ = setup()
     for _ in range(3):
         run_epoch(A, B, paths, hubs, adv, log)
-    evilA = copy.deepcopy(A); evilA.sessions = set()    # state + signing key stolen
+    evilA = copy.deepcopy(A); evilA.records = set()    # state + signing key stolen
     run_epoch(evilA, B, paths, hubs, adv, log, initiator="A")
-    assert check_fork(log, "A", A.sessions, B.epoch)
+    assert check_fork(log, "A", A.records, B.epoch)
     behind = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
     alarms = read_log(A, log)
     assert alarms and "epoch mismatch" in behind and A.epoch == B.epoch == 4 and A.R != B.R
@@ -257,17 +257,46 @@ def t_relay_across_attempts():
 
 def t_session_identifier():
     A, B, paths, hubs, adv, log, _ = setup()
+    twins = []
+    for _ in range(2):
+        twin_log = Log()
+        run_epoch(copy.deepcopy(A), copy.deepcopy(B), copy.deepcopy(paths), copy.deepcopy(hubs), adv, twin_log,
+                  sid="nonce of A")
+        twins.append(twin_log.at(1)[0][2])
+    assert twins[0] != twins[1] and "nonce of A" not in twins
     run_epoch(A, B, paths, hubs, adv, log, sid="nonce of A")
-    assert len(A.sessions) == 1 and A.sessions == B.sessions and "nonce of A" not in A.sessions
-    evilA = copy.deepcopy(A); evilA.sessions = set()
+    (own,) = A.records
+    assert own[:2] == (1, log.at(1)[0][2]) and own != next(iter(B.records)) and own[1] not in twins
+    evilA = copy.deepcopy(A); evilA.records = set()
     run_epoch(evilA, B, paths, hubs, adv, log, initiator="A", sid="nonce of A")
-    alarms = check_fork(log, "A", A.sessions, B.epoch)
+    alarms = check_fork(log, "A", A.records, B.epoch)
     assert alarms and read_log(A, log) and A.epoch == B.epoch == 2
+    return (f"two exchanges from copies of one state, with the same nonce of the initiator and the same "
+            f"epoch, get different session identifiers, because the responder draws a nonce of its own; an "
+            f"impersonator that repeats the nonce of an old session is reported: {alarms[0]}")
+
+def t_foreign_record():
+    A, B, paths, hubs, adv, log, _ = setup()
+    run_epoch(A, B, paths, hubs, adv, log)
+    old_session = log.at(1)[0][2]
+    log.post(2, "A", old_session, bytes(G))
+    reused = read_log(A, log)
+    assert reused and not read_log(B, log) and A.epoch == B.epoch == 2
+    assert check_fork(log, "A", A.records, 2) and not check_fork(log, "B", B.records, 2)
     log.post(3, "Z", "a session of others", b"")
     assert not read_log(A, log) and not read_log(B, log) and A.epoch == B.epoch == 2
-    return (f"the session identifier is derived from a nonce of each party and the epoch, so an impersonator "
-            f"that repeats the nonce of an old session cannot reuse its identifier: {alarms[0]}; a record in "
-            f"the name of a third party makes no epoch lost")
+    log.post(3, "A", "a session of the adversary", bytes(G))
+    try:
+        run_epoch(A, B, paths, hubs, adv, log)
+        raise AssertionError("expected a lost epoch")
+    except Abort as error:
+        beside, keys = str(error), error.keys
+    assert "epoch lost for A," in beside and "did not write" in beside
+    assert keys["A"] is None and isinstance(keys["B"], bytes) and A.epoch == B.epoch == 3
+    return (f"a record in the name of A that repeats a session identifier of A in a later epoch raises the "
+            f"alarm ({reused[0]}) and the epoch is lost for both; a record in the name of a third party makes "
+            f"no epoch lost; with a record in its name that it did not write already in the log, A does not "
+            f"commit an exchange whose comparison succeeds, while B commits: {beside}")
 
 def t_window_recovery():
     """c=2: after a compromise, secrecy returns from the first epoch that does not leak."""
@@ -339,7 +368,7 @@ def t_commit_rule():
     msg = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
     assert "epoch lost for A and B" in msg and A.epoch == B.epoch == 3
     assert A.R == RA[:1] + RA[2:] + [bytes(ELL)] and B.R == RB[:1] + RB[2:] + [bytes(ELL)] and A.R == B.R
-    assert not check_fork(log, "A", A.sessions, A.epoch) and len(log.at(3)) == 2
+    assert not check_fork(log, "A", A.records, A.epoch) and len(log.at(3)) == 2
     Fh[3] = bytes((A.c + 1) * ELL)
     for x in (4, 5, 6):
         KA, KB, Fh[x] = run_epoch(A, B, paths, hubs, adv, log)
@@ -745,7 +774,7 @@ def t_rejected_inputs():
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
               t_active_theft, t_revoke, t_hub_audit, t_attributable_relay, t_relay_across_attempts,
-              t_session_identifier, t_window_recovery,
+              t_session_identifier, t_foreign_record, t_window_recovery,
               t_signed_paths, t_malformed_signatures, t_commit_rule, t_lost_epochs, t_one_sided_commit,
               t_threshold_drop,
               t_threshold_secrecy,

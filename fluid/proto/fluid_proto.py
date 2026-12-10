@@ -1,5 +1,5 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.6.1)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.6.2)
 
 RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
 Numbers of definitions, constructions and results refer to the paper of the same version
@@ -246,7 +246,7 @@ class PartyState:
     c: int
     R: list                                   # R[1..c], R[0] is unused
     epoch: int = 0
-    sessions: set = field(default_factory=set)
+    records: set = field(default_factory=set)
     signer: object = None                     # hashsig.Signer (optional)
 
     def compute(self, F: bytes):
@@ -297,9 +297,15 @@ def split_key(K, newR, epoch):
 class Abort(Exception):
     pass
 
-def settle(A, B, side_A, side_B, x):
+def unwritten_records(log, name, records, epoch):
+    return [e for e in log.at(epoch) if e[1] == name and (e[0], e[2], e[3]) not in records]
+
+def settle(A, B, side_A, side_B, x, log=None):
     (conf_A, nR_A, K_A), (conf_B, nR_B, K_B) = side_A, side_B
-    kept = {A.name: conf_B[B.name] == conf_A[B.name], B.name: conf_A[A.name] == conf_B[A.name]}
+    matched = {A.name: conf_B[B.name] == conf_A[B.name], B.name: conf_A[A.name] == conf_B[A.name]}
+    forged = {party.name: log is not None and bool(unwritten_records(log, party.name, party.records, x))
+              for party in (A, B)}
+    kept = {name: matched[name] and not forged[name] for name in matched}
     for party, new_state in ((A, nR_A), (B, nR_B)):
         if kept[party.name]:
             party.commit(new_state)
@@ -307,7 +313,9 @@ def settle(A, B, side_A, side_B, x):
             party.lose()
     if not all(kept.values()):
         lost = " and ".join(name for name in kept if not kept[name])
-        error = Abort(f"confirmation value mismatch (epoch {x}): epoch lost for {lost}, counters advanced to {x}")
+        cause = ("confirmation value mismatch" if not all(matched.values())
+                 else "record in the name of a party that the party did not write")
+        error = Abort(f"{cause} (epoch {x}): epoch lost for {lost}, counters advanced to {x}")
         error.keys = {A.name: K_A if kept[A.name] else None, B.name: K_B if kept[B.name] else None}
         raise error
 
@@ -384,9 +392,9 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     # 4) log: one confirmation value per party + session identifier; commit or lost epoch (v0.6)
     conf_A, conf_B = split_key(K_A, nR_A, x)[2], split_key(K_B, nR_B, x)[2]
     log.post(x, initiator, sid, conf_A[A.name]); log.post(x, B.name, sid, conf_B[B.name])
-    A.sessions.add(sid) if initiator == A.name else None
-    B.sessions.add(sid)
-    settle(A, B, (conf_A, nR_A, K_A), (conf_B, nR_B, K_B), x)
+    A.records.add((x, sid, conf_A[A.name])) if initiator == A.name else None
+    B.records.add((x, sid, conf_B[B.name]))
+    settle(A, B, (conf_A, nR_A, K_A), (conf_B, nR_B, K_B), x, log)
     return K_A, K_B, F_A
 
 def audit_hub(hub: Hub, slice_index, received_wire, p_draw: float, seed: bytes, slash=200):
@@ -412,16 +420,16 @@ def relay_verdict(hub_idx, slice_index, epoch, sid, sender_root, hub_root, ct_in
     committed = h("pad-difference", hub_idx, "AB", slice_index, xor(ct_in, out)) == pledges[slice_index]
     return "innocent" if committed else "guilty"
 
-def check_fork(log: Log, party: str, my_sessions: set, upto: int):
+def check_fork(log: Log, party: str, my_records: set, upto: int):
     """The party looks for records in its own name that it did not write."""
-    return [f"epoch {ep}: session {e[2]} I did not take part in"
-            for ep in range(1, upto + 1) for e in log.at(ep) if e[1] == party and e[2] not in my_sessions]
+    return [f"epoch {e[0]}: record in my name that I did not write (session {e[2]})"
+            for ep in range(1, upto + 1) for e in unwritten_records(log, party, my_records, ep)]
 
 def read_log(party: PartyState, log: Log, parties=("A", "B")):
     alarms = []
     while any(e[1] in parties for e in log.at(party.epoch + 1)):
         alarms += [f"epoch {e[0]}: record in my name that I did not write (session {e[2]})"
-                   for e in log.at(party.epoch + 1) if e[1] == party.name and e[2] not in party.sessions]
+                   for e in unwritten_records(log, party.name, party.records, party.epoch + 1)]
         party.lose()
     return alarms
 
