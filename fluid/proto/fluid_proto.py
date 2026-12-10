@@ -1,5 +1,5 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.6)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.6.1)
 
 RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
 Numbers of definitions, constructions and results refer to the paper of the same version
@@ -195,18 +195,18 @@ class Hub:
     used: int = 0
 
     def pledge(self):
-        self.pledges = [h("pad-difference", self.idx, k, xor(a, b))
+        self.pledges = [h("pad-difference", self.idx, "AB", k, xor(a, b))
                         for k, (a, b) in enumerate(zip(self.pad_A, self.pad_B))]
 
     def relay(self, epoch, ct_from_A, adv: Adversary, sid="", vouch=None, sender_root=None):
         """DSKE-style relay: decrypt with A's pad, re-encrypt with B's pad."""
         slice_index = self.used
-        signed_in, signed_out = hub_messages(self.idx, slice_index, epoch, sid, ct_from_A)
-        if sender_root is not None and not hashsig.verify(sender_root, signed_in, vouch):
-            raise Abort(f"hub {self.idx} refuses a message without the sender's signature (epoch {epoch})")
         pa, pb = self.pad_A.pop(0), self.pad_B.pop(0)
         self.used += 1
         adv.view.append(("net", self.idx, epoch, ct_from_A))   # network eavesdropper
+        signed_in, signed_out = hub_messages(self.idx, slice_index, epoch, sid, ct_from_A)
+        if sender_root is not None and not hashsig.verify(sender_root, signed_in, vouch):
+            raise Abort(f"hub {self.idx} refuses a message without the sender's signature (epoch {epoch})")
         plain = xor(ct_from_A, pa)                              # u || tag
         u, tag = plain[:-16], plain[-16:]
         self.last_u = u                                         # for testing only
@@ -216,7 +216,7 @@ class Hub:
         if delta is not None:
             u = xor(u, delta)
         out = xor(u + tag, pb)                                  # the tag is inside the pad as well
-        self.commits[epoch] = h(out)          # commitment to the ciphertext sent on to B
+        self.commits[slice_index] = h(out)    # commitment to the ciphertext sent on to B
         adv.view.append(("net", self.idx, epoch, out))
         receipt = None
         if self.signer is not None:
@@ -280,9 +280,9 @@ class PartyState:
         self.epoch += 1
         return K
 
-def split_key(K, newR=None):
+def split_key(K, newR, epoch):
     """The third item holds the two confirmation values, one per party (Construction 5.1).
-    v0.6: C_P = G_P xor H("confirm" | P | app | mac | new state)[:16]. Each party writes its own
+    v0.6.1: C_P = G_P xor H("confirm" | P | epoch | app | mac | new state)[:16]. Each party writes its own
     value, masked by its own pad, and compares the value of its counterpart with what it computes
     from its own key and state. Because a pad is used once, a value leaks nothing
     information-theoretically; it catches divergence immediately, in the key and in the next
@@ -290,7 +290,7 @@ def split_key(K, newR=None):
     app, mk = K[:APP], K[APP:APP + MACK]
     pads = {"A": K[APP + MACK:APP + MACK + G], "B": K[APP + MACK + G:]}
     state = b"".join(newR[1:]) if newR else b""
-    conf = {party: xor(pad, h("confirm", party, app, mk, state)[:G]) for party, pad in pads.items()}
+    conf = {party: xor(pad, h("confirm", party, epoch, app, mk, state)[:G]) for party, pad in pads.items()}
     return app, mk, conf
 
 # ------------------------------------------------------------------ one epoch
@@ -298,7 +298,7 @@ class Abort(Exception):
     pass
 
 def settle(A, B, side_A, side_B, x):
-    (conf_A, nR_A), (conf_B, nR_B) = side_A, side_B
+    (conf_A, nR_A, K_A), (conf_B, nR_B, K_B) = side_A, side_B
     kept = {A.name: conf_B[B.name] == conf_A[B.name], B.name: conf_A[A.name] == conf_B[A.name]}
     for party, new_state in ((A, nR_A), (B, nR_B)):
         if kept[party.name]:
@@ -307,7 +307,9 @@ def settle(A, B, side_A, side_B, x):
             party.lose()
     if not all(kept.values()):
         lost = " and ".join(name for name in kept if not kept[name])
-        raise Abort(f"confirmation value mismatch (epoch {x}): epoch lost for {lost}, counters advanced to {x}")
+        error = Abort(f"confirmation value mismatch (epoch {x}): epoch lost for {lost}, counters advanced to {x}")
+        error.keys = {A.name: K_A if kept[A.name] else None, B.name: K_B if kept[B.name] else None}
+        raise error
 
 def _adversary_entries(adv, n, m):
     on_paths = adv.recorded_paths | adv.modify | adv.replace_key
@@ -326,7 +328,7 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     if A.epoch != B.epoch:
         raise Abort(f"epoch mismatch A={A.epoch} B={B.epoch} (fork)")
     x, width = A.epoch + 1, (A.c + 1) * ELL
-    sid = sid or secrets.token_hex(8)
+    sid = h("sid", sid or secrets.token_hex(8), secrets.token_hex(8), x).hex()
     m = len(hubs)
 
     # 1) path shares in both directions (Construction 5.1), with the hub MAC extension (Construction 5.4)
@@ -380,42 +382,44 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     (K_A, nR_A), (K_B, nR_B) = A.compute(F_A), B.compute(F_B)
 
     # 4) log: one confirmation value per party + session identifier; commit or lost epoch (v0.6)
-    conf_A, conf_B = split_key(K_A, nR_A)[2], split_key(K_B, nR_B)[2]
+    conf_A, conf_B = split_key(K_A, nR_A, x)[2], split_key(K_B, nR_B, x)[2]
     log.post(x, initiator, sid, conf_A[A.name]); log.post(x, B.name, sid, conf_B[B.name])
     A.sessions.add(sid) if initiator == A.name else None
     B.sessions.add(sid)
-    settle(A, B, (conf_A, nR_A), (conf_B, nR_B), x)
+    settle(A, B, (conf_A, nR_A, K_A), (conf_B, nR_B, K_B), x)
     return K_A, K_B, F_A
 
-def audit_hub(hub: Hub, epoch, received_wire, p_draw: float, seed: bytes, slash=200):
-    """Delivery audit (Construction 12.2): a commitment that differs from the receipt is slashed."""
-    if int.from_bytes(h(seed, hub.idx, epoch)[:4], "big") / 2**32 >= p_draw:
+def audit_hub(hub: Hub, slice_index, received_wire, p_draw: float, seed: bytes, slash=200):
+    """Delivery audit (Construction 12.3): a commitment that differs from the receipt is slashed."""
+    if int.from_bytes(h(seed, hub.idx, slice_index)[:4], "big") / 2**32 >= p_draw:
         return None
-    if hub.commits.get(epoch) != h(received_wire):
+    if hub.commits.get(slice_index) != h(received_wire):
         hub.bond -= slash
         return "slashed"
     return "clean"
 
 def hub_messages(hub_idx, slice_index, epoch, sid, ct_in):
-    context = h("hub", hub_idx, slice_index, epoch, sid)
+    context = h("hub", hub_idx, "AB", slice_index, epoch, sid)
     return b"M3in" + context + ct_in, b"M3out" + context + h(ct_in)
 
-def relay_verdict(hub_idx, slice_index, epoch, sid, sender_root, hub_root, ct_in, vouch, out, receipt, pledge):
-    if not (isinstance(ct_in, bytes) and isinstance(out, bytes)):
+def relay_verdict(hub_idx, slice_index, epoch, sid, sender_root, hub_root, ct_in, vouch, out, receipt, pledges):
+    if not (isinstance(ct_in, bytes) and isinstance(out, bytes)
+            and type(slice_index) is int and 0 <= slice_index < len(pledges)):
         return "no evidence"
     signed_in, signed_out = hub_messages(hub_idx, slice_index, epoch, sid, ct_in)
     if not (hashsig.verify(sender_root, signed_in, vouch) and hashsig.verify(hub_root, signed_out + out, receipt)):
         return "no evidence"
-    return "innocent" if h("pad-difference", hub_idx, slice_index, xor(ct_in, out)) == pledge else "guilty"
+    committed = h("pad-difference", hub_idx, "AB", slice_index, xor(ct_in, out)) == pledges[slice_index]
+    return "innocent" if committed else "guilty"
 
 def check_fork(log: Log, party: str, my_sessions: set, upto: int):
     """The party looks for records in its own name that it did not write."""
     return [f"epoch {ep}: session {e[2]} I did not take part in"
             for ep in range(1, upto + 1) for e in log.at(ep) if e[1] == party and e[2] not in my_sessions]
 
-def read_log(party: PartyState, log: Log):
+def read_log(party: PartyState, log: Log, parties=("A", "B")):
     alarms = []
-    while log.at(party.epoch + 1):
+    while any(e[1] in parties for e in log.at(party.epoch + 1)):
         alarms += [f"epoch {e[0]}: record in my name that I did not write (session {e[2]})"
                    for e in log.at(party.epoch + 1) if e[1] == party.name and e[2] not in party.sessions]
         party.lose()
@@ -484,7 +488,7 @@ def run_epoch_threshold(A, B, N, t, drop=frozenset(), leak=frozenset()):
         raise Abort("recovered material has the wrong length")
     F_A, F_B = xor(SA, fromB), xor(fromA, SB)
     (K_A, nA), (K_B, nB) = A.compute(F_A), B.compute(F_B)
-    settle(A, B, (split_key(K_A, nA)[2], nA), (split_key(K_B, nB)[2], nB), A.epoch + 1)
+    settle(A, B, (split_key(K_A, nA, A.epoch + 1)[2], nA, K_A), (split_key(K_B, nB, A.epoch + 1)[2], nB, K_B), A.epoch + 1)
     return K_A, K_B, seen, (SA, SB)
 
 
@@ -568,7 +572,7 @@ def run_epoch_ramp(A, B, N, recover_from, used, drop=frozenset(), leak=frozenset
         raise Abort("recovered material has the wrong length")
     F_A, F_B = xor(SA, fromB), xor(fromA, SB)
     (K_A, nA), (K_B, nB) = A.compute(F_A), B.compute(F_B)
-    settle(A, B, (split_key(K_A, nA)[2], nA), (split_key(K_B, nB)[2], nB), A.epoch + 1)
+    settle(A, B, (split_key(K_A, nA, A.epoch + 1)[2], nA, K_A), (split_key(K_B, nB, A.epoch + 1)[2], nB, K_B), A.epoch + 1)
     return K_A, K_B, seen, (SA, SB)
 
 def family_of_allocation(families, loads):

@@ -149,15 +149,15 @@ def t_hub_audit():
     run_epoch(A, B, paths, hubs, adv, log)
     hub = hubs[0]
     sent, delivered = [p for (k, i, ep, p) in adv.view if k == "net" and i == hub.idx and ep == 1]
-    assert hub.commits[1] == h(delivered) and hub.commits[1] != h(hub.last_u)
-    honest = audit_hub(hub, 1, delivered, 1.0, b"seed")
-    mismatch = audit_hub(hub, 1, sent, 1.0, b"seed")
+    assert hub.commits[0] == h(delivered) and hub.commits[0] != h(hub.last_u)
+    honest = audit_hub(hub, 0, delivered, 1.0, b"seed")
+    mismatch = audit_hub(hub, 0, sent, 1.0, b"seed")
     assert honest == "clean" and mismatch == "slashed" and hub.bond == 300
     A2, B2, paths2, hubs2, adv2, log2, _ = setup()
     adv2.tamper[(hubs2[0].idx, 1)] = bytes([1]) + bytes((A2.c + 1) * ELL - 1)
     caught = _expect_abort(lambda: run_epoch(A2, B2, paths2, hubs2, adv2, log2))
     forwarded = [p for (k, i, ep, p) in adv2.view if k == "net" and i == hubs2[0].idx and ep == 1][-1]
-    assert audit_hub(hubs2[0], 1, forwarded, 1.0, b"seed") == "clean" and hubs2[0].bond == 500
+    assert audit_hub(hubs2[0], 0, forwarded, 1.0, b"seed") == "clean" and hubs2[0].bond == 500
     return ("the hub commits to the ciphertext it sends on, a value on the network and not a hash of the "
             "share; the ciphertext the receiver got is clean, and a receipt that differs from the commitment "
             "is slashed, bond 500 to 300; a hub that modifies the share before it commits passes the audit "
@@ -175,7 +175,7 @@ def t_attributable_relay():
         k, epoch, sid, ct_in, vouch, out, receipt = entry
         given = dict(ct_in=ct_in, vouch=vouch, out=out, receipt=receipt)
         given.update(changed)
-        return relay_verdict(hub.idx, k, epoch, sid, A.signer.root, hub.signer.root, pledge=hub.pledges[k], **given)
+        return relay_verdict(hub.idx, k, epoch, sid, A.signer.root, hub.signer.root, pledges=hub.pledges, **given)
 
     KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
     honest = hub.relayed[-1]
@@ -190,10 +190,10 @@ def t_attributable_relay():
     caught = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
     cheat = hub.relayed[-1]
     assert "could not be verified" in caught and A.epoch == B.epoch == 1
-    assert audit_hub(hub, 2, cheat[5], 1.0, b"seed") == "clean" and verdict(cheat) == "guilty"
+    assert audit_hub(hub, cheat[0], cheat[5], 1.0, b"seed") == "clean" and verdict(cheat) == "guilty"
     adv.tamper.clear()
     shift = bytes([1]) + bytes(len(hub.pad_A[0]) - 1)
-    false_pledge = lambda: h("pad-difference", hub.idx, hub.used, xor(xor(hub.pad_A[0], hub.pad_B[0]), shift))
+    false_pledge = lambda: h("pad-difference", hub.idx, "AB", hub.used, xor(xor(hub.pad_A[0], hub.pad_B[0]), shift))
     hub.pledges[hub.used] = false_pledge()
     adv.tamper[(hub.idx, 2)] = shift[:(A.c + 1) * ELL]
     planned = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
@@ -220,6 +220,54 @@ def t_attributable_relay():
             f"matches the commitment fails the tag and is found innocent, the faithful relay is found "
             f"guilty; after {len(hub.relayed)} relays the hub signer is spent: {spent}, state and counters "
             f"unchanged")
+
+def t_relay_across_attempts():
+    import hashsig
+    A, B, paths, hubs, adv, log, _ = setup(n=2, m=2, c=1)
+    for ch in paths:
+        ch.family_of = lambda i, x: "isogeny"
+    A.signer, B.signer = hashsig.Signer(5), hashsig.Signer(5)
+    for hub in hubs:
+        hub.signer = hashsig.Signer(3)
+    first, second = hubs
+    adv.tamper[(second.idx, 1)] = bytes([1]) + bytes((A.c + 1) * ELL - 1)
+    aborted = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    adv.tamper.clear()
+    KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
+    assert "could not be verified" in aborted and KA == KB and A.epoch == B.epoch == 1 and first.used == 2
+    attempts = first.relayed
+    assert [entry[:2] for entry in attempts] == [(0, 1), (1, 1)]
+    verdicts = [relay_verdict(first.idx, k, epoch, sid, A.signer.root, first.signer.root, ct_in, vouch, out,
+                              receipt, first.pledges)
+                for k, epoch, sid, ct_in, vouch, out, receipt in attempts]
+    audits = [audit_hub(first, k, out, 1.0, b"seed") for k, _, _, _, _, out, _ in attempts]
+    assert verdicts == ["innocent", "innocent"] and audits == ["clean", "clean"] and first.bond == 500
+    k, epoch, sid, ct_in, vouch, out, receipt = attempts[0]
+    assert relay_verdict(first.idx, 1, epoch, sid, A.signer.root, first.signer.root, ct_in, vouch, out, receipt,
+                         first.pledges) == "no evidence"
+    assert relay_verdict(first.idx, len(first.pledges), epoch, sid, A.signer.root, first.signer.root, ct_in,
+                         vouch, out, receipt, first.pledges) == "no evidence"
+    before, slices = first.used, len(first.pad_A)
+    refused = _expect_abort(lambda: first.relay(2, bytes(len(first.pad_A[0])), adv, "sid", b"", A.signer.root))
+    assert "refuses" in refused and first.used == before + 1 and len(first.pad_A) == slices - 1
+    return (f"an epoch attempted twice ({aborted}): the honest hub used two pad slices, is innocent for both "
+            f"relays against the commitment of the slice that its signature names, and both audit digests are "
+            f"clean; evidence of one slice presented for another, or for a slice without a commitment, is no "
+            f"evidence; a message that the hub refuses uses up its slice ({refused})")
+
+def t_session_identifier():
+    A, B, paths, hubs, adv, log, _ = setup()
+    run_epoch(A, B, paths, hubs, adv, log, sid="nonce of A")
+    assert len(A.sessions) == 1 and A.sessions == B.sessions and "nonce of A" not in A.sessions
+    evilA = copy.deepcopy(A); evilA.sessions = set()
+    run_epoch(evilA, B, paths, hubs, adv, log, initiator="A", sid="nonce of A")
+    alarms = check_fork(log, "A", A.sessions, B.epoch)
+    assert alarms and read_log(A, log) and A.epoch == B.epoch == 2
+    log.post(3, "Z", "a session of others", b"")
+    assert not read_log(A, log) and not read_log(B, log) and A.epoch == B.epoch == 2
+    return (f"the session identifier is derived from a nonce of each party and the epoch, so an impersonator "
+            f"that repeats the nonce of an old session cannot reuse its identifier: {alarms[0]}; a record in "
+            f"the name of a third party makes no epoch lost")
 
 def t_window_recovery():
     """c=2: after a compromise, secrecy returns from the first epoch that does not leak."""
@@ -319,14 +367,19 @@ def t_one_sided_commit():
     run_epoch(A, B, paths, hubs, adv, log)
     RA = list(A.R)
     adv.corrupt_B_pad = {2}
-    one = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    try:
+        run_epoch(A, B, paths, hubs, adv, log)
+        raise AssertionError("expected a lost epoch")
+    except Abort as error:
+        one, keys = str(error), error.keys
     assert "epoch lost for B," in one and A.epoch == B.epoch == 2
+    assert keys["B"] is None and isinstance(keys["A"], bytes) and len(keys["A"]) == ELL
     assert B.R == RA[:1] + RA[2:] + [bytes(ELL)] and A.R != B.R
     both = [_expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log)) for _ in range(A.c)]
     assert all("epoch lost for A and B" in reason for reason in both)
     KA, KB, _ = run_epoch(A, B, paths, hubs, adv, log)
     assert KA == KB and A.R == B.R and A.epoch == B.epoch == 3 + A.c
-    return (f"B's material differs in one bit of A's pad: {one}, while A commits the epoch; the next "
+    return (f"B's material differs in one bit of A's pad: {one}, while A commits the epoch and gets its key; the next "
             f"{len(both)} epochs are lost for both and then the keys are equal again (c={A.c})")
 
 def _pair(c=1):
@@ -691,7 +744,8 @@ def t_rejected_inputs():
 
 if __name__ == "__main__":
     for t in [t_honest, t_hub_tamper, t_all_paths_leak_tamper, t_tag_confidentiality, t_passive_theft,
-              t_active_theft, t_revoke, t_hub_audit, t_attributable_relay, t_window_recovery,
+              t_active_theft, t_revoke, t_hub_audit, t_attributable_relay, t_relay_across_attempts,
+              t_session_identifier, t_window_recovery,
               t_signed_paths, t_malformed_signatures, t_commit_rule, t_lost_epochs, t_one_sided_commit,
               t_threshold_drop,
               t_threshold_secrecy,
