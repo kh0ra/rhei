@@ -82,9 +82,17 @@ Cryptology ePrint Archive operates".
 | Publication information | Published nowhere else |
 | License | CC BY: Creative Commons Attribution (the title pages say CC BY 4.0) |
 
-The abstracts below are the abstracts of the PDFs with the LaTeX markup removed;
-mathematics is left in LaTeX, which the form renders.
+The abstracts below are the abstracts of the PDFs with the LaTeX markup removed and the
+macros of the papers expanded; mathematics is left in LaTeX for MathJax, which the form
+uses. Copy an abstract from its text file (`eprint/abstract_fluid.txt` and so on), not
+from a rendered view of this page: a rendered formula does not copy as its source. The
+form shows a notice as soon as an abstract contains a backslash or a brace, also for
+mathematics that it renders correctly. The notice asks for LaTeX math commands only,
+and these abstracts contain nothing else. Every formula below was rendered without an
+error by the MathJax of the form (version 3.2.2) on 10 December 2026.
 """
+
+MATHJAX = {"Pr", "ell", "ge", "lambda", "le", "mathrm", "min", "rho", "tau"}
 
 
 def braced(text, start):
@@ -118,11 +126,43 @@ def plain(text):
     return text
 
 
+def own_macros(source):
+    preamble = source[:source.index("\\begin{document}")]
+    return {match.group(1): None if match.group(2) else braced(preamble, match.end())
+            for match in re.finditer(r"\\(?:re)?newcommand\{(\\[A-Za-z]+)\}(\[\d\])?(?=\{)", preamble)}
+
+
+def expanded(text, macros):
+    for _ in range(4):
+        for name, body in macros.items():
+            pattern = re.escape(name) + r"(?![A-Za-z])"
+            if re.search(pattern, text):
+                if body is None:
+                    raise ValueError(f"the abstract uses {name}, which takes arguments")
+                text = re.sub(pattern, lambda _, body=body: body, text)
+    return text
+
+
+def abstract_of(paper):
+    source = (ROOT / paper["source"]).read_text()
+    abstract = plain(expanded(source[source.index("\\begin{abstract}") + len("\\begin{abstract}"):source.index("\\end{abstract}")],
+                              own_macros(source)))
+    unknown = sorted(set(re.findall(r"\\([A-Za-z]+)", abstract)) - MATHJAX)
+    if unknown:
+        raise ValueError(f"{paper['source']}: the abstract uses {unknown}; check in the preview of the form "
+                         "that MathJax renders them, then add them to MATHJAX")
+    return abstract
+
+
+def abstract_file(paper):
+    return ROOT / "eprint" / f"abstract_{paper['source'].split('/')[0]}.txt"
+
+
 def describe(paper):
     source = (ROOT / paper["source"]).read_text()
     title = plain(braced(source, source.index("\\title{") + len("\\title")).replace("\\large", "").replace("\\\\[4pt]", ": ").replace("\\\\", " "))
     version = re.search(r"\\date\{Version ([0-9.]+), ([^\\]+)\\\\", source)
-    abstract = plain(source[source.index("\\begin{abstract}") + len("\\begin{abstract}"):source.index("\\end{abstract}")])
+    abstract = abstract_of(paper)
     pdf = paper["source"][:-4] + ".pdf"
     if not (ROOT / pdf).exists():
         raise ValueError(f"missing {pdf}")
@@ -140,14 +180,18 @@ def main():
     text = HEADER + "\n" + "\n".join(describe(paper) for paper in PAPERS)
     if any(ord(character) in (8211, 8212) for character in text):
         raise ValueError("dash characters in the package")
-    target = ROOT / "eprint" / "README.md"
+    files = {ROOT / "eprint" / "README.md": text}
+    files.update({abstract_file(paper): abstract_of(paper) + "\n" for paper in PAPERS})
     if "--check" in sys.argv:
-        if target.read_text() != text:
-            raise SystemExit("eprint/README.md is out of date: run python3 eprint/make_package.py")
+        stale = [str(target.relative_to(ROOT)) for target, content in files.items()
+                 if not target.exists() or target.read_text() != content]
+        if stale:
+            raise SystemExit(f"out of date: {', '.join(stale)}: run python3 eprint/make_package.py")
         print("EPRINT PACKAGE UP TO DATE")
         return
-    target.write_text(text)
-    print(f"wrote {target.relative_to(ROOT)} for {len(PAPERS)} papers")
+    for target, content in files.items():
+        target.write_text(content)
+    print(f"wrote eprint/README.md and {len(PAPERS)} abstract files")
 
 
 if __name__ == "__main__":
