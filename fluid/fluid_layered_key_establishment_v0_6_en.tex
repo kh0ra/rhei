@@ -55,7 +55,7 @@
 \title{Fluid Layered Key Establishment\\[4pt]
 \large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
 \author{Baturalp Güvenç}
-\date{Version 0.6.6, 10 December 2026\\[2pt]
+\date{Version 0.6.7, 10 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use. Licensed under CC BY 4.0.}
 
 \begin{document}
@@ -101,6 +101,25 @@ listed separately in §\ref{sec:limits}.
 % =====================================================================
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.6.6 $\to$ v0.6.7}
+
+A seventh review checked the sentences that version 0.6.6 changed and found each of them
+correct. It asked for one clarification and three smaller ones.
+
+\paragraph{Correction 40 (on which log the outcome of an epoch is judged).}
+Definition~\ref{def:agreed} judged the commit rule on what the log holds ``at that
+moment''. By Assumption~\ref{as:log} an entry can reach a party up to $\Delta$ after
+another party has seen it, and Theorem~\ref{thm:fork} speaks of a party that commits
+after a record appeared and before the party saw it. The definition now says that its
+conditions are judged on the log as the party has read it. Changed:
+Definition~\ref{def:agreed} and the state machine.
+
+\paragraph{Other changes.} Theorem~\ref{thm:fork} says that $B$ commits the session and
+that the delay of its second claim counts from the comparison of $B$. The proof of
+Proposition~\ref{prop:next} said that a party that reads the log takes the lost-epoch
+step for every epoch with a record; it takes it for its next epoch, repeatedly, as long
+as that epoch has a record.
 
 \subsection*{v0.6.5 $\to$ v0.6.6}
 
@@ -1159,6 +1178,9 @@ per state are in Construction~\ref{con:chain}; the order of the checks is in
 Here a \emph{record for epoch $x$} is a confirmation record of this chain for epoch $x$:
 it names one of $A$ and $B$ as its writer and the other as the counterpart. Records of
 other chains, such as the pad chains of Proposition~\ref{prop:reprov}, do not count.
+Every condition on the log in these three outcomes is judged on the log as $P$ has read
+it: by Assumption~\ref{as:log} an entry can reach $P$ up to $\Delta$ after another party
+has seen it.
 The check of the counterpart's value is a \emph{comparison}. A party makes at most one
 comparison in an epoch: it uses the first record in the name of its counterpart for the
 session, and later records for that session do not change its decision. Let $P$ compare
@@ -2377,8 +2399,9 @@ Under Assumption~\ref{as:log}, if the log holds a record in $A$'s name that $A$ 
 write, then $A$ raises an alarm within $\Delta+\Delta_c$ of the time at which an honest
 party first sees the record. In particular, let the
 adversary use a stolen state and signing key to complete a session in $A$'s name with an
-honest $B$, and let $A$ run no exchange of that epoch with the nonce that $B$ drew for
-the session. Then $A$ raises an alarm within $\Delta+\Delta_c$, unless two different
+honest $B$, so that $B$ commits it, and let $A$ run no exchange of that epoch with the
+nonce that $B$ drew for the session. Then $A$ raises an alarm within $\Delta+\Delta_c$ of
+the comparison of $B$, unless two different
 inputs of the hash of the session identifier collide; in the random oracle model this has
 probability at most $(q+q_{\mathrm H})^2/2^{|\mathit{sid}|}$, where $q$ is the number of
 exchanges of the honest parties and $q_{\mathrm H}$ the number of hash evaluations of the
@@ -2445,7 +2468,8 @@ again.
 \end{proposition}
 \begin{proof}
 The counter part is by definition: a party that reads the log takes the lost-epoch step
-for every epoch for which the log holds a record and which it has not completed. The
+for its next epoch, and again for the one after it, as long as the log holds a record for
+that epoch. The
 state of $B$ was updated with the fresh material
 of the session, the XOR of the shares of $B$ and of the shares that the adversary sent
 after it had received those of $B$, while $A$ took the lost-epoch step. By
@@ -2930,7 +2954,8 @@ not change, the shares are discarded, never reused, and the epoch may be attempt
 again, unless the log holds a record for the epoch (then the epoch is lost, see below).
 Otherwise each party computes its key and its new state, writes its record with
 $C^x_P$ to the log, once, and compares the value in the first record of its counterpart
-for the session with its own computation. If they are equal, and the log holds no record
+for the session with its own computation. If they are equal, and the log as the party
+has read it holds no record
 for the epoch in the name of the party that it did not write, the party \textsc{Commits}:
 it adopts the new
 state, erases the old one, outputs $\Khat^x$ and counts $x+1$. If the log holds a record
