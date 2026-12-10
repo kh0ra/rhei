@@ -6,7 +6,7 @@ the protocol, and a verified lemma says nothing outside the model described here
 
 Tools: Tamarin 1.12.0, Maude 3.5.1.
 
-The model follows version 0.6.3 of the paper
+The model follows version 0.6.4 of the paper
 (`../fluid_layered_key_establishment_v0_6_en.pdf`) for the confirmation step: one
 confirmation pad per party, the epoch number in the confirmation hash, commit and lost
 epoch (Construction 5.1 and Definition 4.6). The hub messages are signed as in

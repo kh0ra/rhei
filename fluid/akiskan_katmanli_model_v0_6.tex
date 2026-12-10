@@ -65,7 +65,7 @@
 \title{Akışkan Katmanlı Anahtar Kurulumu\\[4pt]
 \large Ayrışımlı varsayımlar altında kalıcı gizlilik:\\ model, teoremler ve protokol}
 \author{Baturalp Güvenç}
-\date{Sürüm 0.6.3, 10 Aralık 2026\\[2pt]
+\date{Sürüm 0.6.4, 10 Aralık 2026\\[2pt]
 \small İnceleme içindir; dış hakem incelemesinden geçmemiştir ve üretimde kullanılmaz.\\
 CC BY 4.0 ile lisanslıdır.}
 
@@ -111,6 +111,45 @@ kanıtlanamayan her şey §\ref{sec:limits}'te ayrıca listelenmiştir.
 % =====================================================================
 \section*{Sürüm notları}
 \addcontentsline{toc}{section}{Sürüm notları}
+
+\subsection*{v0.6.3 $\to$ v0.6.4}
+
+Dördüncü bir inceleme sürüm 0.6.3'ün değişikliklerini okudu. Düzeltme~35'in gerekçesini
+ve simgesel model paragrafını doğruladı. Bulguları, taklit edilen bir oturumdan sonra
+olanlar üzerine ifadelerle ilgilidir.
+
+\paragraph{Düzeltme 36 (saldırgan anahtarı tutarken sonraki değişim).}
+Önerme~\ref{prop:next}, saldırganın $A$ adına tamamladığı bir oturumdan sonraki epoklarda
+bir tarafın ne zaman kesinleştirdiğini söylüyordu. İfade, saldırgan o andan sonra dışarıda
+kalıyormuş gibi okunuyordu. Saldırgan, anahtar iptal edilene kadar $A$'nın imza
+anahtarını tutar. $A$'ya bir epoku kaybettiren bir kaydın (Düzeltme~34) yanında, bir
+epokun oturumu için $A$ adına ilk kaydı, $A$ kendi kaydını yazmadan önce yazabilir; o
+zaman $B$ o kaydı karşılaştırır ve maske koordinatları aynı olduğu hâlde epoku kaybeder.
+İfade artık iki kısımdır: saldırgan dışarıda kalırsa ne olduğu ve kalmazsa neler
+yapabildiği. Benzetim üzerine bir cümle ve README'deki kopyası hâlâ, uyuşmazlıkta her
+tarafın kendi karşılaştırmasının verdiği adımı attığını söylüyordu. §\ref{sec:limits}
+içinde bir epokun sonucu üzerine madde, iki tarafın bir epoku farklı bitirebileceği iki
+yol sayıyordu; sahte bir kayıt üçüncüsüdür. Değişenler: Önerme~\ref{prop:next} ve kanıtı,
+senaryolar paragrafı, §\ref{sec:limits}.
+
+\paragraph{Düzeltme 37 (çatal teoreminin çakışma terimi).}
+Teorem~\ref{thm:fork}, taklit edilen bir oturumun kaydının $A$'nın bir kaydı sayılması
+olasılığını $q^2/2^{|\mathit{sid}|}$ ile sınırlıyordu. Bu, dürüst oturumlar arasındaki
+çakışmaları sayar. Taklitçi kendi rastlantısal sayısını $B$'ninkini gördükten sonra seçer;
+dolayısıyla $A$'nın bir kimliğini veren bir sayıyı çevrimdışı arayabilir. Bu, kimliğin
+özeti için rastlantısal kehanet modelinde, $q_{\mathrm H}$ özet hesabı için
+$q\,q_{\mathrm H}/2^{|\mathit{sid}|}$ terimini ekler. 256 bitlik kimliklerle terim
+ihmal edilebilir; sürüm 0.2'den beri eksikti. Değişenler: Teorem~\ref{thm:fork} ve kanıtı.
+
+\paragraph{Diğer değişiklikler.} Önerme~\ref{prop:confirm}(c) içinde günlüğün sahte kayıt
+içermemesi koşulu, sonucu söylenen epokla sınırlandı; koşul maddenin bütününe konmuştu,
+oysa son cümle saldırganın bir taraf adına tamamladığı bir epok üzerinedir.
+Sonuç~\ref{cor:ramp}(b), Sonuç~\ref{cor:threshold} gibi, $A$'nın bileşenini adlandırır ve
+kanıtında tutarlılık denetimi cümlesi vardır. Sonuç~\ref{cor:threshold} kanıtı,
+Teorem~\ref{thm:main} kanıtındaki $t$ harfinin orada $e-x$ anlamına geldiğini söyler.
+Senaryo çizelgesinin sahte kayıtlar satırı senaryonun çıktısından yeniden yazıldı. Sürüm
+0.6.3'ün sürüm notları, referans uygulamadaki \texttt{check\_fork} işlevinin isteğe bağlı
+bir sınır aldığını anmıyordu.
 
 \subsection*{v0.6.2 $\to$ v0.6.3}
 
@@ -1657,8 +1696,8 @@ durumdan başlayan taraflar aynı anahtarı türetir.
         yazılmış kayıtlardan karar verir; bu yüzden bir epok iki taraf için aynı biçimde
         bitmeyebilir. Günlükte o epok için kendi adına yazmadığı bir kayıt bulan bir
         taraf, karşılaştırması ne verirse versin, kesinleştirmez
-        (Tanım~\ref{def:agreed}); (c)'nin geri kalanında böyle bir kayıt olmasın. İki
-        taraf aynı anahtar
+        (Tanım~\ref{def:agreed}). Sonraki dört cümle böyle bir kaydın olmadığı bir epok
+        içindir. İki taraf aynı anahtar
         bloğunu ve aynı yeni durumu tutuyorsa ve her biri ötekinin yazdığı değeri
         karşılaştırıyorsa ikisi de kesinleştirir. Karşı tarafın kaydı görünmeden
         beklemeyi bırakan bir taraf epoku kaybeder; karşı taraf ise kendi karşılaştırması
@@ -1690,7 +1729,8 @@ bir karşılaştırmada $P$, $Q$'nun girdisinde hiçbir hesap yapmamıştır. Do
 saldırgan kehaneti o girdide sorgulamadıkça kehanetin oradaki değeri tekdüzedir, $v$'den
 ve maskeden bağımsızdır ve eşitlik $2^{-|G|}$ olasılıkla oluşur. Saldırganın her sorgusu
 en çok $2^{-\Hmin}$ olasılıkla $Q$'nun girdisidir.
-(c) Bir tarafın adına onun yazmadığı bir kayıt yokken $A$ ancak ve ancak $B$'nin
+(c) O epok için bir tarafın adına onun yazmadığı bir kayıt yokken $A$ ancak ve ancak
+$B$'nin
 kaydındaki değer $A$'da geçerse, $B$ de ancak ve ancak
 $A$'nın kaydındaki değer $B$'de geçerse kesinleştirir; bunlar $C^x_B$ ve $C^x_A$ için iki
 ayrı karşılaştırmadır. Anahtar blokları ve durumlar eşitken ikisi de, ötekinin yazdığı
@@ -1873,7 +1913,8 @@ $t_\kappa=n$ durumu olan Yapı~\ref{con:shareauth} ile bir yol kaybolunca hiçbi
 etiketi doğrulanamaz.
 \end{corollary}
 \begin{proof}
-Teorem~\ref{thm:main}'in kanıtında $h$ yerine paylaşılan bileşen $U$ alınır.
+Teorem~\ref{thm:main}'in kanıtında $h$ yerine paylaşılan bileşen $U$ alınır. O kanıt
+$e-x$ için $t$ yazar; burada $t$ eşiktir ve uzaklık $e-x$ olarak yazılır.
 Sızdıran kanal kümesi $S$ için $|S|\le t-1$'dir. Her $v$ değeri için $\Delta(0)=v$ ve
 $\Delta|_S=0$ olan, derecesi en çok $t-1$ olan bir $\Delta$ polinomu vardır
 (interpolasyon). Paylaşım polinomunu $\Delta$ ile kaydırmak ölçüyü korur, $S$'deki
@@ -1931,7 +1972,8 @@ olsun. O hâlde:
         değişiklik fark edilir.
   \item Teorem~\ref{thm:main}, $T(x)$'in son teriminin ``epok $x$'te $p$'den çok kanal
         sızdırıyor'' ile değiştirilmesiyle ve, Sonuç~\ref{cor:threshold} içindeki gibi,
-        tanık payın yerine bir tarafın bileşeni alınarak geçerlidir; bir yürütme, o
+        tanık payın yerine $A$'nın paylaştırdığı bileşen alınarak geçerlidir; bir
+        yürütme, o
         değişimin en çok $p$ kanalı sızmışsa ve o sonucun öteki koşulları sağlanıyorsa
         sağlamdır.
   \item Epok $x$'te $p+j$ kanal sızdırıyorsa ($1\le j\le u$), bunların payları
@@ -1954,7 +1996,7 @@ dolayısıyla eşit olurdu ve hiçbir pay değiştirilmemiş olurdu. Öyleyse al
 tek bir polinom üzerinde olmadığını görür ve iptal eder.
 
 (b) Teorem~\ref{thm:main} kanıtını, Sonuç~\ref{cor:threshold} kanıtındaki gibi $h$
-yerine bir tarafın $U$ bileşeniyle izleyelim. $\sigma_\delta$, $U$'yu tam olarak $h$'yi
+yerine $A$'nın paylaştırdığı $U$ bileşeniyle izleyelim. $\sigma_\delta$, $U$'yu tam olarak $h$'yi
 değiştirdiği gibi değiştirir: $(e-x)$. blokta $\Khat$ koordinatlarında $\delta$
 kadar, $s\le e-x$ bloklarının maske koordinatlarında $d_{s,Q}$ düzeltmeleri kadar. Bu, her bayt
 konumunda parçaları, yani ilk $u$ katsayıyı, bazı $\Delta_0,\dots,\Delta_{u-1}$
@@ -1975,7 +2017,9 @@ Teorem~\ref{thm:main} kanıtındaki gibi düzeltilir. Alıcı katsayıları, kab
 paylardan doğrusal bir gönderimle geri kazanır. Kabul edilen her pay, değişimin o
 noktadaki değeri kadar kayar; bu değer $S$ üzerinde, saldırganın orada değiştirdiği bir
 pay için de, sıfırdır; dolayısıyla geri kazanılan parçalar tam olarak göndericininkiler
-gibi kayar. $S$ kümesi saldırganın uyarlamalı
+gibi kayar. $r$'den çok pay kabul edilmişse, bunların $r$ katsayılı tek bir polinom
+üzerinde olup olmadığı denetimi iki yürütmede aynı yanıtı verir, çünkü değişim de böyle
+bir polinomdur. $S$ kümesi saldırganın uyarlamalı
 seçimlerine bağlı olabilir. Eşleme her $S$ için tanımlıdır ve sonuçlar üzerinde bir
 eşleme olarak iyi tanımlıdır, çünkü kaydırılmış sonucun sızıntı kümesi aynıdır: görüş
 değişmez ve $S$, görüşün ve saldırganın rastgeleliğinin bir fonksiyonudur. Yeni eşleme
@@ -2243,9 +2287,11 @@ olmayan bir kayıt, yazmadığı bir kayıttır.
 Varsayım~\ref{as:log} altında, günlük $A$ adına $A$'nın yazmadığı bir kayıt içeriyorsa
 $A$ en geç $\Delta+\Delta_c$ içinde alarm verir. Özellikle, saldırgan çaldığı durum ve
 imza anahtarıyla dürüst bir $B$ ile $A$ adına bir oturum tamamlarsa $A$ en geç
-$\Delta+\Delta_c$ içinde alarm verir; başarısızlık olasılığı en fazla
-$q^2/2^{\min(|\nu|,|\mathit{sid}|)}$'dir; $q$ oturum sayısı, $|\nu|$ bir rastlantısal
-sayının uzunluğudur. $A$ kaydın epokunu henüz
+$\Delta+\Delta_c$ içinde alarm verir; oturum kimliğinin özeti için rastlantısal kehanet
+modelinde başarısızlık olasılığı en fazla
+$q^2/2^{\min(|\nu|,|\mathit{sid}|)}+q\,q_{\mathrm H}/2^{|\mathit{sid}|}$'dir; $q$ oturum
+sayısı, $|\nu|$ bir rastlantısal sayının uzunluğu, $q_{\mathrm H}$ saldırganın özet
+hesaplarının sayısıdır. $A$ kaydın epokunu henüz
 bitirmemişse o epok için kayıp epok adımını atar (Tanım~\ref{def:agreed}); $A$ epoku
 kayıt görünmeden önce kesinleştirmişse alarmdan başka bir şey olmaz.
 \end{theorem}
@@ -2256,8 +2302,11 @@ içindeki kayıtlarla karşılaştırır; ilk iddia budur. Saldırganın $B$ ile
 oturumda dürüst $B$, karşı tarafı $A$ olarak kaydeden bir kayıt yazar ve $B$ ancak günlük
 o oturum için $A$ adına da bir kayıt içeriyorsa kesinleştirir; o kaydı saldırgan yazmak
 zorundadır. $\mathit{sid}$, $B$'nin taze sayısını içerdiği için bu kayıt $S_A$ içindeki
-bir kaydın oturum kimliğini ancak bir rastlantısal sayı yinelenirse ya da özet çakışırsa
-taşır; değilse $A$'nın yazmadığı bir kayıttır. $A$ o epoku henüz bitirmemişse epok, Tanım~\ref{def:agreed} gereği, $A$ için
+bir kaydın oturum kimliğini ancak bir rastlantısal sayı yinelenirse, iki dürüst oturumun
+kimlikleri çakışırsa ya da kendi sayısını $B$'ninkini gördükten sonra seçen saldırgan
+$A$'nın bir kimliğine özetlenen bir sayı bulursa taşır; tek bir oturum ve $q_{\mathrm H}$
+hesap için sonuncunun olasılığı en çok $q_{\mathrm H}/2^{|\mathit{sid}|}$'dir. Değilse
+$A$'nın yazmadığı bir kayıttır. $A$ o epoku henüz bitirmemişse epok, Tanım~\ref{def:agreed} gereği, $A$ için
 kayıptır; $A$'nın kesinleştirdiği bir epok geri alınmaz.
 \end{proof}
 
@@ -2266,22 +2315,29 @@ Böyle bir oturumdan sonra $B$'nin epok sayacı ilerlemiştir. $A$ günlüğü o
 sonraki dürüst değişimi sayaç uyuşmazlığıyla durur. $A$ günlüğü okuyup kayıp epok adımını
 attıktan sonra sayaçlar yeniden eşittir. O zaman $B$'nin durumu oturumun taze malzemesi
 $F$'yi içerir, $A$'nınki içermez. Saldırgan kendi paylarını göndermeden önce $B$'nin
-paylarını görmüştür; yani $F$'yi o seçmiştir. $F$'nin $1,\dots,c$ blokları sıfırsa iki
-durum hemen uzlaşır. Değilse, oturumdan sonraki $r$. epokta ($1\le r\le c$), iki taraf
-sonraki epoklarda aynı taze malzemeyi tuttuğu ve aradaki
+paylarını görmüştür; yani $F$'yi o seçmiştir.
+
+Önce saldırganın izleyen epokların dışında kaldığını varsayalım: iki taraf o epoklarda
+aynı taze malzemeyi tutar, her biri ötekinin yazdığı değeri karşılaştırır ve günlük, bir
+tarafın adına onun yazmadığı hiçbir kayıt içermez. $F$'nin $1,\dots,c$ blokları sıfırsa
+iki durum hemen uzlaşır. Değilse, oturumdan sonraki $r$. epokta ($1\le r\le c$), aradaki
 epoklar iki taraf için aynı biçimde bittiği sürece, anahtar blokları $F$'nin $r$. bloğu
 kadar, durumlar ise daha büyük indisli blokları kadar ayrılır. Fark bir gizli kısma ya da
 bir duruma dokunuyorsa, eşleşmeyen bir karşılaştırma başarılı olmadıkça epok iki taraf
 için de kaybedilir. Yalnızca anahtar bloğunun maske koordinatlarına dokunuyorsa bir taraf
-tam olarak karşı tarafının maske koordinatları aynıysa ve günlük o epok için kendi adına
-yazmadığı hiçbir kayıt içermiyorsa kesinleştirir (Önerme~\ref{prop:confirm}(c)); saldırgan
-$A$'nın imza anahtarını tutar, dolayısıyla böyle bir kaydı her epokta yazıp $A$'ya o epoku
-kaybettirebilir. Tek taraflı bir kesinleştirmeden sonra sayım o epokun malzemesiyle
-yeniden başlar. İki taraf için de kaybedilen art arda $c$ epoktan sonra iki
+tam olarak karşı tarafının maske koordinatları aynıysa kesinleştirir
+(Önerme~\ref{prop:confirm}(c)) ve tek taraflı bir kesinleştirmeden sonra sayım o epokun
+malzemesiyle yeniden başlar. İki taraf için de kaybedilen art arda $c$ epoktan sonra iki
 durum boştur ve taraflar yeniden uzlaşır. $F$ tekdüzeyken, örneğin taklitçinin paylarını
 rastgele çektiği §\ref{sec:protocol} senaryosunda, sonraki $c$ epokun her biri, $F$'nin
 $r$. bloğu gizli kısımda sıfır olmadıkça ya da eşleşmeyen bir karşılaştırma başarılı
 olmadıkça, iki taraf için de kaybedilir.
+
+Saldırgan $A$'nın imza anahtarını tuttuğu sürece dışarıda kalmak zorunda değildir.
+$A$'nın kesinleştirmediği bir epok için $A$ adına yazdığı bir kayıt $A$'ya o epoku
+kaybettirir (Tanım~\ref{def:agreed}). Bu kayıt o epokun oturumu için $A$ adına yazılmış
+ilk kayıtsa $B$ onun değerini karşılaştırır ve değer $B$'nin hesapladığı değer olmadıkça
+$B$ de epoku kaybeder.
 \end{proposition}
 \begin{proof}
 Sayaç kısmı tanımdandır. $B$'nin durumu oturumun taze malzemesiyle güncellenmiştir; bu
@@ -2290,8 +2346,11 @@ payların XOR'udur; $A$ ise kayıp epok adımını atmıştır. Kayıp bir epokt
 uygulanan Önsav~\ref{lem:expand} gereği oturumdan sonraki $r$. epokta $F$'nin $r$. bloğu
 $B$'nin anahtar bloğunda, daha büyük indisli blokları durumundadır; $A$'da ikisi de
 yoktur; ikisinin de aynı taze malzemeyle kesinleştirdiği bir epok iki zincire aynı
-malzemeyi ekler ve farkı değiştirmez. Olası hâller Önerme~\ref{prop:confirm}(c) içindekilerdir.
-$c=0$ için durum yoktur ve sonraki epokun anahtarları hemen uzlaşır.
+malzemeyi ekler ve farkı değiştirmez. İkinci paragrafın üç koşulu altında olası hâller
+Önerme~\ref{prop:confirm}(c) içindekilerdir. $c=0$ için durum yoktur ve sonraki epokun
+anahtarları hemen uzlaşır. Son paragraf, $A$ için Tanım~\ref{def:agreed} içindeki
+kesinleştirme kuralı, $B$ için ise bir tarafın oturum için karşı tarafı adına yazılmış
+ilk kaydı karşılaştırması kuralıdır.
 \end{proof}
 
 \begin{proposition}[Edilgen kopyalama tespit edilemez]\label{prop:passive}\status{Kanıtlı}
@@ -2800,7 +2859,9 @@ için 524\,160 ve 156 bayttır; sonuncusunun anahtar üretimi sınama makinesind
 birer kez çalıştırıldı: 27, 28 ve 29 senaryo aynı makinede, makinede başka işler de
 çalışırken 279~s, 248~s ve 342~s sürdü; sürüm 0.6.1'in 31 senaryosu 309~s, sürüm
 0.6.2'nin 32 senaryosu, yine başka işler çalışırken, 450~s sürdü. Benzetimde iki taraf tek bir işlev çağrısı içinde
-davranır: bir onay uyuşmazlığında her taraf kendi karşılaştırmasının verdiği adımı atar
+davranır: bir onay uyuşmazlığında her taraf kendi karşılaştırmasının verdiği adımı atar,
+o epok için kendi adına yazmadığı bir kayıt bulunan bir taraf karşılaştırması başarılı
+olsa da kayıp epok adımını atar
 ve çağrı kayıp epoku, kesinleştiren bir tarafın anahtarıyla birlikte, bildirir; bir
 değişime katılmamış bir taraf günlüğü okuduğunda kayıp epok adımını atar. Benzetimdeki
 günlük kayıtlarının kimliğini doğrulamaz ve bir taraf, günlükten okuduğu bir kaydı değil,
@@ -2824,7 +2885,7 @@ Eşikli iptal (2 oy) & Tek oy yetmiyor; ikinci oyla esirgeme \\
 Teslim denetimi & Taahhüt, alıcının aldığı şifreli metnin özeti; uyuşmazlık teminatı kesiyor; payı taahhütten önce değiştiren düğüm denetimden geçiyor ve etiketle yakalanıyor \\
 İmzalı aktarımla iki kez denenen epok (Düzeltme 21) & Dürüst düğüm iki dilim kullanıyor ve iki aktarımda da, her biri kendi diliminin taahhüdüne göre, suçsuz; iki denetim özeti de temiz; bir dilimin delili başka bir dilim için hüküm vermiyor; düğümün reddettiği bir ileti dilimini tüketiyor \\
 Oturum kimliği (Düzeltme 27 ve 33) & Tek bir durumun kopyalarından, başlatanın aynı rastlantısal sayısıyla ve aynı epokta yapılan iki değişim farklı kimlikler alıyor; eski bir oturumun rastlantısal sayısını yineleyen bir taklitçi bildiriliyor \\
-Sahte ve yabancı kayıtlar (Düzeltme 28 ve 31) & $A$ adına yazılmış ve $A$'nın bir oturum kimliğini yineleyen bir kayıt alarm verdiriyor ve epok iki taraf için de kaybediliyor; üçüncü bir taraf adına yazılmış bir kayıt hiçbir epoku kaybettirmiyor; günlükte kendi adına sahte bir kayıt varken $A$, karşılaştırması başarılı olan bir değişimi kesinleştirmiyor, $B$ ise kesinleştiriyor \\
+Sahte ve yabancı kayıtlar (Düzeltme 28 ve 31) & $A$ adına yazılmış ve $A$'nın yazmadığı bir kayıt, epoku ne olursa olsun, bir kez bildiriliyor: biri $A$'nın kesinleştirdiği bir epok için, başka bir değerle, biri sonraki bir epok için; bunlar için o anda hiçbir epok kaybedilmiyor. Biri de bir sonraki epok için, $A$'nın bir oturum kimliğini yineliyor; taraflar günlüğü okuduğunda o epok ikisi için de kaybediliyor. Üçüncü bir taraf adına yazılmış bir kayıt hiçbir epoku kaybettirmiyor. Değişimin epoku için kendi adına sahte bir kayıt varken $A$, karşılaştırması başarılı olduğu hâlde kesinleştirmiyor, $B$ ise kesinleştiriyor; değerler de farklıyken bildirim iki nedeni de adlandırıyor \\
 İmzalı aktarım ve şerit farkına taahhüt (Yapı~\ref{con:relay}) & Dürüst düğüm: suçsuz. Payı değiştiren düğüm: etiket reddediyor, denetim özeti temiz, delil suçlu diyor. Yolda değiştirilmiş bir çıkış, eksik bir imza ya da göndericinin imzaladığı ikinci bir giriş: delil yok. Yanlış taahhüt: uyuşan aktarım etikette başarısız oluyor ve suçsuz bulunuyor, dürüst aktarım suçlu bulunuyor. Tükenmiş düğüm imzalayıcısı: iptal, durum aynı \\
 $c=2$ ile iyileşme & Tam sızıntı epokunda açık; sonraki epokta kapalı \\
 İmzalı yolda bit değiştirme & İmza reddediyor, durum korunuyor \\
@@ -2953,8 +3014,9 @@ kapanamaz ya da bu çalışmanın dışındadır.
         malzemesini zincirden çıkarabilir; sürüm 0.5.2 ise denemeyi yineliyor ve o
         malzemeyi koruyordu (Not~\ref{rem:lost}). Her taraf bir epokun sonucuna kendi
         karşılaştırmasından ve kendi adına yazılmış kayıtlardan karar verir; iki tarafın malzemesi yalnızca birinin maske
-        koordinatlarında ayrıldığında ya da bir taraf ötekinin kaydı görünmeden beklemeyi
-        bıraktığında bir taraf, ötekinin tutmadığı bir anahtarı kesinleştirir
+        koordinatlarında ayrıldığında, bir taraf ötekinin kaydı görünmeden beklemeyi
+        bıraktığında ya da günlük o epok için birinin adına sahte bir kayıt içerdiğinde
+        bir taraf, ötekinin tutmadığı bir anahtarı kesinleştirir
         (Önerme~\ref{prop:confirm}(c)). Sonucu günlüğün bir fonksiyonu
         yapan bir kural, örneğin karşılaştırmanın sonucunu taşıyan ikinci bir kayıt,
         tanımlanmamıştır. \status{Açık}

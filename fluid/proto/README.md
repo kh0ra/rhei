@@ -1,4 +1,4 @@
-# Reference protocol (v0.6.3)
+# Reference protocol (v0.6.4)
 
 This is research code and is not for production use (it is not constant time and has no side-channel protection).
 
@@ -18,8 +18,10 @@ and state (Construction 5.1 of the paper). Since version 0.6.1 the epoch number 
 of the hash input of a confirmation value. A check that fails before the confirmation
 aborts the exchange with the state unchanged. A confirmation mismatch does not: each
 party takes the step that its own comparison gives (commit, or the lost-epoch step with
-zero fresh material), the counters advance, and `run_epoch` raises `Abort` with a message
-that names the parties for which the epoch is lost. The exception has an attribute
+zero fresh material), except that a party with a record for the epoch in its name that it
+did not write takes the lost-epoch step also when its comparison succeeds. The counters
+advance, and `run_epoch` raises `Abort` with a message that names the cause (a mismatch,
+such a record, or both) and the parties for which the epoch is lost. The exception has an attribute
 `keys` with the key of each party that committed and `None` for a party that lost the
 epoch. `read_log` lets a party that did not take part in an exchange take the lost-epoch
 step when the log holds a record for its next epoch in the name of A or of B. It
@@ -30,8 +32,8 @@ the records that it wrote (epoch, session identifier, value); a record in its na
 is not one of them is a record that it did not write, also when it repeats a session
 identifier that the party knows. A party that finds such a record in the log for the
 epoch of an exchange does not commit that exchange, even if its comparison succeeds
-(Definition 4.6 of the paper); the other party decides from its own comparison, and the
-`Abort` names the forged record, next to a mismatch if there is one. The session
+(Definition 4.6 of the paper); the other party decides from its own comparison. The
+message does not say which record it was or which cause applies to which party. The session
 identifier is a hash of a nonce of each party (128 bits each) and the epoch number; the
 `sid` argument of `run_epoch` is the nonce of the initiator, so a caller cannot choose the
 identifier.
