@@ -110,7 +110,7 @@ correct. It asked for one clarification and three smaller ones.
 \paragraph{Correction 40 (on which log the outcome of an epoch is judged).}
 Definition~\ref{def:agreed} judged the commit rule on what the log holds ``at that
 moment''. By Assumption~\ref{as:log} an entry can reach a party up to $\Delta$ after
-another party has seen it, and Theorem~\ref{thm:fork} speaks of a party that commits
+another honest party has seen it, and Theorem~\ref{thm:fork} speaks of a party that commits
 after a record appeared and before the party saw it. The definition now says that its
 conditions are judged on the log as the party has read it. Changed:
 Definition~\ref{def:agreed} and the state machine.
@@ -119,7 +119,12 @@ Definition~\ref{def:agreed} and the state machine.
 that the delay of its second claim counts from the comparison of $B$. The proof of
 Proposition~\ref{prop:next} said that a party that reads the log takes the lost-epoch
 step for every epoch with a record; it takes it for its next epoch, repeatedly, as long
-as that epoch has a record.
+as that epoch has a record and the party runs no exchange of it. A last check of these
+changes found no error and no gap. Its wording points are applied: the delay of the log
+counts from an honest party; Assumption~\ref{as:log} says that the entries are ordered
+and that every honest party reads a prefix of one sequence, which the rule of the first
+record uses; the state machine and the proof of Theorem~\ref{thm:fork} name what they had
+left implicit.
 
 \subsection*{v0.6.5 $\to$ v0.6.6}
 
@@ -1077,7 +1082,8 @@ recipient.
 \end{definition}
 
 \begin{assumption}[Log]\label{as:log}\status{Assumption}
-There is an append-only log. Every entry seen by one honest party is seen by all
+There is an append-only log. Its entries are ordered, and every honest party reads a
+prefix of the same sequence. Every entry seen by one honest party is seen by all
 honest parties within time $\Delta$, and no entry can be removed (consistency).
 In practice, a replicated Byzantine-fault-tolerant ledger or a blockchain.
 \end{assumption}
@@ -1179,8 +1185,8 @@ Here a \emph{record for epoch $x$} is a confirmation record of this chain for ep
 it names one of $A$ and $B$ as its writer and the other as the counterpart. Records of
 other chains, such as the pad chains of Proposition~\ref{prop:reprov}, do not count.
 Every condition on the log in these three outcomes is judged on the log as $P$ has read
-it: by Assumption~\ref{as:log} an entry can reach $P$ up to $\Delta$ after another party
-has seen it.
+it: by Assumption~\ref{as:log} an entry can reach $P$ up to $\Delta$ after another honest
+party has seen it.
 The check of the counterpart's value is a \emph{comparison}. A party makes at most one
 comparison in an epoch: it uses the first record in the name of its counterpart for the
 session, and later records for that session do not change its decision. Let $P$ compare
@@ -2419,7 +2425,8 @@ $\Delta$, and $A$ reads the log at least every $\Delta_c$ and compares every rec
 its name with the records that are in $S_A$ at that time; this is the first claim. In a session that the adversary completes with $B$,
 the honest $B$ writes an entry naming $A$ as counterpart, and $B$ commits only if the log
 also holds a record in $A$'s name for that session with the value that $B$ computes. If
-$A$ did not write the first such record, the first claim applies. $A$ wrote it only if
+$A$ did not write the first such record, the first claim applies, with $B$ as the honest
+party that has seen the record when it makes its comparison. $A$ wrote it only if
 $A$ wrote a record for that epoch with the identifier of the session of $B$. That
 identifier is the hash of the nonce of $B$, the other nonce and the epoch. $A$ computes
 an identifier only for an exchange of its own, from the nonces of that exchange, and by
@@ -2467,9 +2474,9 @@ also complete further sessions in the name of $A$; each of them moves the counte
 again.
 \end{proposition}
 \begin{proof}
-The counter part is by definition: a party that reads the log takes the lost-epoch step
-for its next epoch, and again for the one after it, as long as the log holds a record for
-that epoch. The
+The counter part is by definition: a party that reads the log and runs no exchange of its
+next epoch takes the lost-epoch step for that epoch, and again for the one after it, as
+long as the log holds a record for the epoch. The
 state of $B$ was updated with the fresh material
 of the session, the XOR of the shares of $B$ and of the shares that the adversary sent
 after it had received those of $B$, while $A$ took the lost-epoch step. By
@@ -2970,7 +2977,8 @@ unchanged, and an epoch with a record in the log is never repeated.} A record in
 party's own name that it did not write also produces an \textsc{Alarm}, on which the
 party casts a revocation vote. Each party decides from its own comparison and from the
 records in its own name; the two decisions can differ
-(Proposition~\ref{prop:confirm}(c)).
+(Proposition~\ref{prop:confirm}(c)). Every condition on the log in this paragraph is
+judged on the log as the party has read it (Definition~\ref{def:agreed}).
 
 \paragraph{Scenario tests.} \status{Tested} The reference implementation
 (\texttt{fluid\_proto.py}). Path messages

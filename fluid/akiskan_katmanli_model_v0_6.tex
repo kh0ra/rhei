@@ -115,12 +115,12 @@ kanıtlanamayan her şey §\ref{sec:limits}'te ayrıca listelenmiştir.
 \subsection*{v0.6.6 $\to$ v0.6.7}
 
 Yedinci bir inceleme sürüm 0.6.6'nın değiştirdiği cümleleri denetledi ve her birini doğru
-buldu. Bir açıklık ve üç küçük düzeltme istedi.
+buldu. Bir açıklık ve daha küçük üç açıklık istedi.
 
 \paragraph{Düzeltme 40 (bir epokun sonucunun hangi günlüğe göre değerlendirildiği).}
 Tanım~\ref{def:agreed}, kesinleştirme kuralını günlüğün ``o anda'' içerdiklerine göre
-değerlendiriyordu. Varsayım~\ref{as:log} gereği bir kayıt bir tarafa, başka bir taraf onu
-gördükten en çok $\Delta$ sonra ulaşabilir ve Teorem~\ref{thm:fork}, bir kayıt
+değerlendiriyordu. Varsayım~\ref{as:log} gereği bir kayıt bir tarafa, başka bir dürüst
+taraf onu gördükten en çok $\Delta$ sonra ulaşabilir ve Teorem~\ref{thm:fork}, bir kayıt
 göründükten sonra ama taraf onu görmeden önce kesinleştiren bir taraftan söz eder. Tanım
 artık koşullarının, günlüğün tarafın okuduğu hâline göre değerlendirildiğini söyler.
 Değişenler: Tanım~\ref{def:agreed} ve durum makinesi.
@@ -129,7 +129,11 @@ Değişenler: Tanım~\ref{def:agreed} ve durum makinesi.
 ve ikinci iddiasındaki gecikmenin $B$'nin karşılaştırmasından sayıldığını söyler.
 Önerme~\ref{prop:next} kanıtı, günlüğü okuyan bir tarafın kaydı olan her epok için kayıp
 epok adımını attığını söylüyordu; taraf adımı sıradaki epoku için, o epokun kaydı
-bulundukça yineleyerek atar.
+bulundukça ve o epokun hiçbir değişimini yürütmedikçe yineleyerek atar. Bu değişikliklerin
+son bir denetimi hata ve boşluk bulmadı. Söz düzeyindeki notları işlendi: günlüğün
+gecikmesi dürüst bir taraftan sayılır; Varsayım~\ref{as:log}, kayıtların sıralı olduğunu
+ve her dürüst tarafın tek bir dizinin önekini okuduğunu söyler (ilk kayıt kuralı bunu
+kullanır); durum makinesi ve Teorem~\ref{thm:fork} kanıtı örtük bıraktıklarını adlandırır.
 
 \subsection*{v0.6.5 $\to$ v0.6.6}
 
@@ -1060,7 +1064,8 @@ görür.
 \end{definition}
 
 \begin{assumption}[Günlük]\label{as:log}\status{Varsayım}
-Yalnızca ekleme yapılabilen bir günlük vardır. Bir dürüst tarafın gördüğü her
+Yalnızca ekleme yapılabilen bir günlük vardır. Kayıtları sıralıdır ve her dürüst taraf
+aynı dizinin bir önekini okur. Bir dürüst tarafın gördüğü her
 kayıt, en geç $\Delta$ süre içinde bütün dürüst taraflarca görülür ve hiçbir kayıt
 silinemez (tutarlılık). Uygulamada çoğaltılmış, Bizans hatasına dayanıklı bir
 defter ya da bir blokzincir.
@@ -1161,8 +1166,8 @@ Burada \emph{epok $x$ için bir kayıt}, bu zincirin epok $x$ için bir onay kay
 yazarı olarak $A$ ile $B$'den birini, karşı taraf olarak ötekini adlandırır. Başka
 zincirlerin, örneğin Önerme~\ref{prop:reprov} içindeki şerit zincirlerinin kayıtları
 sayılmaz. Bu üç sonuçtaki günlük üzerine her koşul, günlüğün $P$'nin okuduğu hâline göre
-değerlendirilir: Varsayım~\ref{as:log} gereği bir kayıt $P$'ye, başka bir taraf onu
-gördükten en çok $\Delta$ sonra ulaşabilir.
+değerlendirilir: Varsayım~\ref{as:log} gereği bir kayıt $P$'ye, başka bir dürüst taraf
+onu gördükten en çok $\Delta$ sonra ulaşabilir.
 Karşı tarafın değerinin denetimi bir \emph{karşılaştırmadır}. Bir taraf bir epokta en
 çok bir karşılaştırma yapar: oturum için karşı tarafı adına yazılmış ilk kaydı kullanır
 ve o oturum için sonraki kayıtlar kararını değiştirmez. $P$, epok $x$'te günlükteki bir
@@ -2389,7 +2394,8 @@ günlüğü en geç $\Delta_c$ aralıklarla okur ve kendi adına yazılmış her
 içinde olan kayıtlarla karşılaştırır; ilk iddia budur. Saldırganın $B$ ile tamamladığı bir
 oturumda dürüst $B$, karşı tarafı $A$ olarak kaydeden bir kayıt yazar ve $B$ ancak günlük
 o oturum için $A$ adına, $B$'nin hesapladığı değeri taşıyan bir kayıt da içeriyorsa
-kesinleştirir. Böyle ilk kaydı $A$ yazmamışsa ilk iddia uygulanır. $A$ onu ancak o epok
+kesinleştirir. Böyle ilk kaydı $A$ yazmamışsa ilk iddia uygulanır; kaydı görmüş olan
+dürüst taraf, karşılaştırmasını yaptığı anda $B$'dir. $A$ onu ancak o epok
 için $B$'nin oturumunun kimliğini taşıyan bir kayıt yazmışsa yazmıştır. O kimlik $B$'nin
 rastlantısal sayısının, öteki sayının ve epokun özetidir. $A$ bir kimliği yalnızca kendi
 bir değişimi için, o değişimin sayılarından hesaplar ve varsayım gereği o epoktaki hiçbir
@@ -2437,8 +2443,9 @@ $B$ de epoku kaybeder. Saldırgan $A$ adına başka oturumlar da tamamlayabilir;
 $B$'nin sayacını yeniden ilerletir.
 \end{proposition}
 \begin{proof}
-Sayaç kısmı tanımdandır: günlüğü okuyan bir taraf, sıradaki epoku için, günlükte o
-epokun bir kaydı bulundukça, kayıp epok adımını yineleyerek atar. $B$'nin durumu oturumun taze malzemesiyle
+Sayaç kısmı tanımdandır: günlüğü okuyan ve sıradaki epokunun hiçbir değişimini
+yürütmeyen bir taraf, o epok için, günlükte epokun bir kaydı bulundukça, kayıp epok
+adımını yineleyerek atar. $B$'nin durumu oturumun taze malzemesiyle
 güncellenmiştir; bu
 malzeme $B$'nin payları ile saldırganın, $B$'nin paylarını aldıktan sonra gönderdiği
 payların XOR'udur; $A$ ise kayıp epok adımını atmıştır. Kayıp bir epokta $F=0$ alınarak
@@ -2925,7 +2932,8 @@ günlükte kaydı olan bir epok hiçbir zaman yinelenmez.} Bir tarafın kendi ad
 bir kayıt ayrıca bir \textsc{Alarm} üretir; taraf bunun üzerine iptal oyu verir. Her
 taraf kendi karşılaştırmasından ve kendi adına yazılmış kayıtlardan karar verir; iki
 karar ayrışabilir
-(Önerme~\ref{prop:confirm}(c)).
+(Önerme~\ref{prop:confirm}(c)). Bu paragraftaki günlük üzerine her koşul, günlüğün
+tarafın okuduğu hâline göre değerlendirilir (Tanım~\ref{def:agreed}).
 
 \paragraph{Senaryo sınamaları.} \status{Sınandı} Referans uygulama
 (\texttt{fluid\_proto.py}). Yol
