@@ -1,4 +1,4 @@
-# Reference protocol (v0.6.2)
+# Reference protocol (v0.6.3)
 
 This is research code and is not for production use (it is not constant time and has no side-channel protection).
 
@@ -22,15 +22,19 @@ zero fresh material), the counters advance, and `run_epoch` raises `Abort` with 
 that names the parties for which the epoch is lost. The exception has an attribute
 `keys` with the key of each party that committed and `None` for a party that lost the
 epoch. `read_log` lets a party that did not take part in an exchange take the lost-epoch
-step when the log holds a record for its next epoch in the name of A or of B, and
-returns an alarm for every record in its own name that it did not write. A party keeps
+step when the log holds a record for its next epoch in the name of A or of B. It
+reports every record in the log in the name of the party that the party did not write,
+whatever its epoch, and each of them once; `check_fork` lists them all, or those up to an
+epoch that the caller gives. A party keeps
 the records that it wrote (epoch, session identifier, value); a record in its name that
 is not one of them is a record that it did not write, also when it repeats a session
 identifier that the party knows. A party that finds such a record in the log for the
 epoch of an exchange does not commit that exchange, even if its comparison succeeds
-(Definition 4.6 of the paper); the other party decides from its own comparison. The session
-identifier is a hash of a nonce of each party and the epoch number; the `sid` argument of
-`run_epoch` is the nonce of the initiator, so a caller cannot choose the identifier.
+(Definition 4.6 of the paper); the other party decides from its own comparison, and the
+`Abort` names the forged record, next to a mismatch if there is one. The session
+identifier is a hash of a nonce of each party (128 bits each) and the epoch number; the
+`sid` argument of `run_epoch` is the nonce of the initiator, so a caller cannot choose the
+identifier.
 
 | File | Contents |
 |---|---|

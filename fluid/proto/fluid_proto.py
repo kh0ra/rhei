@@ -1,5 +1,5 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.6.2)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.6.3)
 
 RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
 Numbers of definitions, constructions and results refer to the paper of the same version
@@ -247,6 +247,7 @@ class PartyState:
     R: list                                   # R[1..c], R[0] is unused
     epoch: int = 0
     records: set = field(default_factory=set)
+    reported: set = field(default_factory=set)
     signer: object = None                     # hashsig.Signer (optional)
 
     def compute(self, F: bytes):
@@ -297,8 +298,9 @@ def split_key(K, newR, epoch):
 class Abort(Exception):
     pass
 
-def unwritten_records(log, name, records, epoch):
-    return [e for e in log.at(epoch) if e[1] == name and (e[0], e[2], e[3]) not in records]
+def unwritten_records(log, name, records, epoch=None):
+    entries = log.entries if epoch is None else log.at(epoch)
+    return [e for e in entries if e[1] == name and (e[0], e[2], e[3]) not in records]
 
 def settle(A, B, side_A, side_B, x, log=None):
     (conf_A, nR_A, K_A), (conf_B, nR_B, K_B) = side_A, side_B
@@ -313,9 +315,10 @@ def settle(A, B, side_A, side_B, x, log=None):
             party.lose()
     if not all(kept.values()):
         lost = " and ".join(name for name in kept if not kept[name])
-        cause = ("confirmation value mismatch" if not all(matched.values())
-                 else "record in the name of a party that the party did not write")
-        error = Abort(f"{cause} (epoch {x}): epoch lost for {lost}, counters advanced to {x}")
+        causes = [text for applies, text in (
+            (not all(matched.values()), "confirmation value mismatch"),
+            (any(forged.values()), "record in the name of a party that the party did not write")) if applies]
+        error = Abort(f"{' and '.join(causes)} (epoch {x}): epoch lost for {lost}, counters advanced to {x}")
         error.keys = {A.name: K_A if kept[A.name] else None, B.name: K_B if kept[B.name] else None}
         raise error
 
@@ -336,7 +339,7 @@ def run_epoch(A: PartyState, B: PartyState, paths, hubs, adv, log,
     if A.epoch != B.epoch:
         raise Abort(f"epoch mismatch A={A.epoch} B={B.epoch} (fork)")
     x, width = A.epoch + 1, (A.c + 1) * ELL
-    sid = h("sid", sid or secrets.token_hex(8), secrets.token_hex(8), x).hex()
+    sid = h("sid", sid or secrets.token_hex(16), secrets.token_hex(16), x).hex()
     m = len(hubs)
 
     # 1) path shares in both directions (Construction 5.1), with the hub MAC extension (Construction 5.4)
@@ -420,18 +423,17 @@ def relay_verdict(hub_idx, slice_index, epoch, sid, sender_root, hub_root, ct_in
     committed = h("pad-difference", hub_idx, "AB", slice_index, xor(ct_in, out)) == pledges[slice_index]
     return "innocent" if committed else "guilty"
 
-def check_fork(log: Log, party: str, my_records: set, upto: int):
+def check_fork(log: Log, party: str, my_records: set, upto=None):
     """The party looks for records in its own name that it did not write."""
     return [f"epoch {e[0]}: record in my name that I did not write (session {e[2]})"
-            for ep in range(1, upto + 1) for e in unwritten_records(log, party, my_records, ep)]
+            for e in unwritten_records(log, party, my_records) if upto is None or e[0] <= upto]
 
 def read_log(party: PartyState, log: Log, parties=("A", "B")):
-    alarms = []
     while any(e[1] in parties for e in log.at(party.epoch + 1)):
-        alarms += [f"epoch {e[0]}: record in my name that I did not write (session {e[2]})"
-                   for e in unwritten_records(log, party.name, party.records, party.epoch + 1)]
         party.lose()
-    return alarms
+    fresh = [e for e in unwritten_records(log, party.name, party.records) if e not in party.reported]
+    party.reported.update(fresh)
+    return [f"epoch {e[0]}: record in my name that I did not write (session {e[2]})" for e in fresh]
 
 
 # ------------------------------------------------------------------ threshold variant (Corollary 9.3)

@@ -279,10 +279,15 @@ def t_foreign_record():
     A, B, paths, hubs, adv, log, _ = setup()
     run_epoch(A, B, paths, hubs, adv, log)
     old_session = log.at(1)[0][2]
+    log.post(1, "A", old_session, bytes(G))
+    log.post(5, "A", "a later session of the adversary", bytes(G))
+    early = read_log(A, log)
+    assert len(early) == 2 and not read_log(A, log) and not read_log(B, log) and A.epoch == B.epoch == 1
     log.post(2, "A", old_session, bytes(G))
     reused = read_log(A, log)
-    assert reused and not read_log(B, log) and A.epoch == B.epoch == 2
-    assert check_fork(log, "A", A.records, 2) and not check_fork(log, "B", B.records, 2)
+    assert len(reused) == 1 and not read_log(B, log) and A.epoch == B.epoch == 2
+    assert len(check_fork(log, "A", A.records, 2)) == 2 and len(check_fork(log, "A", A.records)) == 3
+    assert not check_fork(log, "B", B.records)
     log.post(3, "Z", "a session of others", b"")
     assert not read_log(A, log) and not read_log(B, log) and A.epoch == B.epoch == 2
     log.post(3, "A", "a session of the adversary", bytes(G))
@@ -291,12 +296,18 @@ def t_foreign_record():
         raise AssertionError("expected a lost epoch")
     except Abort as error:
         beside, keys = str(error), error.keys
-    assert "epoch lost for A," in beside and "did not write" in beside
+    assert "epoch lost for A," in beside and "did not write" in beside and "mismatch" not in beside
     assert keys["A"] is None and isinstance(keys["B"], bytes) and A.epoch == B.epoch == 3
-    return (f"a record in the name of A that repeats a session identifier of A in a later epoch raises the "
-            f"alarm ({reused[0]}) and the epoch is lost for both; a record in the name of a third party makes "
-            f"no epoch lost; with a record in its name that it did not write already in the log, A does not "
-            f"commit an exchange whose comparison succeeds, while B commits: {beside}")
+    log.post(4, "A", "one more session of the adversary", bytes(G))
+    both = _expect_abort(lambda: run_epoch(A, B, paths, hubs, adv, log))
+    assert "epoch lost for A and B" in both and "mismatch" in both and "did not write" in both
+    return (f"a record in the name of A is reported once, whatever its epoch: one for a committed epoch "
+            f"with another value and one for a later epoch ({early[0]}; {early[1]}), and no epoch is lost "
+            f"for them; a record that repeats a session identifier of A in the next epoch raises the alarm "
+            f"and the epoch is lost for both; a record in the name of a third party makes no epoch lost; "
+            f"with a record in its name that it did not write already in the log, A does not commit an "
+            f"exchange whose comparison succeeds, while B commits ({beside}); when the values differ as "
+            f"well, the report names both causes")
 
 def t_window_recovery():
     """c=2: after a compromise, secrecy returns from the first epoch that does not leak."""
