@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+import re
+import sys
+
+lemma = sys.argv[1] if len(sys.argv) > 1 else ""
+goals = []
+for line in sys.stdin.read().splitlines():
+    m = re.match(r"^(\d+): ?(.*)$", line)
+    if m:
+        goals.append((int(m.group(1)), m.group(2).strip()))
+
+DEFAULT_ORDER = ("sk_secret", "hubsk_secret", "ek_secret", "origin_m1", "origin_m2")
+EARLY_SPLIT = ("secret_epoch_key",)
+if lemma.startswith("exec_") or lemma in DEFAULT_ORDER:
+    sys.exit(0)
+
+STATE = re.compile(r"^(St[AB]|WaitB|Pend[AB])\(")
+SETUP = re.compile(r"^!(Sk|HubSk|PadA|PadB|Succ)\(")
+REVEAL = re.compile(r"^(RevSig|RevHub|RevPath|Compromise)\(")
+PARALLEL = chr(0x2225)
+EXISTS = chr(0x2203)
+
+
+def is_action(g):
+    return " @ #" in g and not g.startswith("!KU(")
+
+
+def is_chain(g):
+    return g.startswith("!KD(") or "~~>" in g
+
+
+def pending_rank(g):
+    return 10 if re.search(r"#vr(\.\d+)?$", g) else 1
+
+
+def rank_link(g):
+    if is_action(g):
+        return 0
+    if STATE.match(g):
+        return 1
+    if SETUP.match(g):
+        return 2
+    if g.startswith("splitEqs"):
+        return 3
+    return 5
+
+
+def rank_agree(g):
+    if is_chain(g):
+        return 0
+    if PARALLEL in g:
+        return 1
+    if REVEAL.match(g):
+        return 11
+    if is_action(g):
+        return 0
+    if re.match(r"^Pend[AB]\(", g):
+        return pending_rank(g)
+    if g.startswith("splitEqs"):
+        return 2
+    if SETUP.match(g):
+        return 3
+    if g.startswith("!KU( ~"):
+        return 4
+    if g.startswith("!KU( (") or re.match(r"^!KU\( [sab][01]\(", g):
+        return 5
+    if g.startswith("!KU( sign("):
+        return 8
+    if g.startswith("!KU("):
+        return 7
+    if re.match(r"^(St[AB]|WaitB)\(", g):
+        return 10
+    return 6
+
+
+def rank_main(g):
+    early = lemma in EARLY_SPLIT
+    if is_chain(g):
+        return 3.5 if early else 0
+    if PARALLEL in g:
+        return 1 if early or EXISTS in g else 8.5
+    if REVEAL.match(g):
+        return 11
+    if is_action(g):
+        return 0
+    if re.match(r"^Pend[AB]\(", g):
+        return pending_rank(g)
+    if g.startswith("splitEqs"):
+        return 2
+    if SETUP.match(g):
+        return 3
+    if g.startswith("!KU( ~"):
+        return 4
+    if g.startswith("!KU("):
+        term = g.rsplit(" @ #", 1)[0]
+        if term.startswith("!KU( sign("):
+            return 7 if "~" in term.rsplit(",", 1)[0] else 9
+        if "~" not in term:
+            return 9
+        if term.startswith("!KU( (") or re.match(r"^!KU\( [sab][01]\(", term):
+            return 6
+        return 5
+    if re.match(r"^(St[AB]|WaitB)\(", g):
+        return 10
+    return 8
+
+
+if lemma.startswith("link_"):
+    rank = rank_link
+elif lemma.startswith("agree_"):
+    rank = rank_agree
+else:
+    rank = rank_main
+for idx, _ in sorted(goals, key=lambda t: (rank(t[1]), t[0])):
+    print(idx)

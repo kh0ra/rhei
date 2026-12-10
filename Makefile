@@ -2,7 +2,9 @@ PYTHON ?= python3
 VENV_PYTHON ?= .venv/bin/python
 KYBER_PYTHON ?= python3
 
-.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-scythe check-oqs check-lean check-interop check-rust check-dualring check-eprint
+.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-scythe check-oqs check-lean check-interop check-rust check-dualring check-eprint check-tamarin
+
+TAMARIN_LEMMAS = exec_two_epochs agree_B_with_A agree_A_with_B sk_secret hubsk_secret ek_secret pad_a_secret pad_b_secret origin_m1 origin_m2 hub_share_secret path_share_secret link_first link_commit link_lost
 
 check: check-fluid check-fluid-real check-rhei check-scythe check-dualring check-eprint check-oqs check-lean
 
@@ -57,3 +59,6 @@ check-rust:
 	cd rust/rhei-kem && ../../$(VENV_PYTHON) tools/vectors.py check target/interop/rust_vectors.json
 	cd rust/rhei-kem && ../../$(VENV_PYTHON) tools/vectors.py check tests/vectors/python_vectors.json
 	cd rust/rhei-kem && ../../$(VENV_PYTHON) tools/vectors.py check tests/vectors/python_weighted_vectors.json
+
+check-tamarin:
+	cd fluid/formal && ./run.sh 600 "" $(TAMARIN_LEMMAS) | awk '{print} /: verified/{n++} END{print "TAMARIN: " n+0 " of 15 lemmas verified"; exit (n==15)?0:1}'

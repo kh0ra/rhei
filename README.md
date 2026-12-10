@@ -61,10 +61,12 @@ the same liboqs.
 | `make check` | the virtual environment, Lean | Everything above, the Fluid scenarios and the Rhei tests with real components, the official vectors of the liboqs components, the component sizes, and the Lean files. |
 | `make check-interop KYBER_PYTHON=/path/to/python` | a Python with kyber-py | ML-KEM of this repository against kyber-py. |
 | `make check-rust` | Rust, liboqs, the virtual environment | The tests of the crate and the interoperability check with the Python reference in both directions. |
+| `make check-tamarin` | Tamarin 1.12.0, Maude | The fifteen proved lemmas of the symbolic model of Fluid (about one minute). The lemmas on key secrecy are not established and are not part of the target; see `fluid/formal/README.md`. |
 
 A target passes when `make` exits with status 0. The expected last line of each
 program is listed in the README of its directory: `fluid/proto/README.md`,
-`rhei/README.md`, `scythe/README.md`, `dualring/README.md` and `rust/rhei-kem/README.md`.
+`fluid/formal/README.md`, `rhei/README.md`, `scythe/README.md`, `dualring/README.md` and
+`rust/rhei-kem/README.md`.
 
 The workflow in `.github/workflows/checks.yml` runs `make check-pure` when it is
 started by hand.
@@ -75,6 +77,7 @@ started by hand.
 |---|---|
 | `fluid/proto/` | Reference protocol, ML-KEM (FIPS 203), hash-based signatures, scenarios |
 | `fluid/check/`, `fluid/lean/` | Vector and rank checks; Lean 4 statements of the core lemmas |
+| `fluid/formal/` | Bounded symbolic model of the protocol for the Tamarin prover, with its results and limits |
 | `rhei/rhei.py`, `rhei/test_rhei.py` | Prototype of the combiner and its tests with a 600-epoch simulation |
 | `rhei/check/` | Official vectors and exhaustive checks of the rules and of the decoders |
 | `scythe/scythe.py`, `scythe/test_scythe.py` | Model code of Scythe and its scenarios |

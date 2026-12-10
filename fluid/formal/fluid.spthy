@@ -1,0 +1,404 @@
+theory Fluid
+begin
+
+builtins: xor, signing, asymmetric-encryption, hashing
+
+functions: s0/1, a0/1, b0/1, s1/1, a1/1, b1/1, mix/2
+
+macros:
+  khat(f, fp)  = s0(f) XOR s1(fp),
+  padA(f, fp)  = a0(f) XOR a1(fp),
+  padB(f, fp)  = b0(f) XOR b1(fp),
+  state(f)     = <s1(f), a1(f), b1(f)>,
+  confA(x, f, fp) = padA(f, fp) XOR h(<'confirm', 'A', x, khat(f, fp), state(f)>),
+  confB(x, f, fp) = padB(f, fp) XOR h(<'confirm', 'B', x, khat(f, fp), state(f)>)
+
+#ifdef THREE
+rule Setup:
+    [ Fr(~skA), Fr(~skB), Fr(~skH)
+    , Fr(~pa1), Fr(~pb1), Fr(~pa2), Fr(~pb2), Fr(~pa3), Fr(~pb3) ]
+  --[ Setup(), SkOf('A', ~skA), SkOf('B', ~skB), HubSkOf(~skH)
+    , Next('1', '2'), Next('2', '3')
+    , PadsOf('1', ~pa1, ~pb1), PadsOf('2', ~pa2, ~pb2), PadsOf('3', ~pa3, ~pb3) ]->
+    [ !Sk('A', ~skA), !Sk('B', ~skB), !HubSk(~skH)
+    , Out(<pk(~skA), pk(~skB), pk(~skH)>)
+    , !PadA('1', ~pa1), !PadB('1', ~pb1), HubTok('1')
+    , !PadA('2', ~pa2), !PadB('2', ~pb2), HubTok('2')
+    , !PadA('3', ~pa3), !PadB('3', ~pb3), HubTok('3')
+    , !Succ('1', '2'), !Succ('2', '3'), !Succ('3', '4')
+    , StA('1', 'nil'), !IdleA('1', 'nil')
+    , StB('1', 'nil') ]
+#else
+rule Setup:
+    [ Fr(~skA), Fr(~skB), Fr(~skH)
+    , Fr(~pa1), Fr(~pb1), Fr(~pa2), Fr(~pb2) ]
+  --[ Setup(), SkOf('A', ~skA), SkOf('B', ~skB), HubSkOf(~skH)
+    , Next('1', '2'), Next('2', '3')
+    , PadsOf('1', ~pa1, ~pb1), PadsOf('2', ~pa2, ~pb2) ]->
+    [ !Sk('A', ~skA), !Sk('B', ~skB), !HubSk(~skH)
+    , Out(<pk(~skA), pk(~skB), pk(~skH)>)
+    , !PadA('1', ~pa1), !PadB('1', ~pb1), HubTok('1')
+    , !PadA('2', ~pa2), !PadB('2', ~pb2), HubTok('2')
+    , !Succ('1', '2'), !Succ('2', '3')
+    , StA('1', 'nil'), !IdleA('1', 'nil')
+    , StB('1', 'nil') ]
+#endif
+
+restriction setup_once:
+  "All #i #j. Setup() @ #i & Setup() @ #j ==> #i = #j"
+
+restriction once_start:
+  "All x k1 k2 #i #j. StartB(x, k1) @ #i & StartB(x, k2) @ #j ==> #i = #j"
+
+restriction once_send:
+  "All x k1 p1 u1 e1 k2 p2 u2 e2 #i #j.
+       SendA(x, k1, p1, u1, e1) @ #i & SendA(x, k2, p2, u2, e2) @ #j ==> #i = #j"
+
+restriction once_recv:
+  "All x p1 u1 e1 k1 p2 u2 e2 k2 #i #j.
+       RecvB(x, p1, u1, e1, k1) @ #i & RecvB(x, p2, u2, e2, k2) @ #j ==> #i = #j"
+
+rule B_start:
+  let m1 = <'M1', x, pk(~ek)>
+  in
+    [ StB(x, fp), !Sk('B', skB), Fr(~ek) ]
+  --[ StartB(x, pk(~ek)), EphOf(x, ~ek) ]->
+    [ WaitB(x, fp, ~ek), !Eph(x, ~ek)
+    , Out(<m1, sign(m1, skB)>) ]
+
+#ifdef XORSHARES
+rule A_send:
+  let m1  = <'M1', x, pkE>
+      f   = ~p XOR ~u
+      m2  = <'M2', x, aenc(<~p, ~e>, pkE)>
+      m3i = <'M3in', x, <~u, h(<'tag', ~e, x, ~u>)> XOR ~pa>
+      m4  = <'M4', x, 'A', confA(x, f, fp)>
+  in
+    [ StA(x, fp), !Sk('A', skA), !Sk('B', skB), !PadA(x, ~pa)
+    , In(sign(m1, skB))
+    , Fr(~p), Fr(~u), Fr(~e) ]
+  --[ SendA(x, pkE, ~p, ~u, ~e), Publish('A', x, khat(f, fp), f, ~p, ~u) ]->
+    [ PendA(x, ~p, ~u, f, fp, khat(f, fp), confB(x, f, fp))
+    , !PendingA(x, f, khat(f, fp), padA(f, fp), padB(f, fp))
+    , Out(<m2, sign(m2, skA)>)
+    , Out(<m3i, sign(m3i, skA)>)
+    , Out(<m4, sign(m4, skA)>) ]
+#else
+rule A_send:
+  let m1  = <'M1', x, pkE>
+      f   = mix(~p, ~u)
+      m2  = <'M2', x, aenc(<~p, ~e>, pkE)>
+      m3i = <'M3in', x, <~u, h(<'tag', ~e, x, ~u>)> XOR ~pa>
+      m4  = <'M4', x, 'A', confA(x, f, fp)>
+  in
+    [ StA(x, fp), !Sk('A', skA), !Sk('B', skB), !PadA(x, ~pa)
+    , In(sign(m1, skB))
+    , Fr(~p), Fr(~u), Fr(~e) ]
+  --[ SendA(x, pkE, ~p, ~u, ~e), Publish('A', x, khat(f, fp), f, ~p, ~u) ]->
+    [ PendA(x, ~p, ~u, f, fp, khat(f, fp), confB(x, f, fp))
+    , !PendingA(x, f, khat(f, fp), padA(f, fp), padB(f, fp))
+    , Out(<m2, sign(m2, skA)>)
+    , Out(<m3i, sign(m3i, skA)>)
+    , Out(<m4, sign(m4, skA)>) ]
+#endif
+
+rule Hub_relay:
+  let m3i = <'M3in', x, c>
+      m3o = <'M3out', x, c XOR ~pa XOR ~pb>
+  in
+    [ HubTok(x), !PadA(x, ~pa), !PadB(x, ~pb), !Sk('A', skA), !HubSk(skH)
+    , In(sign(m3i, skA)) ]
+  --[ Relay(x, c) ]->
+    [ Out(<~pa XOR ~pb, sign(m3o, skH)>) ]
+
+rule B_unmask:
+    [ !PadB(x, ~pb), !HubSk(skH), In(sign(<'M3out', x, c>, skH)) ]
+  -->
+    [ Unmasked(x, c XOR ~pb) ]
+
+#ifdef XORSHARES
+rule B_recv:
+  let f  = ~p XOR ~u
+      m2 = <'M2', x, aenc(<~p, e>, pk(~ek))>
+      m4 = <'M4', x, 'B', confB(x, f, fp)>
+  in
+    [ WaitB(x, fp, ~ek), !Sk('A', skA), !Sk('B', skB)
+    , In(sign(m2, skA)), Unmasked(x, <~u, h(<'tag', e, x, ~u>)>) ]
+  --[ RecvB(x, ~p, ~u, e, pk(~ek)), Publish('B', x, khat(f, fp), f, ~p, ~u) ]->
+    [ PendB(x, ~p, ~u, f, fp, khat(f, fp), confA(x, f, fp))
+    , Out(<m4, sign(m4, skB)>) ]
+#else
+rule B_recv:
+  let f  = mix(p, u)
+      m2 = <'M2', x, aenc(<p, e>, pk(~ek))>
+      m4 = <'M4', x, 'B', confB(x, f, fp)>
+  in
+    [ WaitB(x, fp, ~ek), !Sk('A', skA), !Sk('B', skB)
+    , In(sign(m2, skA)), Unmasked(x, <u, h(<'tag', e, x, u>)>) ]
+  --[ RecvB(x, p, u, e, pk(~ek)), Publish('B', x, khat(f, fp), f, p, u) ]->
+    [ PendB(x, p, u, f, fp, khat(f, fp), confA(x, f, fp))
+    , Out(<m4, sign(m4, skB)>) ]
+#endif
+
+rule A_commit:
+    [ PendA(x, ps, us, f, fp, k, cB), !Sk('B', skB), !Succ(x, y)
+    , In(sign(<'M4', x, 'B', cB>, skB)) ]
+  --[ Commit('A', x, k, f, fp, ps, us) ]->
+    [ StA(y, f), !IdleA(y, f) ]
+
+rule B_commit:
+    [ PendB(x, ps, us, f, fp, k, cA), !Sk('A', skA), !Succ(x, y)
+    , In(sign(<'M4', x, 'A', cA>, skA)) ]
+  --[ Commit('B', x, k, f, fp, ps, us) ]->
+    [ StB(y, f) ]
+
+rule A_lost:
+    [ PendA(x, ps, us, f, fp, k, cB), !Succ(x, y) ]
+  --[ Lost('A', x) ]->
+    [ StA(y, 'nil'), !IdleA(y, 'nil') ]
+
+rule B_lost:
+    [ PendB(x, ps, us, f, fp, k, cA), !Succ(x, y) ]
+  --[ Lost('B', x) ]->
+    [ StB(y, 'nil') ]
+
+rule A_lost_idle:
+    [ StA(x, fp), !Succ(x, y), !Sk(Q, skQ)
+    , In(sign(<'M4', x, Q, c>, skQ)) ]
+  --[ Lost('A', x) ]->
+    [ StA(y, 'nil'), !IdleA(y, 'nil') ]
+
+rule B_lost_wait:
+    [ WaitB(x, fp, ~ek), !Succ(x, y), !Sk(Q, skQ)
+    , In(sign(<'M4', x, Q, c>, skQ)) ]
+  --[ Lost('B', x) ]->
+    [ StB(y, 'nil') ]
+
+rule Reveal_path:
+    [ !Eph(x, ~ek) ] --[ RevPath(x) ]-> [ Out(~ek) ]
+
+rule Reveal_hub:
+    [ !PadA(x, ~pa), !PadB(x, ~pb), !HubSk(skH) ]
+  --[ RevHub(x) ]->
+    [ Out(<~pa, ~pb, skH>) ]
+
+rule Reveal_sig:
+    [ !Sk(Q, sk) ] --[ RevSig(Q) ]-> [ Out(sk) ]
+
+rule Compromise_idle:
+    [ !IdleA(x, fp), !Sk('A', sk) ]
+  --[ Compromise(x), RevSig('A') ]->
+    [ Out(<s1(fp), a1(fp), b1(fp), sk>) ]
+
+rule Compromise_pending:
+    [ !PendingA(x, f, k, gA, gB), !Sk('A', sk) ]
+  --[ Compromise(x), RevSig('A') ]->
+    [ Out(<s0(f), a0(f), b0(f), s1(f), a1(f), b1(f)>)
+    , Out(<k, gA, gB, sk>) ]
+
+lemma sk_secret [reuse]:
+  "All Q sk #i #j. SkOf(Q, sk) @ #i & KU(sk) @ #j ==> Ex #r. RevSig(Q) @ #r & #r < #j"
+
+lemma hubsk_secret [reuse]:
+  "All sk #i #j. HubSkOf(sk) @ #i & KU(sk) @ #j ==> Ex x #r. RevHub(x) @ #r & #r < #j"
+
+lemma ek_secret [reuse]:
+  "All x ek #i #j. EphOf(x, ek) @ #i & KU(ek) @ #j ==> Ex #r. RevPath(x) @ #r & #r < #j"
+
+lemma pad_a_secret [reuse]:
+  "All x pa pb #i #j. PadsOf(x, pa, pb) @ #i & KU(pa) @ #j ==> Ex #r. RevHub(x) @ #r & #r < #j"
+
+lemma pad_b_secret [reuse]:
+  "All x pa pb #i #j. PadsOf(x, pa, pb) @ #i & KU(pb) @ #j ==> Ex #r. RevHub(x) @ #r & #r < #j"
+
+lemma origin_m1:
+  "All x pkE p u e #i.
+       SendA(x, pkE, p, u, e) @ #i
+   ==> (Ex #j. StartB(x, pkE) @ #j & #j < #i)
+     | (Ex #r. RevSig('B') @ #r & #r < #i)"
+
+lemma origin_m2:
+  "All x p u e pkB #i.
+       RecvB(x, p, u, e, pkB) @ #i
+   ==> (Ex u2 #j. SendA(x, pkB, p, u2, e) @ #j & #j < #i)
+     | (Ex #r. RevSig('A') @ #r & #r < #i)"
+
+lemma hub_share_secret [reuse]:
+  "All x pkE p u e #i #j.
+       SendA(x, pkE, p, u, e) @ #i & KU(u) @ #j
+   ==> Ex #r. RevHub(x) @ #r & #r < #j"
+
+lemma path_share_secret [reuse]:
+  "All x pkE p u e #i #j.
+       SendA(x, pkE, p, u, e) @ #i & KU(p) @ #j
+   ==> (Ex #r. RevPath(x) @ #r & #r < #j)
+     | (Ex #r. RevSig('B') @ #r & #r < #i)"
+
+lemma link_first [reuse]:
+  "All Q k f fp ps us #i. Commit(Q, '1', k, f, fp, ps, us) @ #i ==> fp = 'nil'"
+
+lemma link_commit [reuse]:
+  "All Q x y k1 f1 fp1 ps1 us1 k2 f2 fp2 ps2 us2 #i #j #s.
+       Commit(Q, x, k1, f1, fp1, ps1, us1) @ #i
+     & Commit(Q, y, k2, f2, fp2, ps2, us2) @ #j
+     & Next(x, y) @ #s
+   ==> fp2 = f1"
+
+lemma link_lost [reuse]:
+  "All Q x y k f fp ps us #i #j #s.
+       Lost(Q, x) @ #i & Commit(Q, y, k, f, fp, ps, us) @ #j & Next(x, y) @ #s
+   ==> fp = 'nil'"
+
+lemma exec_two_epochs:
+  exists-trace
+  "Ex k1 f1 fp1 ps1 us1 k2 f2 fp2 ps2 us2 #a1 #b1 #a2 #b2.
+       Commit('A', '1', k1, f1, fp1, ps1, us1) @ #a1
+     & Commit('B', '1', k1, f1, fp1, ps1, us1) @ #b1
+     & Commit('A', '2', k2, f2, fp2, ps2, us2) @ #a2
+     & Commit('B', '2', k2, f2, fp2, ps2, us2) @ #b2
+     & not (Ex Q #r. RevSig(Q) @ #r)
+     & not (Ex x #r. RevPath(x) @ #r)
+     & not (Ex x #r. RevHub(x) @ #r)
+     & not (Ex Q x #r. Lost(Q, x) @ #r)"
+
+lemma agree_B_with_A [reuse]:
+  "All x k f fp ps us #i.
+       Commit('B', x, k, f, fp, ps, us) @ #i
+   ==> (Ex #j. Publish('A', x, k, f, ps, us) @ #j & #j < #i)
+     | (Ex #s. RevSig('A') @ #s & #s < #i)"
+
+lemma agree_A_with_B:
+  "All x k f fp ps us #i.
+       Commit('A', x, k, f, fp, ps, us) @ #i
+   ==> (Ex ps2 us2 #j. Publish('B', x, k, f, ps2, us2) @ #j & #j < #i)
+     | (Ex #s. RevSig('B') @ #s & #s < #i)"
+
+lemma secret_A_key:
+  "All x k f ps us #i #j.
+       Publish('A', x, k, f, ps, us) @ #i & KU(k) @ #j
+   ==> ( (Ex #a. RevPath(x) @ #a) & (Ex #a. RevHub(x) @ #a) )
+     | (Ex #a. Compromise(x) @ #a)
+     | (Ex #a. RevSig('B') @ #a & #a < #i)"
+
+lemma secret_A_state:
+  "All x y k f ps us #i #j #s.
+       Publish('A', x, k, f, ps, us) @ #i & KU(s1(f)) @ #j & Next(x, y) @ #s
+   ==> ( (Ex #a. RevPath(x) @ #a) & (Ex #a. RevHub(x) @ #a) )
+     | (Ex #a. Compromise(x) @ #a)
+     | (Ex #a. Compromise(y) @ #a)
+     | (Ex #a. RevSig('B') @ #a & #a < #i)"
+
+#ifdef XORSHARES
+lemma sanity_share_order:
+  "All x k f fp ps us #i.
+       Commit('A', x, k, f, fp, ps, us) @ #i
+   ==> (Ex #j. Publish('B', x, k, f, ps, us) @ #j & #j < #i)
+     | (Ex #s. RevSig('B') @ #s & #s < #i)"
+#endif
+
+lemma secret_epoch_key:
+  "All Q x k f fp ps us #i.
+       Commit(Q, x, k, f, fp, ps, us) @ #i
+   ==> not (Ex #j. K(k) @ #j)
+     | ( (Ex #a. RevPath(x) @ #a) & (Ex #a. RevHub(x) @ #a) )
+     | (Ex #a. Compromise(x) @ #a)
+     | (Ex T #a. RevSig(T) @ #a & #a < #i)"
+
+lemma chain_secret:
+  "All Q k1 f1 fp1 ps1 us1 k2 f2 fp2 ps2 us2 #i #j.
+       Commit(Q, '1', k1, f1, fp1, ps1, us1) @ #i
+     & Commit(Q, '2', k2, f2, fp2, ps2, us2) @ #j
+   ==> not (Ex #z. K(k2) @ #z)
+     | ( (Ex #a. RevPath('1') @ #a) & (Ex #a. RevHub('1') @ #a) )
+     | (Ex T #a. RevSig(T) @ #a & #a < #i)
+     | (Ex #a. Compromise('1') @ #a)
+     | (Ex #a. Compromise('2') @ #a)"
+
+lemma sanity_all_channels:
+  "All Q k1 f1 fp1 ps1 us1 k2 f2 fp2 ps2 us2 #i #j.
+       Commit(Q, '1', k1, f1, fp1, ps1, us1) @ #i
+     & Commit(Q, '2', k2, f2, fp2, ps2, us2) @ #j
+   ==> not (Ex #z. K(k2) @ #z)
+     | (Ex T #a. RevSig(T) @ #a)"
+
+lemma sanity_endpoint:
+  "All Q k1 f1 fp1 ps1 us1 k2 f2 fp2 ps2 us2 #i #j.
+       Commit(Q, '1', k1, f1, fp1, ps1, us1) @ #i
+     & Commit(Q, '2', k2, f2, fp2, ps2, us2) @ #j
+   ==> not (Ex #z. K(k2) @ #z)
+     | (Ex #a. RevPath('1') @ #a)
+     | (Ex #a. RevHub('1') @ #a)
+     | (Ex #a. Compromise('2') @ #a)"
+
+lemma two_values_need_leak:
+  "All x kA fA pA uA kB fB pB uB #i #j.
+       Publish('A', x, kA, fA, pA, uA) @ #i & Publish('B', x, kB, fB, pB, uB) @ #j
+   ==> (fA = fB)
+     | (Ex #r. RevSig('A') @ #r & #r < #j)
+     | ( (Ex #r. RevPath(x) @ #r & #r < #j) & (Ex #r. RevHub(x) @ #r & #r < #j) )"
+
+#ifdef THREE
+lemma lost_then_secret:
+  "All k f fp ps us #i #j #l1 #l2.
+       Commit('A', '3', k, f, fp, ps, us) @ #i & Commit('B', '3', k, f, fp, ps, us) @ #j
+     & Lost('A', '2') @ #l1 & Lost('B', '2') @ #l2
+   ==> not (Ex #z. K(k) @ #z)
+     | ( (Ex #a. RevPath('3') @ #a) & (Ex #a. RevHub('3') @ #a) )
+     | (Ex #a. Compromise('3') @ #a)
+     | (Ex #a. RevSig('A') @ #a & #a < #i)
+     | (Ex #a. RevSig('A') @ #a & #a < #j)"
+
+lemma exec_lost_impersonation:
+  exists-trace
+  "Ex pkE p u e k f fp ps us #r #s #l1 #l2 #a #b.
+       RevSig('B') @ #r & SendA('2', pkE, p, u, e) @ #s & #r < #s
+     & not (Ex #t. StartB('2', pkE) @ #t)
+     & Lost('A', '2') @ #l1 & Lost('B', '2') @ #l2
+     & Commit('A', '3', k, f, fp, ps, us) @ #a & Commit('B', '3', k, f, fp, ps, us) @ #b
+     & not (Ex x #t. RevPath(x) @ #t)
+     & not (Ex x #t. RevHub(x) @ #t)
+     & not (Ex #t. RevSig('A') @ #t)"
+
+lemma exec_lost_two_values:
+  exists-trace
+  "Ex kA fA pA uA kB fB pB uB k f fp ps us #i #j #l1 #l2 #a #b.
+       Publish('A', '2', kA, fA, pA, uA) @ #i & Publish('B', '2', kB, fB, pB, uB) @ #j
+     & not (fA = fB)
+     & Lost('A', '2') @ #l1 & Lost('B', '2') @ #l2
+     & Commit('A', '3', k, f, fp, ps, us) @ #a & Commit('B', '3', k, f, fp, ps, us) @ #b
+     & not (Ex T #t. RevSig(T) @ #t)
+     & not (Ex #t. RevPath('1') @ #t) & not (Ex #t. RevHub('1') @ #t)
+     & not (Ex #t. RevPath('3') @ #t) & not (Ex #t. RevHub('3') @ #t)"
+#endif
+
+lemma exec_attack_all_channels:
+  exists-trace
+  "Ex k1 f1 fp1 ps1 us1 k2 f2 fp2 ps2 us2 #i #j #z #a #b #c #d.
+       Commit('A', '1', k1, f1, fp1, ps1, us1) @ #i
+     & Commit('A', '2', k2, f2, fp2, ps2, us2) @ #j
+     & K(k2) @ #z
+     & RevPath('1') @ #a & RevHub('1') @ #b & RevPath('2') @ #c & RevHub('2') @ #d
+     & not (Ex T #r. RevSig(T) @ #r)"
+
+lemma exec_attack_endpoint:
+  exists-trace
+  "Ex k1 f1 fp1 ps1 us1 k2 f2 fp2 ps2 us2 #i #j #z #a #c #d.
+       Commit('A', '1', k1, f1, fp1, ps1, us1) @ #i
+     & Commit('A', '2', k2, f2, fp2, ps2, us2) @ #j
+     & K(k2) @ #z
+     & Compromise('1') @ #a & RevPath('2') @ #c & RevHub('2') @ #d
+     & not (Ex #r. RevPath('1') @ #r)
+     & not (Ex #r. RevHub('1') @ #r)
+     & not (Ex #r. Compromise('2') @ #r)"
+
+#ifdef XORSHARES
+lemma exec_share_swap:
+  exists-trace
+  "Ex x k f fp ps us #i #j.
+       Commit('A', x, k, f, fp, ps, us) @ #i
+     & Publish('B', x, k, f, us, ps) @ #j
+     & #j < #i
+     & not (Ex #r. RevSig('B') @ #r)"
+#endif
+
+end
