@@ -1,5 +1,5 @@
 """
-fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.6.4)
+fluid_proto.py: Fluid Layered Key Establishment, reference protocol (v0.6.5)
 
 RESEARCH REFERENCE, NOT PRODUCTION CODE: not constant time, no side-channel protection.
 Numbers of definitions, constructions and results refer to the paper of the same version

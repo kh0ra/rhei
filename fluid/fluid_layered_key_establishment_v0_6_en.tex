@@ -55,7 +55,7 @@
 \title{Fluid Layered Key Establishment\\[4pt]
 \large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
 \author{Baturalp Güvenç}
-\date{Version 0.6.4, 10 December 2026\\[2pt]
+\date{Version 0.6.5, 10 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use. Licensed under CC BY 4.0.}
 
 \begin{document}
@@ -102,6 +102,37 @@ listed separately in §\ref{sec:limits}.
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
 
+\subsection*{v0.6.4 $\to$ v0.6.5}
+
+A fifth review read the changes of version 0.6.4. It found
+Proposition~\ref{prop:confirm}(c), the two corollaries on the threshold and ramp variants,
+the README and the scenario table correct. Its findings are in the two statements of
+§\ref{sec:endpoint} and in one item of §\ref{sec:limits}.
+
+\paragraph{Correction 38 (three statements about forged records, stated more carefully).}
+(1)~The item of §\ref{sec:limits} on the outcome of an epoch said that with a forged
+record in the name of a party one party commits a key that the other does not hold. It
+can; it need not, because both can lose the epoch, as Proposition~\ref{prop:next} and the
+scenario table say. (2)~Proposition~\ref{prop:next} said that a record in the name of $A$
+for an epoch that $A$ has not committed makes $A$ lose that epoch. This holds for a
+record that $A$ sees before it commits: the log shows an entry to all parties within
+$\Delta$, not at once. Its second paragraph asked that the log hold no forged record at
+all, which cannot be after the impersonated session itself; the condition is for the
+following epochs. Its first paragraph did not say that the adversary can write more
+records before $A$ reads the log, and it spoke of a state also for $c=0$. (3)~The proof
+of Theorem~\ref{thm:fork} did not derive the factor $q$ of its bound and counted an event
+that is not the relevant one. The theorem is restated: if $B$ commits a session and $A$
+runs no exchange of that epoch with the nonce of $B$, then $A$ did not write the record
+that $B$ compared, unless two inputs of the hash of the session identifier collide, and
+the first claim gives the alarm. Changed: Theorem~\ref{thm:fork} and its proof, the
+session record, Proposition~\ref{prop:next} and its proof, §\ref{sec:limits}.
+
+\paragraph{Other changes.} Two descriptions in the notes of version 0.6.4 are corrected:
+the collision term of version 0.6.3 already used the length of the nonces, and
+Correction~36 also changed the README. The sentence on the simulation says that the rule
+for a forged record applies with or without a mismatch. The proof of
+Proposition~\ref{prop:next} says which of its sentences the scenarios test.
+
 \subsection*{v0.6.3 $\to$ v0.6.4}
 
 A fourth review read the changes of version 0.6.3. It confirmed the argument of
@@ -114,16 +145,18 @@ the adversary completed in the name of $A$. It read as if the adversary then sta
 The adversary holds the signing key of $A$ until the key is revoked. Besides a record
 that makes $A$ lose an epoch (Correction~34), it can write the first record in the name
 of $A$ for the session of an epoch before $A$ writes its own; $B$ then compares that
-record and loses the epoch although the pad coordinates agree. The statement now has two
+record and loses the epoch although the pad coordinates agree, unless its value is the
+one that $B$ computes. The statement now has two
 parts: what happens if the adversary stays out, and what it can do if it does not. A
 sentence on the simulation, and its copy in the README, still said that on a mismatch
 each party takes the step that its own comparison gives. The item of §\ref{sec:limits} on
 the outcome of an epoch listed two ways in which the two parties can end an epoch
 differently; a forged record is a third. Changed: Proposition~\ref{prop:next} and its
-proof, the paragraph on the scenarios, §\ref{sec:limits}.
+proof, the paragraph on the scenarios, §\ref{sec:limits} and the README of the reference
+implementation.
 
 \paragraph{Correction 37 (the collision term of the fork theorem).}
-Theorem~\ref{thm:fork} bounded by $q^2/2^{|\mathit{sid}|}$ the probability that the record
+Theorem~\ref{thm:fork} bounded by $q^2/2^{\min(|\nu|,|\mathit{sid}|)}$ the probability that the record
 of an impersonated session passes for a record of $A$. That counts collisions among
 honest sessions. The impersonator chooses its own nonce after it has seen the nonce of
 $B$, so it can search offline for a nonce that gives an identifier of $A$. This adds a
@@ -1475,7 +1508,8 @@ the smallest index. Apply the map of Step~2 with $h'$ in place of $h$, $x+s$ in 
 $e$ and $Q$ in place of $P$. The proofs of (a), (b) and (c) apply to the run up to the
 comparison, with one addition to (a): if the other party has output a key in epoch
 $x+s$, that key does not depend on $h'$, because a party that holds $h'$ at step $s$
-commits only after a matched comparison, and then the comparison of $Q$ would be matched
+commits in the auxiliary experiment only after a matched comparison, and then the
+comparison of $Q$ would be matched
 as well and not critical. So the map is a bijection of $Z$ that changes neither the view
 up to the comparison nor any random choice other than $h'$ and the pads of its hub, and
 it shifts $\Khat^{x+s}_Q$ by $\delta$. By Lemma~\ref{lem:shift}, given that view and the
@@ -2309,20 +2343,22 @@ value in the first entry of its counterpart for the same session with its own co
 signature of that party, so a record that the party did not write needs its signing key.
 The session identifier $\mathit{sid}=\mathrm{H}(\nu_A,\nu_B,x)$ derives from both
 parties' fresh nonces. Each party keeps the records that it wrote ($S_A$ for $A$) and
-reads the log at least every $\Delta_c$; a record in its name that is not in this set is
-a record that it did not write.
+reads the log at least every $\Delta_c$; a record in its name is a record that it did not
+write exactly if it is not in this set.
 \end{definition}
 
 \begin{theorem}[Detection of active use]\label{thm:fork}\status{Proved; Tested}
 Under Assumption~\ref{as:log}, if the log holds a record in $A$'s name that $A$ did not
-write, then $A$ raises an alarm within $\Delta+\Delta_c$. In particular, if the adversary
-uses a stolen state and signing key to complete a session in $A$'s name with an honest
-$B$, then $A$ raises an alarm within $\Delta+\Delta_c$, except with probability at most
-$q^2/2^{\min(|\nu|,|\mathit{sid}|)}+q\,q_{\mathrm H}/2^{|\mathit{sid}|}$ in the random oracle
-model for the hash of the session identifier, where $q$ is the number of sessions,
-$|\nu|$ the length of a nonce and $q_{\mathrm H}$ the number of hash evaluations of the
-adversary. If $A$ has not completed
-the epoch of the record, it takes the lost-epoch step for that epoch
+write, then $A$ raises an alarm within $\Delta+\Delta_c$. In particular, let the
+adversary use a stolen state and signing key to complete a session in $A$'s name with an
+honest $B$, and let $A$ run no exchange of that epoch with the nonce that $B$ drew for
+the session. Then $A$ raises an alarm within $\Delta+\Delta_c$, unless two different
+inputs of the hash of the session identifier collide; in the random oracle model this has
+probability at most $(q+q_{\mathrm H})^2/2^{|\mathit{sid}|}$, where $q$ is the number of
+exchanges of the honest parties and $q_{\mathrm H}$ the number of hash evaluations of the
+adversary. The nonce of $B$ repeats the nonce of an earlier exchange with probability at
+most $q/2^{|\nu|}$, where $|\nu|$ is the length of a nonce. If $A$ sees the record before
+it has completed the epoch of the record, it takes the lost-epoch step for that epoch
 (Definition~\ref{def:agreed}); if $A$ committed the epoch before the record appeared, the
 alarm is all that follows.
 \end{theorem}
@@ -2331,47 +2367,58 @@ By consistency a record in $A$'s name is visible to $A$ within $\Delta$, and $A$
 the log at least every $\Delta_c$ and compares every record in its name with the records
 in $S_A$; this is the first claim. In a session that the adversary completes with $B$,
 the honest $B$ writes an entry naming $A$ as counterpart, and $B$ commits only if the log
-also holds a record in $A$'s name for that session, which the adversary must write.
-Because $\mathit{sid}$ contains $B$'s fresh nonce, this record has the session identifier
-of a record in $S_A$ only if a nonce repeats, the identifiers of two honest sessions
-collide, or the adversary, which picks its own nonce after it has seen that of $B$, finds
-one that hashes to an identifier of $A$; for one session and $q_{\mathrm H}$ evaluations
-the last has probability at most $q_{\mathrm H}/2^{|\mathit{sid}|}$. Otherwise it is a
-record that $A$ did not write. If $A$ has not completed that epoch, the epoch is lost for $A$ by
+also holds a record in $A$'s name for that session with the value that $B$ computes. If
+$A$ did not write the first such record, the first claim applies. $A$ wrote it only if
+$A$ wrote a record for that epoch with the identifier of the session of $B$. That
+identifier is the hash of the nonce of $B$, the other nonce and the epoch. $A$ computes
+an identifier only for an exchange of its own, from the nonces of that exchange, and by
+hypothesis none of its exchanges of that epoch has the nonce of $B$. So the hash input of
+$A$ differs from that of $B$, and the two identifiers are equal only if two different
+inputs collide. Among the at most $q+q_{\mathrm H}$ inputs at which the oracle is
+evaluated, some two collide with probability at most
+$(q+q_{\mathrm H})^2/2^{|\mathit{sid}|}$. If $A$ sees the record before it has completed
+that epoch, the epoch is lost for $A$ by
 Definition~\ref{def:agreed}; an epoch that $A$ has committed is not undone.
 \end{proof}
 
 \begin{proposition}[Next exchange]\label{prop:next}\status{Proved; Tested}
 After such a session $B$'s epoch counter has advanced. Until $A$ has read the log, its
 next honest exchange stops on a counter mismatch. Once $A$ has read the log and taken the
-lost-epoch step, the counters agree again. The state of $B$ then holds the fresh material
-$F$ of the session and that of $A$ does not. The adversary saw the shares of $B$ before
-it sent its own, so it chose $F$.
+lost-epoch step, the counters agree again; if the adversary has written more records in
+the meantime, they agree once both parties have read the log to its end. For $c\ge1$ the
+state of $B$ then holds blocks $1,\dots,c$ of the fresh material $F$ of the session and
+that of $A$ does not. The adversary saw the shares of $B$ before it sent its own, so it
+chose $F$.
 
 Suppose first that the adversary stays out of the following epochs: the two parties hold
 the same fresh material in them, each compares the value that the other wrote, and the
-log holds no record in the name of a party that the party did not write. If blocks
+log holds no record for these epochs in the name of a party that the party did not
+write. If blocks
 $1,\dots,c$ of $F$ vanish, the two states agree at once. Otherwise, in the $r$-th epoch
 after the session, $1\le r\le c$, and as long as the epochs in between ended in the same
 way for both parties, the key blocks differ by block $r$ of $F$ and the states by its
 blocks with larger index. If the difference touches a secret part or a state, the epoch
 is lost for both unless an unmatched comparison succeeds. If it touches only pad
 coordinates of the key block, a party commits exactly if the pad coordinates of its
-counterpart agree (Proposition~\ref{prop:confirm}(c)), and after a commit by one party
-alone the count starts again with the material of that epoch. After $c$ epochs in a row
-that are lost for both, the two states are empty and the parties agree again. When $F$ is
-uniform, as in the scenario of §\ref{sec:protocol}, where the impersonator draws its
-shares at random, each of the next $c$ epochs is lost for both unless block $r$ of $F$
-vanishes on the secret part or an unmatched comparison succeeds.
+counterpart agree (Proposition~\ref{prop:confirm}(b) and (c)), and after a commit by one
+party alone the count starts again with the material of that epoch. After $c$ epochs in a
+row that are lost for both, the two states are empty and the parties agree again. When
+$F$ is uniform, as in the scenario of §\ref{sec:protocol}, where the impersonator draws
+its shares at random, each of the next $c$ epochs is lost for both unless block $r$ of
+$F$ vanishes on the secret part or an unmatched comparison succeeds.
 
 As long as the adversary holds the signing key of $A$ it need not stay out. A record that
-it writes in the name of $A$ for an epoch that $A$ has not committed makes $A$ lose that
-epoch (Definition~\ref{def:agreed}). If this record is the first in the name of $A$ for
-the session of that epoch, $B$ compares its value, and $B$ loses the epoch as well unless
-the value is the one that $B$ computes.
+it writes in the name of $A$ for an epoch, and that $A$ sees before it commits that
+epoch, makes $A$ lose the epoch (Definition~\ref{def:agreed}). If this record is the
+first in the name of $A$ for the session of that epoch, $B$ compares its value, and $B$
+loses the epoch as well unless the value is the one that $B$ computes. The adversary can
+also complete further sessions in the name of $A$; each of them moves the counter of $B$
+again.
 \end{proposition}
 \begin{proof}
-The counter part is by definition. The state of $B$ was updated with the fresh material
+The counter part is by definition: a party that reads the log takes the lost-epoch step
+for every epoch for which the log holds a record and which it has not completed. The
+state of $B$ was updated with the fresh material
 of the session, the XOR of the shares of $B$ and of the shares that the adversary sent
 after it had received those of $B$, while $A$ took the lost-epoch step. By
 Lemma~\ref{lem:expand} with $F=0$ for a lost epoch, block $r$ of $F$ is in the key block
@@ -2379,10 +2426,13 @@ of $B$ in the $r$-th epoch after the session and the blocks with larger index ar
 state, and $A$ has neither; an epoch that both commit with the same fresh material adds
 the same material to both chains and does not change the difference. Under the three
 conditions of the second paragraph the cases are those of
-Proposition~\ref{prop:confirm}(c). For $c=0$ there is no state, and the keys of the next
-epoch agree at once. The last paragraph is the commit rule of
+Proposition~\ref{prop:confirm}(b) and (c). For $c=0$ there is no state, and the keys of
+the next epoch agree at once. The third paragraph is the commit rule of
 Definition~\ref{def:agreed} for $A$, and for $B$ the rule that a party compares the first
-record in the name of its counterpart for the session.
+record in the name of its counterpart for the session. The scenarios of
+§\ref{sec:protocol} test the first two paragraphs and the first sentence of the third.
+They cannot test the sentence on the first record of a session, because the simulation
+compares the values that the parties computed and not records read from the log.
 \end{proof}
 
 \begin{proposition}[Passive copying is undetectable]\label{prop:passive}\status{Proved}
@@ -2904,10 +2954,10 @@ Classic-McEliece-460896, whose key generation took about 0.8~s on the test machi
 there the scenarios were run with real components once after each of the three parts of
 this version: 27, 28 and 29 scenarios took 279~s, 248~s and 342~s, with other jobs
 running on the machine; the 31 scenarios of version 0.6.1 took 309~s and the 32 of
-version 0.6.2 450~s, again with other jobs running. In the simulation both parties act inside one function call: on
-a confirmation mismatch each party takes the step that its own comparison gives, a party
+version 0.6.2 450~s, again with other jobs running. In the simulation both parties act inside one function call.
+Each party takes the step that its own comparison gives, except that a party
 with a record for the epoch in its name that it did not write takes the lost-epoch step
-also when its comparison succeeds, and the
+also when its comparison succeeds; when a party does not commit, the
 call reports the lost epoch, with the key of a party that committed; a party that did not
 take part in an exchange takes the lost-epoch step when it reads the log. The simulated
 log does not authenticate its records, and a party compares the value that its
@@ -3064,8 +3114,8 @@ cannot be closed in principle or are outside this work.
         the material of the two parties differs
         only on the pad coordinates of one of them, when one party stops waiting
         before the record of the other appears, or when the log holds a forged record
-        for the epoch in the name of one of them, one party commits a key that the other
-        does not hold (Proposition~\ref{prop:confirm}(c)). A rule that makes the
+        for the epoch in the name of one of them, one party can commit a key that the
+        other does not hold (Proposition~\ref{prop:confirm}(c)). A rule that makes the
         outcome a function of the log, for instance a second record with the result of
         the comparison, is not specified. \status{Open}
   \item \textbf{Attribution of relay faults.} A hub whose relay departs from its
