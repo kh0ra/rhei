@@ -43,12 +43,16 @@ Submitting is the author's step. Nothing here has been sent anywhere.
 Read on 10 December 2026 on the archive's pages "Submit a paper" and "How the
 Cryptology ePrint Archive operates".
 
-- The first page must state the title, the author name and a contact address or an
-  affiliation. The title pages in this repository carry the name only, by the author's
-  decision of 10 December 2026. One of the two has to be added before a PDF is
-  uploaded.
+- Submissions must not be anonymous, and the first page must state the title, the
+  author name and a contact address or an affiliation. The author has no institution
+  and publishes as an individual (decision of 10 December 2026): the title pages say
+  "Independent researcher" under the name and carry no contact address. Whether
+  that line is enough without a contact address is for the editors to decide; an
+  e-mail address on the first page meets the rule as written.
 - The form requires an e-mail address for at least one author, and that address is
   shown publicly. The form also says that the PDF should include the e-mail address.
+  The affiliation field of the form asks for an institution name and is not marked as
+  required.
 - The editors accept submissions that address research in cryptology, are clear,
   readable and self-contained, look somewhat new and interesting, and contain proofs
   or convincing arguments for their claims. Acceptance does not mean that the editors
@@ -63,6 +67,7 @@ Cryptology ePrint Archive operates".
 | Field | Value |
 |---|---|
 | Author | Baturalp Güvenç |
+| Affiliation | None; the title pages say "Independent researcher" |
 | Publication information | Published nowhere else |
 | License | CC BY: Creative Commons Attribution (the title pages say CC BY 4.0) |
 
