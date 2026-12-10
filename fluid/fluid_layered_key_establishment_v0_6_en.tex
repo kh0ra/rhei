@@ -55,7 +55,7 @@
 \title{Fluid Layered Key Establishment\\[4pt]
 \large Everlasting secrecy under diversified assumptions:\\ model, theorems and protocol}
 \author{Baturalp Güvenç}
-\date{Version 0.6.5, 10 December 2026\\[2pt]
+\date{Version 0.6.6, 10 December 2026\\[2pt]
 \small For review. Not peer reviewed; not for production use. Licensed under CC BY 4.0.}
 
 \begin{document}
@@ -101,6 +101,31 @@ listed separately in §\ref{sec:limits}.
 % =====================================================================
 \section*{Release notes}
 \addcontentsline{toc}{section}{Release notes}
+
+\subsection*{v0.6.5 $\to$ v0.6.6}
+
+A sixth review read the statements that version 0.6.5 rewrote. It found the second claim
+of Theorem~\ref{thm:fork} and its derivation sound, and two sentences of
+Proposition~\ref{prop:next} that were false as worded.
+
+\paragraph{Correction 39 (two sentences of the proposition on the next exchange).}
+(1)~The sentence on the state of $B$ followed the new clause on further records and said
+``then''. After further records $B$ has taken more steps and its state holds other
+blocks. The sentence is about the moment right after the session and says so. (2)~The
+third paragraph said that a record which the adversary writes in the name of $A$ and
+which $A$ sees before it commits makes $A$ lose the epoch. A copy of a record that $A$
+wrote is such a record and does not: the commit rule excludes only records that $A$ did
+not write. The sentence says so now.
+
+\paragraph{Other changes.} Theorem~\ref{thm:fork} says from when the delay
+$\Delta+\Delta_c$ counts and what the sentence on repeated nonces is for, and its last
+sentence covers the case that $A$ commits after the record appeared and before $A$ saw
+it. The session record says that a record is compared with the records that the party has
+written when it reads the log. The proof of Proposition~\ref{prop:next} named the wrong
+sentence as the one that the scenarios test. The notes of version 0.6.5 did not say that
+the bound of Theorem~\ref{thm:fork} changed from
+$q^2/2^{\min(|\nu|,|\mathit{sid}|)}+q\,q_{\mathrm H}/2^{|\mathit{sid}|}$ to
+$(q+q_{\mathrm H})^2/2^{|\mathit{sid}|}$, with the nonce term in a sentence of its own.
 
 \subsection*{v0.6.4 $\to$ v0.6.5}
 
@@ -2344,28 +2369,31 @@ signature of that party, so a record that the party did not write needs its sign
 The session identifier $\mathit{sid}=\mathrm{H}(\nu_A,\nu_B,x)$ derives from both
 parties' fresh nonces. Each party keeps the records that it wrote ($S_A$ for $A$) and
 reads the log at least every $\Delta_c$; a record in its name is a record that it did not
-write exactly if it is not in this set.
+write exactly if it is not in this set when the party reads it.
 \end{definition}
 
 \begin{theorem}[Detection of active use]\label{thm:fork}\status{Proved; Tested}
 Under Assumption~\ref{as:log}, if the log holds a record in $A$'s name that $A$ did not
-write, then $A$ raises an alarm within $\Delta+\Delta_c$. In particular, let the
+write, then $A$ raises an alarm within $\Delta+\Delta_c$ of the time at which an honest
+party first sees the record. In particular, let the
 adversary use a stolen state and signing key to complete a session in $A$'s name with an
 honest $B$, and let $A$ run no exchange of that epoch with the nonce that $B$ drew for
 the session. Then $A$ raises an alarm within $\Delta+\Delta_c$, unless two different
 inputs of the hash of the session identifier collide; in the random oracle model this has
 probability at most $(q+q_{\mathrm H})^2/2^{|\mathit{sid}|}$, where $q$ is the number of
 exchanges of the honest parties and $q_{\mathrm H}$ the number of hash evaluations of the
-adversary. The nonce of $B$ repeats the nonce of an earlier exchange with probability at
-most $q/2^{|\nu|}$, where $|\nu|$ is the length of a nonce. If $A$ sees the record before
+adversary. Unless the adversary relays the nonce of $B$ to $A$, the hypothesis on $A$
+fails only if that nonce repeats the counterpart nonce of an earlier exchange of $A$ in
+the epoch, which has probability at most $q/2^{|\nu|}$, where $|\nu|$ is the length of a
+nonce. If $A$ sees the record before
 it has completed the epoch of the record, it takes the lost-epoch step for that epoch
-(Definition~\ref{def:agreed}); if $A$ committed the epoch before the record appeared, the
-alarm is all that follows.
+(Definition~\ref{def:agreed}); if $A$ committed the epoch before it saw the record, the
+alarm is all that follows for $A$.
 \end{theorem}
 \begin{proof}
-By consistency a record in $A$'s name is visible to $A$ within $\Delta$, and $A$ reads
-the log at least every $\Delta_c$ and compares every record in its name with the records
-in $S_A$; this is the first claim. In a session that the adversary completes with $B$,
+By consistency a record in $A$'s name that an honest party sees is visible to $A$ within
+$\Delta$, and $A$ reads the log at least every $\Delta_c$ and compares every record in
+its name with the records that are in $S_A$ at that time; this is the first claim. In a session that the adversary completes with $B$,
 the honest $B$ writes an entry naming $A$ as counterpart, and $B$ commits only if the log
 also holds a record in $A$'s name for that session with the value that $B$ computes. If
 $A$ did not write the first such record, the first claim applies. $A$ wrote it only if
@@ -2385,9 +2413,9 @@ Definition~\ref{def:agreed}; an epoch that $A$ has committed is not undone.
 After such a session $B$'s epoch counter has advanced. Until $A$ has read the log, its
 next honest exchange stops on a counter mismatch. Once $A$ has read the log and taken the
 lost-epoch step, the counters agree again; if the adversary has written more records in
-the meantime, they agree once both parties have read the log to its end. For $c\ge1$ the
-state of $B$ then holds blocks $1,\dots,c$ of the fresh material $F$ of the session and
-that of $A$ does not. The adversary saw the shares of $B$ before it sent its own, so it
+the meantime, they agree once both parties have read the log to its end. Right after the
+session, for $c\ge1$, the state of $B$ holds blocks $1,\dots,c$ of the fresh material $F$
+of the session and that of $A$ holds none of it. The adversary saw the shares of $B$ before it sent its own, so it
 chose $F$.
 
 Suppose first that the adversary stays out of the following epochs: the two parties hold
@@ -2407,9 +2435,9 @@ $F$ is uniform, as in the scenario of §\ref{sec:protocol}, where the impersonat
 its shares at random, each of the next $c$ epochs is lost for both unless block $r$ of
 $F$ vanishes on the secret part or an unmatched comparison succeeds.
 
-As long as the adversary holds the signing key of $A$ it need not stay out. A record that
-it writes in the name of $A$ for an epoch, and that $A$ sees before it commits that
-epoch, makes $A$ lose the epoch (Definition~\ref{def:agreed}). If this record is the
+As long as the adversary holds the signing key of $A$ it need not stay out. A record in
+the name of $A$ for an epoch that $A$ did not write, and that $A$ sees before it commits
+that epoch, makes $A$ lose the epoch (Definition~\ref{def:agreed}). If this record is the
 first in the name of $A$ for the session of that epoch, $B$ compares its value, and $B$
 loses the epoch as well unless the value is the one that $B$ computes. The adversary can
 also complete further sessions in the name of $A$; each of them moves the counter of $B$
@@ -2430,8 +2458,9 @@ Proposition~\ref{prop:confirm}(b) and (c). For $c=0$ there is no state, and the 
 the next epoch agree at once. The third paragraph is the commit rule of
 Definition~\ref{def:agreed} for $A$, and for $B$ the rule that a party compares the first
 record in the name of its counterpart for the session. The scenarios of
-§\ref{sec:protocol} test the first two paragraphs and the first sentence of the third.
-They cannot test the sentence on the first record of a session, because the simulation
+§\ref{sec:protocol} test the first two paragraphs and, of the third, the sentence on a
+record that $A$ sees before it commits. They cannot test the sentence on the first record
+of a session, because the simulation
 compares the values that the parties computed and not records read from the log.
 \end{proof}
 
