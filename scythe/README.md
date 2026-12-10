@@ -48,7 +48,7 @@ not needed).
    optimal: in the portfolio of Rhei one discovery reads half of the paths instead of a
    third.
 4. Tolerating `c` consecutive lost epochs costs a factor `c + 1` in rate, and the chain
-   of Fluid meets this bound.
+   of Fluid meets this bound when one party sends.
 5. Under a total recording budget of `M` symbols exactly `t - M` everlasting key
    symbols exist after `t` transmitted symbols, by a causal Reed-Solomon construction.
 6. If discoveries arrive as a Poisson process, a key protected at depth `d` outlives a
