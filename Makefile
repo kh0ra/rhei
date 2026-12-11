@@ -2,13 +2,13 @@ PYTHON ?= python3
 VENV_PYTHON ?= .venv/bin/python
 KYBER_PYTHON ?= python3
 
-.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-scythe check-oqs check-lean check-interop check-rust check-dualring check-eprint check-tamarin
+.PHONY: check check-pure check-fluid check-fluid-real check-rhei check-rhei-ideal check-scythe check-oqs check-lean check-interop check-rust check-dualring check-eprint check-submission check-tamarin
 
 TAMARIN_LEMMAS = exec_two_epochs agree_B_with_A agree_A_with_B sk_secret hubsk_secret ek_secret pad_a_secret pad_b_secret origin_m1 origin_m2 hub_share_secret path_share_secret link_first link_commit link_lost
 
-check: check-fluid check-fluid-real check-rhei check-scythe check-dualring check-eprint check-oqs check-lean
+check: check-fluid check-fluid-real check-rhei check-scythe check-dualring check-eprint check-submission check-oqs check-lean
 
-check-pure: check-fluid check-rhei-ideal check-scythe check-dualring check-eprint
+check-pure: check-fluid check-rhei-ideal check-scythe check-dualring check-eprint check-submission
 
 check-fluid:
 	$(PYTHON) -I fluid/check/mlkem_acvp.py fluid/check/acvp fluid/proto
@@ -42,6 +42,9 @@ check-dualring:
 
 check-eprint:
 	$(PYTHON) eprint/make_package.py --check
+
+check-submission:
+	$(PYTHON) scythe/submission/make_submission.py --check
 
 check-oqs:
 	$(VENV_PYTHON) scythe/check/sizes_oqs.py

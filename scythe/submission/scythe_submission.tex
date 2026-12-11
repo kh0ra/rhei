@@ -1,0 +1,1530 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\status}[1]{\textsf{\small[#1]}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\hit}{\mathrm{hit}}
+\newcommand{\cov}{\mathrm{cov}}
+\newcommand{\tauf}{\tau_{\mathrm{f}}}
+\newcommand{\Cinf}{C_{\infty}}
+\newcommand{\Pois}{\mathrm{Pois}}
+\newcommand{\sezgi}{\par\smallskip\noindent\emph{Intuition.}\ }
+
+\setlist{itemsep=2pt,topsep=4pt}
+\emergencystretch=2em
+
+\title{Scythe\\[4pt]\large Harvest now, decrypt later: everlasting key capacity\\
+under a recording budget and families that break over time}
+\author{Baturalp Güvenç\\[2pt]\normalsize Independent researcher\\
+\normalsize\href{mailto:baturalp@pmw.digital}{\texttt{baturalp@pmw.digital}}}
+\date{Submission edition of version 0.2.4, 10 December 2026\\[2pt]
+\small For review. Not peer reviewed; not for production use. Licensed under CC BY 4.0.\\[2pt]
+AI use: \textbf{Predominantly AI-generated work} (statement below the abstract).}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+An adversary that cannot break today's key exchange can still record it and wait.
+Scythe is a model of this adversary for multi-path key establishment (Fluid) and for
+threshold combinations of key encapsulation mechanisms (Rhei), with two budgets: it
+records at
+most $r$ of the $n$ paths of an epoch, and over time it obtains at most $d$
+cryptanalytic discoveries, each of which breaks every family whose kill set contains
+it. A path leaks only if it was recorded \emph{and} its family is broken. We give six
+results. (1)~The worst-case number of leaking paths is $\min(r,\cov_d(a))$, and the
+perfectly secret key capacity of an epoch with $s$ silenced paths is
+$n-s-\min(r,\cov_d(a))$ symbols, or zero if this is negative; the part $n-s-r$ is
+everlasting, the rest lasts until the discoveries exceed $d$. (2)~What protects a key
+symbol is the number of coefficients of the sharing that are left unused, not its
+position: all symbols used from one sharing fall together, so keys with different
+lifetimes need separate sharings, and we prove that separate sharings are optimal. (3)~Binding paths to families is a zero-sum game; for one discovery its
+value is $1/\tauf$, where $\tauf$ is the fractional hitting number of the kill sets.
+One share per family is not optimal: in the portfolio of Rhei it leaks half of the
+paths to one discovery instead of a third. (4)~Tolerating $c$ consecutive lost epochs
+costs a factor $c+1$ in rate, $\ell(c+1)+s+\lambda\le n$, and the shift-register chain
+of Fluid meets this bound when one party sends. (5)~Under a total recording budget of $M$ symbols exactly $t-M$
+everlasting key symbols exist after $t$ transmitted symbols, for every $t$ at once,
+by a causal Reed-Solomon construction. (6)~If discoveries arrive as a Poisson process
+of rate $\rho$, a key protected at depth $d$ outlives a lifetime $L$ except with
+probability $\Pr[\Pois(\rho L)>d]$. Three extensions follow: components that fall only when
+several discoveries meet (hybrids), the price of a key symbol in bytes for the real
+sizes of five families, and an example in which no allocation is optimal at every
+depth. The tools are known (wiretap channel~II, ramp schemes, linear programming
+duality); what this note adds is the model and its consequences for Fluid and Rhei.
+Every construction and formula is checked exhaustively or numerically on small
+parameters; the converse bounds are proved, §\ref{sec:proto} says exactly what is
+tested, and the arithmetic core is checked in Lean~4.
+\end{abstract}
+
+\paragraph{Statement on AI use.} \textbf{Predominantly AI-generated work}, in the terms of the
+Generative AI Policy of the IACR. Generative AI systems (the models Claude Fable~5.2 and
+Claude Opus~5.5 of Anthropic, used through the agent Claude Code) produced the technical
+work of this paper: the definitions, the statements and their proofs, the text of the
+English and of the Turkish edition, the search of the literature, and the model program with its tests, the check programs and the Lean file.
+Every review that the release notes mention was carried out by separate instances of
+these systems. No independent human expert has checked the proofs. The author posed the
+questions, set the direction, decided between the alternatives that came up, and takes
+full responsibility for the content. The sources, the programs and the checks are in the
+repository \url{https://github.com/kh0ra/rhei}.
+
+\section{Introduction}\label{sec:scope}
+
+An adversary that cannot break a key exchange today can record it and wait until the
+assumption behind it falls. Against this adversary, the one that the phrase ``harvest
+now, decrypt later'' describes, a key is only as durable as the public-key family that
+carried it. There are two defences. Combiners put several families behind one key
+\cite{Her09}, and multi-path systems split a key into shares that travel over
+different paths or media \cite{SAKRS23,SKS26,MKK26a,MKK26b}. Both lead to the same
+quantitative question, which is the question of this note: how much key can two
+parties agree on in an epoch so that it stays secret, given how much of the traffic
+the adversary can record and how many cryptanalytic discoveries it can come to hold
+afterwards?
+
+\paragraph{The model.} We study the channel layer of the multi-path key establishment
+protocol Fluid \cite{Fluid04}. In every epoch two parties are joined by $n$
+authenticated paths, and each path is bound to a public-key family. The adversary
+records at most $r$ paths per epoch, silences at most $s$ paths per epoch, and over
+time comes to hold at most $d$ \emph{discoveries}, each of which breaks every family
+whose \emph{kill set} contains it. A path leaks only if it was recorded \emph{and} its
+family is broken (Definitions~\ref{def:paths} to~\ref{def:leak}). Recording happens
+during the epoch; the discoveries may come at any later time, and the adversary may
+be computationally unbounded. The \emph{allocation} $a$ says how many paths are bound
+to each family, and the \emph{coverage} $\cov_d(a)$ is the largest number of paths
+whose families $d$ discoveries can break (Definition~\ref{def:cov}).
+
+\paragraph{Results.} All secrecy statements are statements of perfect secrecy in an
+ideal-channel model, in which a path that does not leak shows the adversary only the
+length of what it carries; Proposition~\ref{prop:real} carries the secrecy of the key
+of one epoch to real components, under the assumptions of \cite{Fluid04} on endpoints,
+signing keys and erasure.
+\begin{enumerate}
+  \item \emph{Capacity of an epoch} (Lemma~\ref{lem:leak}, Theorem~\ref{thm:cap},
+        Corollary~\ref{cor:hndl}). In the worst case $\min(r,\cov_d(a))$ paths leak.
+        When every path carries one symbol of a field with more than $n$ elements, the
+        perfectly secret key capacity of an epoch is
+        $\max\bigl(0,\,n-s-\min(r,\cov_d(a))\bigr)$ symbols. Call a protocol a
+        \emph{scheme} if the parties share no secret at the start, follow a fixed
+        public schedule and agree with probability~1 whenever at most $s$ paths are
+        silenced. No scheme with one symbol per path has a perfectly secret key longer
+        than this, whether it is interactive or not and over any field; over a field
+        with more than $n$ elements a ramp scheme attains this length. The part
+        $\max(0,\,n-s-r)$
+        is \emph{everlasting}: no discovery lowers it. The rest, the \emph{dividend of
+        diversity}, rests on unbroken families and lasts while the adversary holds at
+        most $d$ discoveries. The capacity formula is known in essence; the leak count
+        and the split are what the model adds.
+  \item \emph{Used symbols fall together} (Proposition~\ref{prop:graded},
+        Theorem~\ref{thm:tiers}). In the ramp scheme a key symbol is protected by the
+        coefficients of the sharing that are left unused, not by its index: if at most
+        $n-s$ paths leak and they outnumber the unused coefficients, the adversary
+        holds exactly as many independent linear relations among the used symbols as
+        the excess. Keys with different lifetimes therefore need separate sharings,
+        and separate sharings are optimal. If a scheme with $w$ symbols per path
+        outputs an everlasting key of $E$ symbols and a dividend key of $V$ symbols
+        such that, for every silenced set, both keys together are uniform given any
+        leak set of depth $d$ and the everlasting key is uniform given the symbols on
+        any $r$ paths together with the dividend key, then $E/\Cinf+V/C_d\le w$
+        whenever the everlasting capacity $\Cinf$ is positive, where $C_d$ is the
+        capacity at depth $d$. Over a field with more than $n$ elements the bound is
+        met by two separate ramp sharings that split the $w$ symbols of every path
+        between the two keys.
+  \item \emph{Allocation} (Theorem~\ref{thm:alloc}, Proposition~\ref{prop:rhei}).
+        Binding paths to families is a zero-sum game: the designer hides a path in a
+        family and the adversary, with $d$ discoveries, wins if it breaks that family.
+        Assume that every kill set is nonempty. With the best allocation, $d$
+        discoveries can break between $n\,v_d$ and $n\,v_d+m-1$ of the $n$ paths,
+        where $v_d$ is the value of the game and $m$ the number of families. For one
+        discovery $v_1=1/\tauf$, where $\tauf$ is the fractional hitting number of the
+        kill sets; this part is a standard consequence of linear programming duality.
+        One path per family is not optimal: in the portfolio of the threshold combiner
+        Rhei \cite{Rhei02} it lets a single discovery read half of the paths instead
+        of a third (Remark~\ref{rem:rhei}). The depth rule of Rhei turns out to be a
+        coverage.
+  \item \emph{Announcements and lost epochs} (Proposition~\ref{prop:past},
+        Theorem~\ref{thm:burst}). Announcing a break helps every later epoch and no
+        earlier one: nothing that is done after an epoch enters the condition for its
+        key. Consider a multi-epoch scheme with $w$ symbols per path and epoch in
+        which the parties share no secret before the first epoch, follow a fixed
+        public schedule and agree with probability~1 in every epoch whenever at most
+        $s$ paths are silenced, and require that the key of every epoch be uniform
+        given the view of the adversary together with all other keys whenever that
+        epoch or one of the $c$ epochs before it was within design. Then $\ell\,(c+1)\le w\cdot\max(0,\,n-s-\lambda)$, where $\ell$
+        is the number of key symbols per epoch and $\lambda$ the number of leaks that
+        an epoch is designed for. Over a field with more than $n$ elements and with
+        one symbol per path, the shift-register chain of Fluid, run over the ramp
+        scheme, meets this bound when one party sends.
+  \item \emph{A total recording budget} (Theorem~\ref{thm:stream}). If the adversary
+        reads at most $M$ of $N$ transmitted symbols in total, the perfectly secret
+        keys that the parties have agreed on with probability~1 after $t$ symbols
+        have at most $\max(0,\,t-M)$ symbols in total, and over a field with at least
+        $N$ elements a causal construction from a Reed-Solomon code attains this at
+        every time $t\le N$ at once. Without the requirement of causality this is
+        coset coding for the wiretap channel of type~II \cite{OW84}.
+  \item \emph{Lifetime} (Theorem~\ref{thm:life}). If the discoveries that are
+        unannounced when an epoch is set up reach the adversary as a Poisson process
+        of rate $\rho$, and at set-up the adversary holds at most $h\le d$ of them, a
+        key protected at depth $d$ by an allocation that avoids the announced breaks
+        is still secret after a lifetime $L$ except with probability at most
+        $\Pr[\Pois(\rho L)>d-h]$; an everlasting key is secret for every lifetime.
+\end{enumerate}
+Three extensions follow: components that fall only when several discoveries meet
+(hybrids, Proposition~\ref{prop:hybrid}), the price in bytes of a key symbol against
+an adversary that records every path and silences none, for the sizes of five real
+key encapsulation mechanisms (Proposition~\ref{prop:cost} and Remark~\ref{rem:cost}),
+and an example in which no allocation is optimal at every depth
+(Proposition~\ref{prop:universal}).
+
+\paragraph{Techniques.} The tools are known. The upper bounds are entropy counts on
+the delivered transcript: when the parties share no secret at the start and agree
+with probability~1, the key is a function of the transcript, also when the scheme is
+interactive (Theorem~\ref{thm:cap}(i)). The schemes are ramp schemes over polynomial
+evaluations \cite{BM84,Yam86}, and the count of relations in
+Proposition~\ref{prop:graded} is linear algebra on Vandermonde matrices. The bound for
+keys with different lifetimes orders the paths at random and compares averages of
+conditional entropies. Linear programming duality for hypergraphs \cite{Fur88} gives
+the value of the allocation game for one discovery, and the streaming construction
+uses the basis of a Reed-Solomon code that is adapted to its past subcodes
+\cite{For94,KS95}. What this note adds is the model and what follows from it for
+Fluid and for Rhei; the paragraphs ``Position'' and ``What is added'' below say which
+statements are known and which we believe to be new.
+
+\paragraph{Evidence.} Every lemma, proposition, theorem and corollary carries a status
+tag. The converse bounds are proved; the constructions and formulas, except the
+computational bounds of Proposition~\ref{prop:real}, are also checked exhaustively or
+numerically on small parameters, the arithmetic core is checked in Lean~4, and
+§\ref{sec:proto} says exactly what is tested and what is only proved. This is a
+predominantly AI-generated work (see the statement after the abstract): no independent
+human expert has checked the proofs, and the release notes in
+Appendix~\ref{sec:notes} list the errors that reviews by AI systems found in earlier
+versions.
+
+\paragraph{Organisation.} The rest of this section fixes the scope and the level of
+claim and places the results in the literature. §\ref{sec:model} defines the model,
+§\ref{sec:capacity} treats one epoch, §\ref{sec:alloc} the allocation, and
+§\ref{sec:time} what changes with time: announcements, lost epochs, a total recording
+budget and lifetimes. §\ref{sec:proto} describes the model program and the checks,
+§\ref{sec:lean} the Lean file and §\ref{sec:limits} the limits and open problems.
+
+
+\paragraph{What is modelled.} The object is the channel layer of Fluid \cite{Fluid04}:
+in every epoch two parties send shares over $n$ paths, and each path is protected by a
+key encapsulation mechanism of some family. The adversary is the one that the phrase
+``harvest now, decrypt later'' describes: it records traffic that it cannot read yet
+and reads it when the family falls. Recording is limited by a budget, and breaks are
+counted in \emph{discoveries} through the kill sets of \cite{Fluid04,Rhei02}. We call
+this model \emph{Scythe}.
+
+\paragraph{Level of claim.} All secrecy statements are proved in the ideal-channel
+model of \cite{Fluid04}: a path that does not leak shows the adversary only the length
+of what it carries. In that model secrecy is perfect. Proposition~\ref{prop:real}
+carries the statements to real components by the reductions of \cite{Fluid04}. Every lemma, proposition, theorem and corollary has a status tag (\status{Proved},
+\status{Known}, \status{Tested}, \status{Lean}, \status{Assumption}, \status{Open}); remarks
+illustrate or restate them.
+
+\paragraph{What is not claimed.}
+\begin{itemize}
+  \item The recording budget counts whole (path, epoch) units, as the set $O$ of
+        \cite{Fluid04} does. An adversary that stores arbitrary functions of the
+        traffic, as in the bounded storage model \cite{Maurer92,ADR02}, is stronger
+        and is not covered (§\ref{sec:limits}).
+  \item Kill sets describe what is known about how families fall together. They are a
+        model of knowledge, not a proof of independence.
+  \item The arrival process of discoveries in §\ref{sec:life} is an assumption with an
+        unknown rate. The theorem converts a rate into a design depth; it does not
+        supply the rate.
+  \item Endpoint compromise and authentication are handled in \cite{Fluid04} and are
+        outside this note.
+\end{itemize}
+
+\paragraph{Position.} The capacity of one epoch is known. It is the wiretap channel
+of type~II of Ozarow and Wyner \cite{OW84} with erasures; adversaries that read some
+symbols and alter others are treated in \cite{WS16}, collections of wiretap sets that
+are not thresholds in \cite{CY11,ERSS12}, and transmission over several paths against
+an eavesdropper that taps a limited number of them in \cite{AS14}. The scheme is a
+ramp scheme \cite{BM84,Yam86}, and whether any key can be agreed over partly tapped
+and partly silenced channels is close to the question of perfectly secure message
+transmission \cite{DDWY93}, where the faulty channels are Byzantine. Splitting a key
+over several paths or media, against an adversary that will later break today's
+cryptography, is the subject of recent systems \cite{SAKRS23,SKS26,MKK26a,MKK26b}; the
+attacker of \cite{SKS26} may break a subset of the post-quantum schemes, and
+\cite{MKK26b} gives the adversary a compromise budget for each type of medium.
+Choosing paths by a zero-sum game against an attacker is done in \cite{RS09,Rass13},
+with paths and nodes where we have families and discoveries, and the value of our
+game for one discovery is a textbook consequence of linear programming duality for
+hypergraphs \cite{Fur88}. A recorder with limited storage is studied computationally
+in \cite{GWZ23} and, for arbitrary stored functions and parties that share a short
+key, in the bounded storage model \cite{Maurer92,ADR02}. Spreading trust over several
+schemes goes back to robust combiners \cite{Her09}; risk and game models of such
+diversification are in \cite{Brown21,KRSAP26}, and a Poisson model of the discovery of
+attacks in \cite{Brown19}. The staircase generator of §\ref{sec:stream} is the basis
+of a maximum distance separable code adapted to its past subcodes, known from the
+theory of trellises \cite{For94,KS95}, and generalized Hamming weights tie such bases
+to the wiretap channel of type~II \cite{Wei91}. Bounds for sharing several secrets at
+once \cite{BDDGV94,Mas06} and for secure multilevel diversity coding \cite{BLLLM13}
+are of the same kind as Theorem~\ref{thm:tiers}. Methods for long-term confidentiality
+are surveyed in \cite{BBMW14}; the rule of Mosca \cite{Mosca18} weighs the lifetime of
+a secret against the time until a break.
+
+\paragraph{What is added.} We did not find the following in the literature and
+believe it to be new: (1)~the description of the harvesting adversary by a recording
+budget together with kill sets, the leak count $\min(r,\cov_d(a))$ that results, and
+the split of the capacity into an everlasting floor and a dividend; (2)~binding paths
+to key encapsulation families by the allocation game, with the consequence that one
+share per family is not optimal; (3)~the bound $\ell(c+1)+s+\lambda\le n$, which shows
+that the shift-register chain of \cite{Fluid04} is optimal in rate when one party
+sends; the construction of that paper, in which both parties send, uses twice the
+traffic (the nearest results we found are
+secure streaming codes for burst erasures \cite{FAB19} and, without secrecy,
+\cite{MS04}); (4)~the use of the staircase basis for causal key extraction that is
+optimal at every time (its reliability counterpart is \cite{GRS06}); (5)~the
+conversion of a rate of discoveries into a design depth over kill sets. We do not list
+Theorem~\ref{thm:tiers}: we found no statement of it, but we could read the closest
+work \cite{Mas06,BLLLM13} only in abstract. The search was limited: ``not found'' is
+not a systematic survey.
+
+\section{Model}\label{sec:model}
+
+\begin{definition}[Paths, families, allocation]\label{def:paths}
+Fix a finite field $\F=\F_q$. In every epoch $x=1,2,\dots$ the parties $A$ and $B$ are
+joined by $n$ authenticated paths; a modified symbol is rejected, so modifying counts
+as silencing, as in the tight bound of \cite{Fluid04}. The schedule is fixed and public: in every epoch each path carries exactly one
+symbol of $\F$, at a fixed time and in a fixed direction; if it carries $w$ symbols,
+all rates below are multiplied by $w$. $\Phi$ is the
+portfolio of public-key families and $m=|\Phi|$. In epoch $x$ path $i$ is bound to the
+family $\pi_x(i)\in\Phi$. The \emph{load} of $f$ is $a^x_f=|\pi_x^{-1}(f)|$, and the
+vector $a^x$ with $\sum_f a^x_f=n$ is the \emph{allocation}. We drop $x$ when a single
+epoch is considered.
+\end{definition}
+
+\begin{definition}[Discoveries and kill sets]\label{def:kill}
+$\cD$ is a finite set of \emph{discoveries} (cryptanalytic events). The \emph{kill set}
+$\cK(f)\subseteq\cD$ lists the discoveries that break $f$, and
+$\hit(D)=\{f\in\Phi:\cK(f)\cap D\neq\emptyset\}$. The \emph{break depth} is
+$\tau(\Phi)=\min\{|D|:\hit(D)=\Phi\}$, with $\tau=\infty$ if some kill set is empty. A
+channel that can never leak (an honest hub, a path that cannot be recorded) is a
+family with an empty kill set. These are the notions of \cite{Fluid04,Rhei02}.
+\end{definition}
+
+\begin{definition}[Adversary]\label{def:adv}
+An adversary with budgets $(r,d,s)$ is a triple $\cA=(O,D,S)$.
+\begin{itemize}
+  \item $O$ is the set of recorded (path, epoch) pairs, at most $r$ per epoch: the
+        \emph{recording budget}.
+  \item $D\subseteq\cD$, $|D|\le d$, is the set of all discoveries that it ever
+        holds, whether it makes them itself or reads them in a publication. $d$ is
+        the \emph{depth}. Until §\ref{sec:past} no discovery is known when the epoch
+        is set up; that section adds announcements.
+  \item $S$ is the set of silenced (path, epoch) pairs, at most $s$ per epoch.
+\end{itemize}
+Recording happens during the epoch. Discoveries may come at any later time, and the
+adversary may be computationally unbounded.
+\end{definition}
+
+\begin{definition}[Leak]\label{def:leak}
+Path $i$ of epoch $x$ \emph{leaks} if $(i,x)\in O$ and $\pi_x(i)\in\hit(D)$; this is
+the leakage predicate of \cite{Fluid04}. The adversary learns the symbols on the
+leaking paths and nothing else about the others. $\Lambda_x$ is the set of leaking
+paths of epoch $x$.
+\end{definition}
+
+\begin{definition}[Coverage]\label{def:cov}
+$\displaystyle \cov_d(a)=\max_{D\subseteq\cD,\ |D|\le d}\ \sum_{f\in\hit(D)}a_f$: the
+largest load that $d$ discoveries can break.
+\end{definition}
+
+\begin{lemma}[Leak count]\label{lem:leak}\status{Proved; Tested}
+Over all adversaries with budgets $(r,d,s)$,
+$\max|\Lambda_x|=\min\bigl(r,\cov_d(a^x)\bigr)$.
+\end{lemma}
+\begin{proof}
+A leaking path is recorded, so $|\Lambda_x|\le r$. Its family lies in $\hit(D)$, and
+the paths bound to $\hit(D)$ number $\sum_{f\in\hit(D)}a_f\le\cov_d(a)$. Conversely,
+take $D$ that attains $\cov_d(a)$ and record $\min(r,\cov_d(a))$ paths bound to
+families in $\hit(D)$.
+\end{proof}
+\sezgi Recording and breaking are two locks on the same door. The adversary needs
+both keys, so the smaller budget decides.
+
+\begin{remark}[What the maximum assumes]\label{rem:worst}
+The recorder chooses $O$ before the discoveries exist. The maximum is reached by an
+adversary that knows, or guesses, where the breaks will come. It is a worst case: in
+the simulation of §\ref{sec:proto} randomly drawn discoveries expose fewer keys than
+the bound allows.
+\end{remark}
+
+\begin{remark}[Relation to $\tau$ and $\tau_k$]\label{rem:tauk}
+If $d\ge\tau(\Phi)$ then $\cov_d(a)=n$ for every allocation; if $d<\tau(\Phi)$ and
+$n\ge m$, an allocation with a positive load on every family has $\cov_d(a)<n$. With
+one path per family, $a=\mathbf 1$, the coverage and the threshold break depth
+$\tau_k$ of \cite{Rhei02} are inverse to each other: $\cov_d(\mathbf 1)\ge k$ if and
+only if $\tau_k(\Phi)\le d$. Computing $\cov_d$ is a weighted maximum coverage
+problem, the budgeted side of partial covering \cite{GKS04}; counting how many
+unknown discoveries an asset survives is the idea of $k$-zero-day safety
+\cite{WJSCN14}.
+\end{remark}
+
+\section{Capacity of an epoch}\label{sec:capacity}
+
+\begin{definition}[Scheme and capacity]\label{def:scheme}
+Let $\cL$ be a family of sets of paths that is closed under taking subsets (the
+possible leak sets) and let $\lambda=\max_{\Lambda\in\cL}|\Lambda|$. A \emph{scheme of
+length $L$} is a protocol between $A$ and $B$, interactive or not, in which the
+parties share no secret at the start, the schedule is fixed and public, every path carries
+exactly $w$ symbols of $\F$, and each party outputs a key in $\F^L$, such that
+\begin{enumerate}[label=(\alph*)]
+  \item (agreement) whenever at most $s$ paths are silenced, $K_A=K_B$ with
+        probability~1;
+  \item (secrecy) for every silenced set of at most $s$ paths and every
+        $\Lambda\in\cL$, the key is uniform on $\F^L$ and independent of the symbols
+        on the paths in $\Lambda$.
+\end{enumerate}
+The \emph{capacity} $C(n,s,\cL)$ is the largest $L/w$ over all schemes. For the
+adversary of Definition~\ref{def:adv}, $\cL=\cL_{r,d}(a)$ consists of the sets of at
+most $r$ paths whose families lie in $\hit(D)$ for some $D$ with $|D|\le d$; by
+Lemma~\ref{lem:leak}, $\lambda=\min(r,\cov_d(a))$.
+\end{definition}
+
+\begin{theorem}[Capacity]\label{thm:cap}\status{Known in essence; Proved; Tested}
+For every prime power $q>n$, $C(n,s,\cL)=\max(0,\,n-s-\lambda)$. More precisely:
+\begin{enumerate}[label=(\roman*)]
+  \item every scheme, over any field, has $L\le w\cdot\max(0,\,n-s-\lambda)$;
+  \item if $q>n$ and $n-s-\lambda\ge1$, the ramp scheme in the proof has $w=1$ and
+        $L=n-s-\lambda$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(i) Let $\Lambda\in\cL$ have $\lambda$ elements. If $\lambda\le n-s$, let
+$\Lambda'=\Lambda$ and choose a silenced set $S$ of $s$ paths disjoint from
+$\Lambda'$. Otherwise let $\Lambda'\subseteq\Lambda$ have $n-s$ elements, which is a
+leak set because $\cL$ is closed under subsets, and let $S$ be its complement. Run
+the scheme with $S$ silenced and $\Lambda'$ leaking, and let $\cT$ be the sequence of
+symbols delivered on the paths outside $S$, in both directions.
+
+Every symbol a party sends is a function of its own randomness and of what it has
+received. Hence the pairs $(\rho_A,\rho_B)$ of random inputs that produce a given
+value of $\cT$ form a product set, and since $\rho_A$ and $\rho_B$ are independent
+they stay independent given $\cT$. Now $K_A$ is a function of $(\rho_A,\cT)$, $K_B$ is
+a function of $(\rho_B,\cT)$, and $K_A=K_B$ with probability~1. Two independent random
+variables that are equal with probability~1 are constant, so the key is a function of
+$\cT$ alone. By secrecy the key is uniform on $\F^L$ and independent of the part
+$\cT_{\Lambda'}$ of $\cT$ on the leaking paths. Therefore
+\[
+  L\log q \;=\; H(K) \;=\; H(K\mid\cT_{\Lambda'}) \;\le\; H(\cT\mid\cT_{\Lambda'})
+  \;\le\; w\,(n-s-|\Lambda'|)\log q ,
+\]
+because the rest of $\cT$ consists of the $w$ symbols on each of the
+$n-s-|\Lambda'|$ remaining paths. This is $w(n-s-\lambda)\log q$ in the first case and
+$0$ in the second.
+
+(ii) Let $L=n-s-\lambda$ and let $\alpha_1,\dots,\alpha_n\in\F$ be distinct and
+nonzero. The sender draws $c=(c_0,\dots,c_{n-s-1})$ uniformly, sends
+$\sigma_i=\sum_j c_j\alpha_i^{\,j}$ on path $i$ and outputs $K=(c_0,\dots,c_{L-1})$.
+The receiver holds at least $n-s$ authentic shares, interpolates the polynomial of
+degree below $n-s$ and outputs the same $K$. Secrecy against any $\lambda$ shares is Proposition~\ref{prop:graded}(a).
+\end{proof}
+\sezgi The key must be rebuilt from any $n-s$ paths, and up to $\lambda$ of those may
+be read by the adversary. What is left, $n-s-\lambda$, is the room for the key. The
+bound $\lambda+\delta<N$ of \cite{Fluid04} says that this room is not empty.
+
+\begin{remark}[What is known]\label{rem:known}
+Without interaction and with a threshold leak structure, (i) and (ii) are the wiretap
+channel of type~II \cite{OW84} with erasures, and the scheme is a ramp scheme
+\cite{BM84}; for $L=1$ it is the scheme of Shamir \cite{Shamir79}. The interactive
+case with $L=1$ is close to perfectly secure message transmission \cite{DDWY93},
+where the faulty channels are Byzantine; here listening and silencing may fall on
+different paths. Collections of leak
+sets that are not thresholds are the wiretap sets of \cite{CY11}, and adversaries
+that read some symbols and alter others are treated in \cite{WS16}. The argument for
+(i) extends the necessity proof of \cite{Fluid04} from ``no key'' to a count of
+symbols; we include it because the schemes here may interact.
+\end{remark}
+
+\begin{corollary}[Capacity under harvesting]\label{cor:hndl}\status{Proved; Lean; Tested}
+For an allocation $a$ and budgets $(r,d,s)$,
+\[
+  C_{r,d}(a)\;=\;\max\bigl(0,\ n-s-\min(r,\cov_d(a))\bigr).
+\]
+\begin{enumerate}[label=(\alph*)]
+  \item If $\cov_d(a)\ge r$ then $C_{r,d}(a)=\max(0,\,n-s-r)=:\Cinf$. This is the
+        \emph{everlasting capacity}: no further discovery lowers it. When
+        $d\ge\tau(\Phi)$ this is the capacity of every allocation.
+  \item If $r\ge\cov_d(a)$, in particular if every path is recorded, then
+        $C_{r,d}(a)=\max(0,\,n-s-\cov_d(a))$: only the portfolio and the allocation
+        matter.
+  \item $C_{r,d}(a)-\Cinf=\bigl(\min(r,\,n-s)-\cov_d(a)\bigr)^{+}$. This is the
+        \emph{dividend of diversity}: the part of the capacity that rests on
+        unbroken families.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+Theorem~\ref{thm:cap} with $\lambda=\min(r,\cov_d(a))$. For (c), write
+$R=\min(r,n-s)$, so that $\Cinf=n-s-R$. If $\cov_d(a)\ge r$ both sides vanish. If
+$\cov_d(a)<r$ and $\cov_d(a)\le n-s$, then $C_{r,d}(a)=n-s-\cov_d(a)$ and the
+difference is $R-\cov_d(a)\ge0$. If $n-s<\cov_d(a)<r$, both capacities are $0$.
+\end{proof}
+\sezgi What the adversary did not record stays secret for ever: this is the floor.
+What it recorded stays secret only while the families hold: this is the dividend, and
+it has an expiry date that nobody knows.
+
+\begin{proposition}[Prefixes and used symbols]\label{prop:graded}\status{Proved; Tested}
+Consider the scheme of Theorem~\ref{thm:cap}(ii) and a set $\Lambda$ of
+$\lambda'\le n-s$ leaking paths.
+\begin{enumerate}[label=(\alph*)]
+  \item The prefix $(c_0,\dots,c_{n-s-\lambda'-1})$ is uniform and independent of
+        $(\sigma_i)_{i\in\Lambda}$, and no longer prefix is.
+  \item Let the parties use $c_0,\dots,c_{L-1}$ as key symbols and leave the other
+        $n-s-L$ coefficients unused. If $\lambda'\le n-s-L$, the used symbols are
+        jointly uniform and independent of the leaked shares; hence each of them
+        stays secret even if all the others become known. If $\lambda'>n-s-L$, the
+        leaked shares determine exactly $\lambda'-(n-s-L)$ independent linear
+        relations among the used symbols.
+\end{enumerate}
+So a used symbol is protected by the coefficients that are \emph{not} used, whatever
+its index. In the harvesting model a key of $L$ symbols is everlasting if
+$L\le n-s-r$; otherwise it survives every adversary whose depth $d$ satisfies
+$\cov_d(a)\le n-s-L$.
+\end{proposition}
+\begin{proof}
+(a) Fix the prefix. The map from the remaining $\lambda'$ coefficients to
+$(\sigma_i)_{i\in\Lambda}$ is affine, with matrix
+$(\alpha_i^{\,j})_{i\in\Lambda,\ n-s-\lambda'\le j<n-s}$. This matrix is the product of
+the diagonal matrix with entries $\alpha_i^{\,n-s-\lambda'}$ and the Vandermonde matrix
+of the $\alpha_i$, $i\in\Lambda$; both are invertible because the $\alpha_i$ are
+nonzero and distinct. So for every value of the prefix the leaked shares are uniform
+on $\F^{\lambda'}$. A prefix with one more symbol cannot be independent of the shares:
+the pair would be uniform on a space of dimension $n-s+1$ although it is a function of
+$n-s$ coefficients.
+
+(b) Write the leaked shares as $Ac+Bz$, where $c$ are the used symbols, $z$ the unused
+coefficients and $B=(\alpha_i^{\,j})_{i\in\Lambda,\ L\le j<n-s}$. As in (a), $B$ has
+rank $\min(\lambda',n-s-L)$. If $\lambda'\le n-s-L$, then $Bz$ is uniform on
+$\F^{\lambda'}$ for every $c$, so the shares are independent of $c$. Otherwise the
+vectors $\beta$ with $\beta B=0$ form a space of dimension $\lambda'-(n-s-L)$, and for
+each of them the adversary knows $\beta\cdot(Ac+Bz)=(\beta A)c$. The map
+$\beta\mapsto\beta A$ is injective on this space: $\beta A=0$ and $\beta B=0$ together
+say that $\beta$ annihilates all $n-s$ columns $(\alpha_i^{\,j})_{i\in\Lambda}$, which
+span $\F^{\lambda'}$. These are the relations, and there are no others: the shares are
+uniform on $\F^{\lambda'}$ and, given $c$, uniform on a coset of dimension $n-s-L$, so
+they carry exactly $\lambda'-(n-s-L)$ symbols of information about $c$.
+\end{proof}
+
+\begin{remark}[Durability is bought with unused coefficients]\label{rem:graded}
+Part (a) invites the reading that every key symbol has its own durability, the low
+indices lasting longest. Part (b) shows when this reading fails: as soon as the
+short-lived symbols become known. And a symbol that is used does become known in the
+cases that matter, because an adversary that is unbounded after the fact recovers it
+from what it protected. With $n-s=2$ and both coefficients used, one leaked share
+$c_0+\alpha c_1$ gives away $c_0$ once $c_1$ is known. Positions matter too: over
+$\F_5$ with $n-s=3$, the shares at the points $1$ and $4$ determine $c_1$ outright. So
+an epoch has to decide how many symbols it uses, and that number, not the index, fixes
+how many leaks all of them survive. What (a) does allow is to postpone the decision:
+coefficients that have not been used yet can still be left unused when a discovery is
+announced. The prefix property is a weak form of the strong security of ramp schemes
+\cite{Yam86,IY06}, in which no part of the secret leaks to an unqualified set.
+\end{remark}
+
+\begin{theorem}[Keys with different lifetimes]\label{thm:tiers}
+\status{Proved; averaging step in Lean for integers; small cases Tested}
+Let a scheme in the sense of Definition~\ref{def:scheme}, with $w$ symbols per path
+and agreement whenever at most $s$ paths are silenced, output an everlasting key of
+$E$ symbols and a dividend key of $V$ symbols such that, for every silenced set,
+(1)~both keys together are uniform given any leak set of the adversary of depth $d$,
+and (2)~the everlasting key is uniform given the symbols on any $r$ paths
+\emph{together with the dividend key}. Write
+$C_d=C_{r,d}(a)$. If $\Cinf>0$ then
+\[
+  \frac{E}{\Cinf}+\frac{V}{C_d}\;\le\;w ,
+\]
+and if $\Cinf=0$ then $E=0$ and $V\le w\,C_d$. For $q>n$ and
+$\theta\in\{0,1/w,\dots,1\}$ the bound is met by running the scheme of
+Theorem~\ref{thm:cap} with $L=\Cinf$ on $\theta w$ of the symbols and, with fresh
+randomness, with $L=C_d$ on the other $(1-\theta)w$ symbols. Within one sharing, an
+adversary that reads $r$ paths holds $(E+V-\Cinf)^+$ relations among the used symbols
+(Proposition~\ref{prop:graded}(b)); for some choices of the $r$ paths these relations,
+together with the dividend key, determine symbols of the everlasting key.
+\end{theorem}
+\begin{proof}
+If $r\ge n-s$ then $\Cinf=0$, and $E=0$ and $V\le w\,C_d$ by Theorem~\ref{thm:cap}(i).
+Let $r<n-s=:N$. Fix a leak set $\Lambda_d$ of depth $d$ with
+$\lambda_d=\min(r,\cov_d(a))$ elements, silence $s$ paths outside it, and let
+$A\supseteq\Lambda_d$ be the set of the $N$ delivered paths. As in
+Theorem~\ref{thm:cap}(i), both keys are functions of the delivered transcript
+$\cT=(\cT_i)_{i\in A}$. Entropies are in units of $\log q$.
+
+Order the paths of $A\setminus\Lambda_d$ uniformly at random, as
+$i_1,\dots,i_{N-\lambda_d}$, and let
+\[
+  \beta_j=\mathbb{E}\,H\bigl(\cT_{i_j}\bigm|\cT_{\Lambda_d},\cT_{i_1},\dots,
+  \cT_{i_{j-1}},K_V\bigr),
+\]
+the expectation being over the order. Then $\beta_1\ge\beta_2\ge\cdots$: removing
+$\cT_{i_j}$ from the condition of the term $j+1$ can only increase it, and after the
+removal it is distributed like the term $j$, because $(i_{j+1};i_1,\dots,i_{j-1})$
+and $(i_j;i_1,\dots,i_{j-1})$ are equally distributed.
+
+\emph{Dividend key.} By (1), $V=H(K_V\mid\cT_{\Lambda_d})$, and $K_V$ is a function
+of $\cT$, so
+\[
+  V=H(\cT_{A\setminus\Lambda_d}\mid\cT_{\Lambda_d})
+  -H(\cT_{A\setminus\Lambda_d}\mid\cT_{\Lambda_d},K_V)
+  \;\le\;w(N-\lambda_d)-\sum_j\beta_j ,
+\]
+where the sum is the chain rule along the order.
+
+\emph{Everlasting key.} For every order,
+$\Lambda=\Lambda_d\cup\{i_1,\dots,i_{r-\lambda_d}\}$ is a set of $r$ paths, so by (2)
+$E=H(K_E\mid\cT_\Lambda,K_V)\le H(\cT_{A\setminus\Lambda}\mid\cT_\Lambda,K_V)$. By
+the chain rule and the expectation over the order, $E\le\sum_{j>r-\lambda_d}\beta_j$.
+
+Since $\beta$ is nonincreasing, its last $N-r$ terms average at most as much as all
+its $N-\lambda_d$ terms. Hence
+\[
+  \frac{E}{N-r}\;\le\;\frac1{N-\lambda_d}\sum_j\beta_j\;\le\;w-\frac{V}{N-\lambda_d},
+\]
+which is the claim, because $N-r=\Cinf$ and $N-\lambda_d=C_d$. For the construction,
+the two sharings are independent; each is private against the leak sets of depth $d$,
+and the first is private against any $r$ paths. For natural numbers the
+averaging step is \texttt{later\_terms\_average\_less} and \texttt{tier\_line} in
+Lean; the inequality is homogeneous, so rational values follow by clearing
+denominators, and real values are not formalised.
+\end{proof}
+\sezgi A dividend symbol is a loan against the families. When the families fall the
+loan is called in, and within one sharing it is repaid from the everlasting symbols.
+Two separate sharings keep the two accounts apart, and the theorem says that nothing
+does better: every scheme lies on or below the straight line between ``all
+everlasting'' and ``all dividend''.
+
+\begin{proposition}[Computational realisation]\label{prop:real}
+\status{Proved, by the reductions of \cite{Fluid04}}
+Let every path be realised as the path channel of \cite{Fluid04}: a fresh, signed,
+ephemeral key pair of the family of the path, and the symbol masked by a pseudorandom
+generator applied to the encapsulated key. Assume, as \cite{Fluid04} does, that no
+endpoint is compromised in the epoch, that the signing keys have not been stolen (or
+have been revoked and replaced), and that shares and ephemeral secret keys are erased
+when the epoch ends. Let the epoch use $L$ key symbols.
+\begin{enumerate}[label=(\alph*)]
+  \item (everlasting part) If $L\le n-s-r$, then against an adversary that is bounded
+        during the epoch, records at most $r$ paths and is unbounded afterwards, the
+        statistical distance between the key and a uniform string, given the view, is
+        at most $\varepsilon_{\mathrm{sig}}$.
+  \item (dividend) Fix a set $\Lambda$ of at most $n-s-L$ paths. Against a bounded
+        adversary that is given the symbols on $\Lambda$ and records what it likes,
+        the advantage in distinguishing the key from uniform is at most
+        $\varepsilon_{\mathrm{sig}}+\sum_i\bigl(\varepsilon^{\mathrm{cpa}}_{\pi(i)}
+        +\varepsilon_{\mathrm{prg}}\bigr)$,
+        where the sum runs over the paths outside $\Lambda$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+A forgery is useful only during the epoch and has probability at most
+$\varepsilon_{\mathrm{sig}}$; without one, every path is delivered as sent or is
+silenced. (a) A path that was not recorded gives the adversary nothing, and in the
+worst case every recorded path is read later. So at most $r\le n-s-L$ paths leak and
+Proposition~\ref{prop:graded}(b) applies, against an unbounded distinguisher. (b) For
+each path outside $\Lambda$ in turn, replace the encapsulated key by a uniform one
+(the family of the path is assumed secure against this adversary, and the ephemeral
+secret key is erased), then the mask by a uniform string, exactly as in the proof of
+computational secrecy in \cite{Fluid04}. The steps do not depend on which paths the
+adversary chooses to record, so the choice may be adaptive. After them the paths
+outside $\Lambda$ are ideal and Proposition~\ref{prop:graded}(b) gives advantage zero.
+\end{proof}
+
+\section{Allocation: which family carries how much}\label{sec:alloc}
+
+By Corollary~\ref{cor:hndl}(b), against an adversary that records everything the
+designer wants an allocation with a small coverage.
+
+\begin{definition}[Value, fractional hitting number]\label{def:value}
+Let $p$ range over the probability vectors on $\Phi$ and write
+$p(H)=\sum_{f\in H}p_f$. The \emph{value} at depth $d$ is
+\[
+  v_d(\Phi)\;=\;\min_{p}\ \max_{|D|\le d}\ p(\hit(D)) .
+\]
+It is the value of the zero-sum game in which the designer hides one path in a family
+and the adversary, with $d$ discoveries, wins if it breaks that family. The
+\emph{fractional hitting number} of the kill sets is
+\[
+  \tauf(\Phi)\;=\;\min\Bigl\{\sum_{e\in\cD}w_e:\ w\ge0,\
+  \sum_{e\in\cK(f)}w_e\ge1\ \text{for every } f\in\Phi\Bigr\}.
+\]
+\end{definition}
+
+\begin{theorem}[Allocation game]\label{thm:alloc}\status{Proved; part (c) Known; Tested}
+Assume that every kill set is nonempty.
+\begin{enumerate}[label=(\alph*)]
+  \item For every $n$: $\ n\,v_d\ \le\ \min_a\cov_d(a)\ \le\ n\,v_d+m-1$.
+  \item $v_0=0$, $v_d$ is nondecreasing in $d$, $v_d=1$ if and only if
+        $d\ge\tau(\Phi)$, and $v_d\le1-1/m$ for $d<\tau(\Phi)$.
+  \item $v_1=1/\tauf(\Phi)$, and $\tauf(\Phi)\le\tau(\Phi)$.
+  \item For $1\le d\le\tau$: $\ d/\tau\ \le\ v_d\ \le\ \min(1,\,d/\tauf)$. In
+        particular $v_d=d/\tau$ when $\tauf=\tau$, for example when the kill sets are
+        pairwise disjoint.
+  \item Deciding whether $v_d=1$ is the hitting set problem, which is set covering with
+        the roles of sets and elements exchanged and is NP-complete when $d$ is part
+        of the input \cite{Karp72}. For fixed $d$, $v_d$ is the optimum of
+        a linear program with $m+1$ variables and $O(|\cD|^d)$ constraints.
+\end{enumerate}
+If some kill set is empty, $v_d=0$ for every $d$: all the load goes to that family.
+\end{theorem}
+\begin{proof}
+(a) For an allocation $a$ the vector $a/n$ is a probability vector, which gives the
+lower bound. For the upper bound let $p$ be optimal and choose integers $a_f$ with
+$|a_f-np_f|<1$ and $\sum_fa_f=n$ (round down, then round up as many fractional
+entries as needed). If $\hit(D)\neq\Phi$ then
+$\sum_{f\in\hit(D)}a_f<n\,p(\hit(D))+|\hit(D)|\le n\,v_d+m-1$. If $\hit(D)=\Phi$ then
+$v_d=1$ and the sum is $n$.
+
+(b) $\hit(\emptyset)=\emptyset$, and a larger $d$ allows more sets $D$. If
+$d\ge\tau$, a minimum hitting set $D$ gives $p(\hit(D))=1$ for every $p$. If
+$d<\tau$, every $D$ with $|D|\le d$ misses a family, so the uniform vector gives
+$p(\hit(D))\le1-1/m$.
+
+(c) By definition $v_1$ is the least $v$ for which some probability vector $p$ has
+$\sum_{f:\,e\in\cK(f)}p_f\le v$ for every $e$. With $z=p/v$ this reads
+\[
+  \frac1{v_1}\;=\;\max\Bigl\{\sum_{f}z_f:\ z\ge0,\
+  \sum_{f:\,e\in\cK(f)}z_f\le1\ \text{for every } e\in\cD\Bigr\},
+\]
+the fractional matching number of the hypergraph with vertex set $\cD$ and edges
+$\cK(f)$. Its linear programming dual is the program that defines $\tauf$, so the two
+optima are equal \cite{Fur88}. An integral hitting set is a feasible $w$, hence
+$\tauf\le\tau$; in the other direction the ratio $\tau/\tauf$ is at most logarithmic
+in the largest number of families that one discovery breaks \cite{Lov75}.
+
+(d) Let $p$ be optimal for $d=1$. For $|D|\le d$,
+$p(\hit(D))\le\sum_{e\in D}p(\hit(\{e\}))\le d/\tauf$. For the lower bound let $T$ be
+a minimum hitting set and let $D$ be a uniformly random $d$-subset of $T$. Every
+family $f$ has an element $e_f\in T\cap\cK(f)$, and
+$\Pr[f\in\hit(D)]\ge\Pr[e_f\in D]=d/\tau$. So for every $p$ the expectation of
+$p(\hit(D))$ is at least $d/\tau$, and some $D$ reaches it.
+
+(e) By (b), $v_d=1$ exactly when a hitting set of size $d$ exists.
+\end{proof}
+\sezgi (a) says that with many paths the fraction that $d$ discoveries can read is
+$v_d$, and that no allocation does better. (c) says how to weigh the families: those
+that fall together must share one unit of weight. Counting families is the wrong
+measure, as it was for the flat margin of \cite{Rhei02}.
+
+\begin{remark}[Example: the portfolio of Rhei]\label{rem:rhei}
+The prototype of \cite{Rhei02} has six families and seven discoveries. ``Generic
+lattice'' breaks ML-KEM, FrodoKEM and sntrup761; ``generic code'' breaks HQC and
+Classic McEliece; ``isogeny structure'' breaks the isogeny component; four structural
+discoveries break one family each. Here $\tau=\tauf=3$ and $v_d=d/3$. An optimal
+allocation gives one third of the paths to each of the three groups. An equal load on
+every family gives half of the paths to the lattice group: with one path per family a
+single discovery reads $3$ of $6$ paths instead of $2$, and two discoveries read $5$
+instead of $4$. With $12$ fully recorded paths, none silenced, and depth $2$ the key
+has $2$ symbols with two paths per family and $4$ with the optimal allocation. The
+lower bound of (d) can be strict: for three families whose kill sets are the edges of
+a triangle, $\tau=2$, $\tauf=3/2$ and $v_1=2/3>1/2$.
+\end{remark}
+
+\begin{proposition}[The depth rule of Rhei is a coverage]\label{prop:rhei}
+\status{Proved; Tested}
+Rhei gives one share to each family and, with $B$ the set of families announced
+broken and $\tau^{*}$ the target residual depth, uses the threshold
+$k=\min\{k:\tau_k(\Phi\mid B)\ge\tau^{*}\}$ \cite{Rhei02}. Then
+\[
+  k\;=\;|B|+\cov_{\tau^{*}-1}(\mathbf 1_{\Phi\setminus B})+1 ,
+\]
+where $\mathbf 1_{\Phi\setminus B}$ puts load $1$ on every family outside $B$. So the
+rule sets the privacy threshold $k-1$ to the number of families announced broken plus
+the worst-case leak count at depth $\tau^{*}-1$ among the others. For $B=\emptyset$ it
+is the point $L=1$, $r=n$, $a=\mathbf 1$ of Corollary~\ref{cor:hndl}.
+\end{proposition}
+\begin{proof}
+$\tau_k(\Phi\mid B)\ge\tau^{*}$ means that no $D$ with $|D|\le\tau^{*}-1$ has
+$|B\cup\hit(D)|\ge k$, that is,
+$k>|B|+\max_{|D|\le\tau^{*}-1}|\hit(D)\setminus B|$.
+\end{proof}
+
+\begin{proposition}[No allocation fits every depth]\label{prop:universal}
+\status{Proved; Tested}
+Assume that every kill set is nonempty and that $\tau\ge2$, and let
+\[
+  \upsilon(\Phi)\;=\;\max_{p}\ \min_{1\le d<\tau}\
+  \frac{v_d}{\max_{|D|\le d}p(\hit(D))} .
+\]
+Then $0<\upsilon\le1$, $\upsilon$ is the optimum of a linear program, and
+$\upsilon=1$ exactly when one vector $p$ is optimal at every depth. This need not
+happen. For four families with the kill sets $\{0\}$, $\{1,2\}$, $\{1,3\}$, $\{2,3\}$,
+$v_1=2/5$ is attained only by $p=(2,1,1,1)/5$ and $v_2=3/4$ only by the uniform
+vector; $\upsilon=19/20$, attained by $p=(7,4,4,4)/19$. With $20$ paths the only
+allocation that is optimal against one discovery is $(8,4,4,4)$ and the only one that
+is optimal against two is $(5,5,5,5)$. In the portfolio of Rhei, $\upsilon=1$.
+\end{proposition}
+\begin{proof}
+The constraints $p(\hit(D))\le v_{|D|}/u$ are linear in $p/u$, which gives the linear
+program; $\upsilon\le1$ because no $p$ beats $v_d$. In the example, the first family
+is broken by discovery $0$ and the other three pairwise share the discoveries $1$,
+$2$, $3$. For $d=1$ the fractional matching number is $1+3/2$, attained only when the
+first family has weight $1$ and the others $1/2$. For $d=2$, a discovery pair
+$\{0,e\}$ breaks the first family and two of the others, and a pair without $0$
+breaks the other three. If the first family has weight $p_0$, adding the three
+constraints of the first kind gives $2+p_0\le3v$, and the second kind gives
+$1-p_0\le v$; so $v\ge3/4$, with equality only for $p_0=1/4$ and then only for the
+uniform vector. The value of $\upsilon$ and the statement about $20$ paths are
+computed (§\ref{sec:proto}).
+\end{proof}
+\sezgi The right allocation depends on the depth one designs for, and the depth
+depends on the lifetime (§\ref{sec:life}). When the lifetime is not known, the vector
+of the linear program is the best compromise; here it is within a factor $20/19$ of
+the optimum at both depths.
+
+\subsection{Hybrid components}\label{sec:hybrid}
+
+\begin{definition}[Clauses]\label{def:clauses}
+A \emph{kill structure} gives every family $f$ a set $\cK(f)$ of \emph{clauses}, each
+a nonempty set of discoveries, and $f$ is broken by $D$ when $D$ contains every
+discovery of one clause: $\hit(D)=\{f:\ c\subseteq D\text{ for some }c\in\cK(f)\}$. A
+kill set is the case in which every clause has one element. A \emph{hybrid} of $f$
+and $g$, which stays secure while either component does, has the clauses $c\cup c'$
+with $c\in\cK(f)$ and $c'\in\cK(g)$.
+\end{definition}
+
+\begin{proposition}[What survives the generalisation]\label{prop:hybrid}
+\status{Proved; Tested}
+With clauses and $\tau(\Phi)=\min\{|D|:\hit(D)=\Phi\}$, Lemma~\ref{lem:leak},
+Theorem~\ref{thm:cap}, Corollary~\ref{cor:hndl}, Proposition~\ref{prop:graded},
+Theorem~\ref{thm:tiers} and Theorem~\ref{thm:alloc}(a), (b) hold as stated; deciding
+whether $v_d=1$ stays NP-hard, since it contains the hitting set problem; and $v_d$ is
+still the optimum of a linear program over the maximal sets $\hit(D)$, $|D|\le d$. Theorem~\ref{thm:alloc}(c) and (d) do not survive: $v_1=0$ as soon as no
+family has a clause with one element. For three hybrids of pairs taken from three
+groups with one kill event each, $(v_0,v_1,v_2,v_3)=(0,0,1/3,1)$, against
+$(0,1/3,2/3,1)$ for the three plain families. A hybrid of two families that share a
+kill event gains nothing against that event: the union of the two clauses is the
+event itself.
+\end{proposition}
+\begin{proof}
+The proofs of the listed statements use only that $\hit$ is monotone in $D$. In the
+example one discovery completes no clause and two discoveries complete exactly one;
+some family has weight at least $1/3$, and the uniform vector attains it.
+\end{proof}
+\sezgi A hybrid moves the whole curve one step to the right: the adversary needs one
+more discovery to read anything. It pays for this with two mechanisms on every path;
+§\ref{sec:cost} puts a price on that.
+
+\subsection{The cost of an allocation}\label{sec:cost}
+
+\begin{definition}[Price of a key symbol]\label{def:cost}
+A path bound to family $f$ costs $\kappa_f>0$ per epoch; in the path channel of
+\cite{Fluid04} this is the size of one ephemeral public key and one ciphertext. For
+real loads $x\ge0$ the cost is $\sum_f\kappa_fx_f$. Against an adversary that records
+every path and silences none, the \emph{price} of a key symbol at depth $d$ is
+\[
+  \varpi_d\;=\;\min\Bigl\{\sum_f\kappa_fx_f:\ x\ge0,\
+  \sum_{f\notin\hit(D)}x_f\ge1\ \text{for every } |D|\le d\Bigr\},
+\]
+the cost of the cheapest loads that leave one unit outside every set that $d$
+discoveries can break (Corollary~\ref{cor:hndl}(b)).
+\end{definition}
+
+\begin{proposition}[Price]\label{prop:cost}\status{Proved; Tested}
+\begin{enumerate}[label=(\alph*)]
+  \item $\varpi_d=\infty$ exactly when $d\ge\tau$.
+  \item For $d<\tau$, $\varpi_d$ is the optimum of the linear program of
+        Definition~\ref{def:cost} and of its dual,
+        $\max\{\sum_Hy_H:\ y\ge0,\ \sum_{H\not\ni f}y_H\le\kappa_f\text{ for every }f\}$,
+        where $H$ ranges over the maximal sets $\hit(D)$ with $|D|\le d$.
+  \item If every $\kappa_f=1$, then $\varpi_d=1/(1-v_d)$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) If $d\ge\tau$, some $D$ breaks every family and its constraint reads $0\ge1$;
+otherwise a large load on every family is feasible. (b) is linear programming
+duality. (c) Write $x=Xp$ with $p$ a probability vector; the constraints read
+$X(1-p(\hit(D)))\ge1$, so the least $X$ for a given $p$ is
+$1/(1-\max_Dp(\hit(D)))$, and an optimal $p$ of the game minimises it.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+family & public key & ciphertext & $\kappa_f$\\
+\midrule
+ML-KEM-768 & 1184 & 1088 & 2272\\
+FrodoKEM-976 & 15632 & 15792 & 31424\\
+sntrup761 & 1158 & 1039 & 2197\\
+HQC-3 & 4514 & 8978 & 13492\\
+Classic McEliece 460896 & 524160 & 156 & 524316\\
+\bottomrule
+\end{tabular}
+\caption{Sizes in bytes of the five real components of the prototype of
+\cite{Rhei02}, as reported by liboqs 0.16.0.}
+\label{tab:cost}
+\end{table}
+
+\begin{remark}[Numbers]\label{rem:cost}
+The five families of Table~\ref{tab:cost} form two groups, so $\tau=2$. At depth $1$
+the price is $\varpi_1=15689$ bytes per key symbol and epoch, with one path on
+sntrup761 and one on HQC-3. One path on each of the five families yields two key
+symbols for $573701$ bytes, $286850.5$ each: eighteen times the price, almost all of it
+the public key of Classic McEliece, which the path channel sends afresh in every
+epoch. A hybrid of sntrup761 and HQC-3 on a single path costs the same $15689$ bytes
+and also yields one key symbol at depth $1$: the hybrid saves a path, not bytes.
+Depth $2$ is not for sale with these five families. It needs a third group, and no
+component of a third group is real today: the isogeny slot of the prototype is ideal.
+\end{remark}
+
+\section{Time}\label{sec:time}
+
+\subsection{Announcements help the future only}\label{sec:past}
+
+\begin{definition}[Timeline]\label{def:timeline}
+$D_t\subseteq\cD$ is the set of discoveries that the adversary holds at time $t$, and
+$A_x\subseteq\cD$ is the set announced when epoch $x$ is set up, for example through
+the bulletins of \cite{Rhei02}. Both grow with time. $Z_x(t)=D_t\setminus A_x$ are the
+discoveries held at time $t$ that were unannounced at epoch $x$.
+\end{definition}
+
+\begin{proposition}[No repair of the past]\label{prop:past}\status{Proved; Tested}
+Let epoch $x$ use $L$ key symbols (Proposition~\ref{prop:graded}). In the worst case
+over recordings, its key is still uniform given what the adversary has read at time
+$t$ if and only if
+\[
+  \min\Bigl(r,\ \sum_{f\in\hit(D_t)}a^x_f\Bigr)\;\le\;n-s-L .
+\]
+If $a^x$ puts no load on $\hit(A_x)$, the set $D_t$ can be replaced by $Z_x(t)$; in
+particular the key is secret at time $t$ whenever $|Z_x(t)|\le d$ and
+$L\le n-s-\min(r,\cov_d(a^x))$. Consequently:
+\begin{enumerate}[label=(\roman*)]
+  \item an announcement helps every later epoch, whose load moves to the surviving
+        families;
+  \item nothing that is done after epoch $x$ enters the condition for epoch $x$, and
+        an announcement after $x$ counts against epoch $x$ exactly like a secret
+        discovery;
+  \item a key with $L\le n-s-r$ satisfies the condition at every time.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+At time $t$ the leaking paths of epoch $x$ are the recorded paths whose family lies
+in $\hit(D_t)$; by the argument of Lemma~\ref{lem:leak} their largest possible number
+is the left-hand side. Proposition~\ref{prop:graded}(b) gives both directions.
+Families in $\hit(A_x)$ carry no load in the second statement, so they do not
+contribute.
+\end{proof}
+\sezgi A recorded epoch is a sealed letter. Whether it will be opened depends on how
+it was sealed and on what the adversary learns later, not on how later letters are
+sealed. This is the remark ``adaptation cannot rescue the past'' of \cite{Rhei02},
+now with a count.
+
+\subsection{Lost epochs and the price of the chain}\label{sec:burst}
+
+\begin{definition}[Burst tolerance]\label{def:burst}
+Fix $\lambda$. An epoch is \emph{within design} if at most $\lambda$ of its paths
+leak and \emph{lost} otherwise; in a lost epoch all paths may leak. Epochs are lost
+when the tap is wider than $r$ for a while, or when more discoveries than planned
+fall on the allocation of that epoch. A \emph{multi-epoch scheme} outputs a key
+$K^e\in\F^\ell$ in every epoch $e$, with agreement as in Definition~\ref{def:scheme}
+and at most $w$ symbols per path and epoch;
+the parties may keep state between epochs and share no secret before epoch~1. The
+scheme has \emph{burst tolerance} $c$ if $K^e$ is uniform and independent of the view
+of the adversary together with all other keys whenever at least one of the epochs
+$\max(1,e-c),\dots,e$ is within design.
+\end{definition}
+
+\begin{theorem}[Rate, bursts, silencing and leaks]\label{thm:burst}
+\status{Proved; (i) Tested on small linear schemes; (ii) Tested}
+\begin{enumerate}[label=(\roman*)]
+  \item Every multi-epoch scheme with burst tolerance $c$ satisfies
+        $\ \ell\,(c+1)\le w\cdot\max(0,\,n-s-\lambda)$.
+  \item For $q>n$ and $w=1$, every $\ell$ with $\ell\,(c+1)\le n-s-\lambda$ is
+        achieved by the shift-register chain of \cite{Fluid04} over the ramp scheme
+        of Theorem~\ref{thm:cap}.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(i) Let the adversary silence the same $s$ paths in every epoch. Let the epochs
+$x\equiv1 \pmod{c+1}$ be within design, with the same $\lambda$ leaking paths outside
+the silenced ones (as in the proof of Theorem~\ref{thm:cap}, if $\lambda>n-s$ take
+$n-s$ of them), and let all other epochs be lost. Every epoch $e$ has an epoch within
+design among $\max(1,e-c),\dots,e$, so every key must be secret given the view and
+the other keys; by the chain rule the keys $K^1,\dots,K^T$ are jointly uniform given
+the view. Take $T=N(c+1)$. As in Theorem~\ref{thm:cap}(i), all keys are functions of
+the delivered transcript. The view contains that transcript except the symbols on
+the non-leaking paths of the $N$ epochs within design, at most $Nw(n-s-\lambda)$
+symbols. Hence $T\ell\le Nw(n-s-\lambda)$.
+
+(ii) In epoch $x$ the sender shares $F^x=(F^x_0,\dots,F^x_c)\in(\F^\ell)^{c+1}$ as
+the first $(c+1)\ell$ coefficients of the polynomial of Theorem~\ref{thm:cap}(ii);
+the other $n-s-(c+1)\ell\ge\lambda$ coefficients are random. With $R^0=0$ (for $c=0$ there is no state and $K^x=F^x_0$),
+\[
+  K^x=F^x_0+R^{x-1}_1,\qquad R^x_t=F^x_t+R^{x-1}_{t+1}\ (1\le t<c),\qquad R^x_c=F^x_c ,
+\]
+so that $K^e=\sum_{t=0}^{\min(c,e-1)}F^{e-t}_t$, and the block $F^x_t$ enters the key
+$K^{x+t}$ and no other. If epoch $x\in\{\max(1,e-c),\dots,e\}$ is within design, then
+by Proposition~\ref{prop:graded}(a) $F^x$ is uniform given the leaked shares of epoch
+$x$. The block $F^x_{e-x}$ is therefore uniform given those shares, the other blocks
+of $F^x$ and everything that happens in other epochs; these determine the view and
+all keys other than $K^e$. So $K^e$ is uniform given the view and the other keys.
+\end{proof}
+\sezgi The chain lets one good epoch pay for the next $c$ bad ones, so every epoch
+has to carry $c+1$ keys' worth of secret material. The theorem says that no cleverer
+bookkeeping avoids this price. With $c=0$ and $\ell=1$ it is the tight bound of
+\cite{Fluid04} again.
+
+\begin{remark}
+A secret of $\sigma$ symbols that is shared once, in advance, adds $\sigma$ once to the
+right-hand side of the count in (i) and does not change the rate. The hub pads of
+\cite{Fluid04} are not such a secret: they are used up in every epoch and established
+again, so a hub enters the count as a channel, and an honest hub is a channel that
+cannot leak (Definition~\ref{def:kill}).
+\end{remark}
+
+\subsection{A total recording budget}\label{sec:stream}
+
+The budget $r$ limits how wide the tap is. A different adversary has a tape of
+limited length: it may record anything, at any time, but at most $M$ symbols in
+total, and it eventually reads all of them (every family breaks, or it is unbounded
+after the fact).
+
+\begin{theorem}[Streaming keys]\label{thm:stream}
+\status{Known in essence; Proved; (ii) Tested}
+Symbols $y_1,y_2,\dots,y_N\in\F$ are transmitted one after another, and the adversary
+reads a set of at most $M$ of them.
+\begin{enumerate}[label=(\roman*)]
+  \item At every time $t$, the keys that the parties have agreed on with probability~1
+        and that are perfectly secret have at most $\max(0,t-M)$ symbols in total.
+  \item Let $q\ge N$, let $\alpha_1,\dots,\alpha_N\in\F$ be distinct, let the $y_i$ be
+        uniform and independent, and for $j=1,\dots,N-M$ let
+        \[
+          \kappa_j=\sum_{i=1}^{M+j}g_{j,i}\,y_i,\qquad
+          g_{j,i}=\prod_{u=M+j+1}^{N}(\alpha_i-\alpha_u).
+        \]
+        Then $\kappa_j$ is computable at time $M+j$, and
+        $(\kappa_1,\dots,\kappa_{N-M})$ is uniform and independent of the symbols
+        read by the adversary. So the bound of (i) is met at every time $t$ at once.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(i) As in Theorem~\ref{thm:cap}(i): the keys agreed at time $t$ are functions of
+$y_1,\dots,y_t$, and the adversary may have read $\min(M,t)$ of these.
+
+(ii) Row $j$ of $G=(g_{j,i})$, completed by zeros, is the evaluation at
+$\alpha_1,\dots,\alpha_N$ of the polynomial $\prod_{u>M+j}(x-\alpha_u)$ of degree
+$N-M-j$. The $N-M$ rows have different degrees below $N-M$, so they form a basis of
+the Reed-Solomon code of dimension $N-M$ \cite{RS60}. This code is maximum distance
+separable \cite{Sin64}: any $N-M$ columns of a generator matrix are linearly
+independent. Let $R$ be the set of positions read, enlarged to $M$ elements. The
+columns of $G$ outside $R$ form an invertible square matrix, so for every value of
+$(y_i)_{i\in R}$ the vector of keys is a bijective image of the uniform vector
+$(y_i)_{i\notin R}$.
+\end{proof}
+\sezgi The tape is a fee that is paid once: after $M$ symbols every further symbol is
+an everlasting key symbol. The parties do not need to know which symbols were
+recorded. The price is memory: the keys depend on everything sent so far. A scheme
+that extracts keys epoch by epoch, without state, cannot promise any single key
+against the same adversary, which can spend its tape on one epoch; the chain of
+§\ref{sec:burst} is the bounded-memory compromise between the two.
+
+\begin{remark}
+Without the requirement that $\kappa_j$ be ready at time $M+j$, (ii) is the coset
+coding of the wiretap channel of type~II with a maximum distance separable code
+\cite{OW84}. The staircase form is the basis adapted to the past subcodes of the
+code, known from the theory of trellises \cite{For94,KS95}; what is added here is its
+use for causal extraction that is optimal at every time. The
+construction needs $q\ge N$; an unbounded stream has to restart or enlarge the field.
+A recorder that can keep only a fraction of all ciphertexts is treated
+computationally in \cite{GWZ23}.
+\end{remark}
+
+\subsection{Lifetime}\label{sec:life}
+
+\begin{assumption}[Arrivals]\label{as:poisson}\status{Assumption}
+After an epoch is set up, the discoveries that were unannounced at that moment reach
+the adversary as a Poisson process of rate $\rho$. At set-up the adversary already
+holds at most $h$ unannounced discoveries. Nothing is assumed about \emph{which}
+discoveries arrive: the worst ones are taken.
+\end{assumption}
+
+\begin{theorem}[Lifetime]\label{thm:life}\status{Proved under
+Assumption~\ref{as:poisson}; Tested}
+Let the key of an epoch be protected at depth $d\ge h$, that is, let it use at most
+$n-s-\min(r,\cov_d(a))$ symbols of an allocation that avoids the announced breaks.
+Then the key is still secret after a lifetime $L$ with probability at least
+\[
+  1-\Pr[\Pois(\rho L)>d-h]\;=\;\sum_{i=0}^{d-h}e^{-\rho L}\frac{(\rho L)^i}{i!} .
+\]
+An everlasting key, of at most $n-s-r$ symbols, is secret for every $L$ with probability~1.
+\end{theorem}
+\begin{proof}
+The number of arrivals during the lifetime is Poisson with mean $\rho L$. If it is at
+most $d-h$ then $|Z_x(t)|\le d$ throughout the lifetime, and
+Proposition~\ref{prop:past} applies.
+\end{proof}
+
+\begin{remark}[Reading the theorem]\label{rem:mosca}
+For one family with one kill event and $d=h=0$ the theorem says that a key survives a
+lifetime $L$ with probability $e^{-\rho L}$; this is a probabilistic form of the
+rule of Mosca \cite{Mosca18}, which weighs the required lifetime of a secret and the
+time needed to migrate against the time until the break. The theorem extends it to several families and
+several discoveries. A Poisson model of the discovery of attacks is used in
+\cite{Brown19}. Table~\ref{tab:depth} shows the depth that a lifetime demands.
+A portfolio with break depth $\tau$ offers a dividend only for $d<\tau$: for the
+portfolio of Rhei ($\tau=3$) and a tolerated failure probability of $5\%$, the
+dividend is available only while $\rho L<0.818$. Beyond that, only everlasting keys
+qualify. The rate $\rho$ is not known; the table is a conversion, not a forecast.
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lccccc}
+\toprule
+expected discoveries $\rho L$ & $0.1$ & $0.5$ & $1$ & $2$ & $4$\\
+\midrule
+depth for failure probability $\le5\%$ & 1 & 2 & 3 & 5 & 8\\
+depth for failure probability $\le1\%$ & 1 & 3 & 4 & 6 & 9\\
+\bottomrule
+\end{tabular}
+\caption{Smallest depth $d$ with $\Pr[\Pois(\rho L)>d]\le\varepsilon$ ($h=0$).}
+\label{tab:depth}
+\end{table}
+
+\section{Prototype and numbers}\label{sec:proto}
+
+The directory \texttt{scythe/} of the repository contains the model
+(\texttt{scythe.py}), two check programs and a scenario test. All of it is research
+code: it is not constant time and must not be used in production.
+
+\begin{itemize}
+  \item \texttt{check/secrecy\_exhaustive.py}. Ramp scheme over $\F_5$ and $\F_7$
+        with up to four paths: for each of 150 leak sets the prefix of
+        Proposition~\ref{prop:graded}(a) is secret and no longer prefix is, and every
+        delivered set recovers the key (Theorem~\ref{thm:cap}(ii)). Used symbols: for
+        924 leak sets, the statements of Proposition~\ref{prop:graded}(b), including
+        the number of relations. Converses, on linear schemes only: on three small
+        leak structures that are not thresholds none exceeds the bound of
+        Theorem~\ref{thm:cap}(i); with two and three paths and two epochs none
+        exceeds the rate of Theorem~\ref{thm:burst}(i); with three and four paths and
+        one symbol per path over $\F_2$ and $\F_3$, and with three paths and two
+        symbols per path over $\F_2$ (all pairs of key subspaces), none lies beyond
+        the line of Theorem~\ref{thm:tiers}, while points on it exist, a mixed one
+        included; these searches take independent path symbols, a threshold leak
+        structure and no silenced path. Chain: all
+        15625 coin choices of a two-epoch instance, and a rank test of 2304
+        combinations of parameters and burst patterns in which the protected keys are
+        jointly uniform and the others are determined by the view
+        (Theorem~\ref{thm:burst}(ii)). Streaming: 211 prefixes of the generator matrix
+        are maximum distance separable and causal, and one instance is enumerated in
+        full (Theorem~\ref{thm:stream}(ii)).
+  \item \texttt{check/allocation\_game.py}. All 2837 kill-set configurations with at
+        most four families and three discoveries, and 300 random larger ones. On all
+        of them the optimum of every linear program is confirmed by a feasible
+        solution of its dual, and Theorem~\ref{thm:alloc}(b) to (e),
+        Remark~\ref{rem:tauk} and Proposition~\ref{prop:rhei} (against the code of
+        Rhei) hold. Theorem~\ref{thm:alloc}(a) is checked on 2937 of them with up to
+        four paths, and Lemma~\ref{lem:leak} by brute force on 536. The identity of
+        Corollary~\ref{cor:hndl}(c) is checked on 1295 parameter choices. Clauses:
+        150 random kill structures for Proposition~\ref{prop:hybrid}. Price: the two
+        linear programs of Proposition~\ref{prop:cost} agree on 2987 structures. The
+        example of Proposition~\ref{prop:universal} is verified, including all 1771
+        allocations of 20 paths.
+  \item \texttt{check/sizes\_oqs.py}. The sizes of Table~\ref{tab:cost} equal those
+        reported by liboqs 0.16.0.
+  \item \texttt{lean/Scythe.lean}. See §\ref{sec:lean}.
+  \item \texttt{test\_scythe.py}. Nine scenarios, among them the timeline below.
+\end{itemize}
+Not tested, only proved: the converses beyond the small linear cases above, the
+converse of Theorem~\ref{thm:stream} and Proposition~\ref{prop:real}.
+
+\paragraph{Timeline.} Twelve paths, $s=2$, $r=9$, the portfolio of Rhei, 600 epochs.
+``Module or cyclic structure'' is announced at epoch 150 and ``quasi-cyclic code'' at
+epoch 420; the adversary holds the second one secretly from epoch~1 and obtains
+``generic lattice'' secretly at epoch 425. At the end it reads whatever it recorded,
+with the best choice of recorded paths. A policy of depth $d$ uses $n-s-\lambda$ key
+symbols per epoch, where $\lambda$ is the worst-case leak count at depth $d$; the
+allocation is recomputed after every announcement. An epoch is \emph{exposed} when its
+leaks exceed $\lambda$; the adversary then holds as many linear relations among the
+key symbols of that epoch as the excess (Proposition~\ref{prop:graded}(b)).
+Table~\ref{tab:sim} counts key symbols.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+policy & produced & exposed & relations & covered & all break\\
+\midrule
+depth 3 (everlasting only) & 600 & 0 & 0 & 600 & 0\\
+depth 2 & 1200 & 0 & 0 & 451 & 1200\\
+depth 1 & 3600 & 2514 & 838 & 181 & 3600\\
+depth 1, load spread evenly & 2400 & 1676 & 838 & 181 & 2400\\
+depth 0 (nothing ever breaks) & 6000 & 6000 & 3238 & 0 & 6000\\
+\bottomrule
+\end{tabular}
+\caption{Key symbols over 600 epochs. ``Exposed'': symbols of the epochs whose leaks
+exceed the design. ``Relations'': linear relations among them that the adversary
+holds. ``Covered'': epochs in which the number of unannounced discoveries is within
+the depth of the policy; none of them is exposed (Proposition~\ref{prop:past}). ``All
+break'': symbols of exposed epochs when every family falls.}
+\label{tab:sim}
+\end{table}
+
+Three things are visible. First, when every family falls, only the policy that stays
+within the everlasting capacity keeps its keys; every other policy has used symbols
+that the families protected, and the relations then tie all used symbols of an epoch
+together. (Version 0.1 read the same numbers as ``every policy keeps the everlasting
+floor''; this was Correction~2.) Second, spreading the load evenly over the surviving
+families produces a third less key than the optimal allocation at the same depth and
+exposes the same epochs. Third, depth 2 loses nothing here although three discoveries
+lie in the future of the first 149 epochs: the bound is a worst case, and these three
+discoveries overlap. In 20000 sampled futures with $\rho L=1$ and randomly drawn
+discoveries the exposure frequencies at depths $0$, $1$ and $2$ were $0.638$, $0.175$
+and $0.020$, against the bounds $0.632$, $0.264$ and $0.080$ of
+Theorem~\ref{thm:life} (the first within sampling error).
+
+\paragraph{Reproducing.}
+\begin{verbatim}
+python3 scythe/check/secrecy_exhaustive.py     SECRECY CHECKS PASSED
+python3 scythe/check/allocation_game.py        ALLOCATION CHECKS PASSED
+python3 scythe/test_scythe.py                  ALL TESTS PASSED
+.venv/bin/python scythe/check/sizes_oqs.py     SIZES MATCH liboqs 0.16.0
+lean scythe/lean/Scythe.lean                   12 axiom lines, no sorryAx
+\end{verbatim}
+
+\section{Formal verification (Lean 4)}\label{sec:lean}
+
+The file \texttt{scythe/lean/Scythe.lean} checks the arithmetic skeleton of this note
+with Lean 4.36.0, without Mathlib: twelve theorems, no \texttt{sorryAx}, and no axioms
+beyond \texttt{propext} and \texttt{Quot.sound}.
+\begin{itemize}
+  \item \texttt{no\_dividend\_when\_all\_break}, \texttt{recording\_irrelevant},
+        \texttt{dividend}: parts (a), (b) and (c) of Corollary~\ref{cor:hndl};
+        \texttt{everlasting\_floor}: the everlasting capacity never exceeds the
+        capacity.
+  \item \texttt{used\_symbols\_safe}, \texttt{relations\_known}: the counts of
+        Proposition~\ref{prop:graded}(b).
+  \item \texttt{tight\_bound}: the bound of \cite{Fluid04} follows from
+        Theorem~\ref{thm:burst}(i).
+  \item \texttt{later\_terms\_average\_less}, \texttt{tier\_line}: the averaging step
+        of Theorem~\ref{thm:tiers} for natural numbers, with the two entropy
+        inequalities of its proof as hypotheses.
+\end{itemize}
+The secrecy of the ramp scheme, the duality arguments of §\ref{sec:alloc}, the entropy
+steps of the converses and the averaging step for real values are not formalised.
+
+\section{Limits and open problems}\label{sec:limits}
+
+\begin{enumerate}
+  \item \textbf{The unit of recording.} \status{Open} The budgets $r$ and $M$ count
+        whole symbols. An adversary that stores arbitrary functions of the traffic is
+        the adversary of the bounded storage model \cite{Maurer92,ADR02}; against it
+        a public linear extraction is useless, since the keys themselves can be
+        stored. Here the traffic of an unbroken family is encrypted when it is recorded,
+        so the adversary cannot compute functions of its plaintext at that time; but
+        it can keep part of a ciphertext and search for the rest later. We do not model
+        partial recording.
+  \item \textbf{Kill sets.} \status{Assumption} The model sees only known relations
+        between families. A discovery that is in no kill set today breaks the
+        analysis; the everlasting part does not depend on kill sets at all.
+  \item \textbf{Closed forms for hybrids.} \status{Open} With clauses
+        (§\ref{sec:hybrid}) the value $v_d$ is still a linear program, but nothing
+        like $1/\tauf$ is known.
+  \item \textbf{The arrival process.} \status{Assumption} There is no data for the
+        rate $\rho$, and arrivals need not be memoryless. Taking the worst discovery
+        at every arrival is pessimistic (§\ref{sec:proto}).
+  \item \textbf{Price under a recording budget.} \status{Open}
+        Proposition~\ref{prop:cost} prices a key symbol when every path is recorded
+        and none is silenced, with real loads. The integer problem and the case
+        $r<n$ are open.
+  \item \textbf{A third group.} \status{Open} Depth $2$ needs three groups of
+        families. Lattices and codes are two; no real component of a third group is
+        available to the prototypes today.
+  \item \textbf{Weighted Rhei.} Answered by version 0.3 of Rhei \cite{Rhei03}, which
+        gives shares to families by weight, as Remark~\ref{rem:rhei} suggests, and
+        counts availability by weight as well: with six shares and depth 2 the
+        threshold falls from $6$ to $5$, and an unavailable family removes as many
+        shares as its weight. How the parties agree on new weights in every epoch is
+        open there.
+  \item \textbf{How far from universal.} \status{Open}
+        Proposition~\ref{prop:universal} shows that $\upsilon$ can be below $1$. We
+        have no lower bound on $\upsilon$ in terms of the kill structure.
+  \item \textbf{Formalisation.} \status{Open} Only the arithmetic core is checked in
+        Lean (§\ref{sec:lean}).
+  \item \textbf{Computational model.} Proposition~\ref{prop:real} inherits the
+        game-based model of \cite{Fluid04}; no claim is made about universal
+        composability or long-term security in the sense of \cite{MQU10}.
+  \item \textbf{External review.}
+\end{enumerate}
+
+\begin{thebibliography}{99}\small
+
+\bibitem{ADR02} Y.~Aumann, Y.~Z.~Ding, M.~O.~Rabin. Everlasting security in the bounded storage model. \emph{IEEE Trans.\ Inf.\ Theory} 48(6), 2002.
+
+\bibitem{AS14} H.~Ahmadi, R.~Safavi-Naini. Multipath private communication: an information theoretic approach. arXiv:1401.3659, 2014.
+
+\bibitem{BBMW14} J.~Braun, J.~Buchmann, C.~Mullan, A.~Wiesmaier. Long term confidentiality: a survey. \emph{Des.\ Codes Cryptogr.} 71(3), 2014.
+
+\bibitem{BDDGV94} C.~Blundo, A.~De~Santis, G.~Di~Crescenzo, A.~G.~Gaggia, U.~Vaccaro. Multi-secret sharing schemes. \emph{CRYPTO}, 1994.
+
+\bibitem{BLLLM13} A.~Balasubramanian, H.~D.~Ly, S.~Li, T.~Liu, S.~L.~Miller. Secure symmetrical multilevel diversity coding. \emph{IEEE Trans.\ Inf.\ Theory} 59(6), 2013.
+
+\bibitem{BM84} G.~R.~Blakley, C.~Meadows. Security of ramp schemes. \emph{Advances in Cryptology: Proceedings of CRYPTO~'84}, LNCS 196, Springer, 1985.
+
+\bibitem{Brown19} D.~R.~L.~Brown. An optimist's Poisson model of cryptanalysis. IACR ePrint 2019/1465, 2019.
+
+\bibitem{Brown21} D.~R.~L.~Brown. Layering diverse cryptography to lower risks of future and secret attacks: post-quantum estimates. IACR ePrint 2021/608, 2021.
+
+\bibitem{CY11} N.~Cai, R.~W.~Yeung. Secure network coding on a wiretap network. \emph{IEEE Trans.\ Inf.\ Theory} 57(1), 2011.
+
+\bibitem{DDWY93} D.~Dolev, C.~Dwork, O.~Waarts, M.~Yung. Perfectly secure message transmission. \emph{J.\ ACM} 40(1), 1993.
+
+\bibitem{ERSS12} S.~El~Rouayheb, E.~Soljanin, A.~Sprintson. Secure network coding for wiretap networks of type~II. \emph{IEEE Trans.\ Inf.\ Theory} 58(3), 2012.
+
+\bibitem{FAB19} A.~Frank, H.~Aydinian, H.~Boche. Delay optimal coding for secure transmission over a burst erasure wiretap channel. \emph{IEEE WCNC}, 2019.
+
+\bibitem{Fluid04} B.~Güvenç. Fluid Layered Key Establishment: everlasting secrecy under diversified assumptions. Version 0.4.1, 2026.
+
+\bibitem{For94} G.~D.~Forney~Jr. Dimension/length profiles and trellis complexity of linear block codes. \emph{IEEE Trans.\ Inf.\ Theory} 40(6), 1994.
+
+\bibitem{Fur88} Z.~Füredi. Matchings and covers in hypergraphs. \emph{Graphs Combin.} 4(1), 1988.
+
+\bibitem{GKS04} R.~Gandhi, S.~Khuller, A.~Srinivasan. Approximation algorithms for partial covering problems. \emph{J.\ Algorithms} 53(1), 2004.
+
+\bibitem{GRS06} H.~Gluesing-Luerssen, J.~Rosenthal, R.~Smarandache. Strongly-MDS convolutional codes. \emph{IEEE Trans.\ Inf.\ Theory} 52(2), 2006.
+
+\bibitem{GWZ23} J.~Guan, D.~Wichs, M.~Zhandry. Multi-instance randomness extraction and security against bounded-storage mass surveillance. \emph{TCC}, 2023.
+
+\bibitem{Her09} A.~Herzberg. Folklore, practice and theory of robust combiners. \emph{J.\ Comput.\ Secur.} 17(2), 2009.
+
+\bibitem{IY06} M.~Iwamoto, H.~Yamamoto. Strongly secure ramp secret sharing schemes for general access structures. \emph{Inf.\ Process.\ Lett.} 97(2), 2006.
+
+\bibitem{Karp72} R.~M.~Karp. Reducibility among combinatorial problems. In \emph{Complexity of Computer Computations}, Plenum, 1972.
+
+\bibitem{KRSAP26} W.~Kouam, S.~Rass, Z.~Seyedi, S.~Ahmad, E.~Pfluegel. A Stackelberg model for hybridization in cryptography. arXiv:2604.21436, 2026.
+
+\bibitem{KS95} F.~R.~Kschischang, V.~Sorokine. On the trellis structure of block codes. \emph{IEEE Trans.\ Inf.\ Theory} 41(6), 1995.
+
+\bibitem{Lov75} L.~Lovász. On the ratio of optimal integral and fractional covers. \emph{Discrete Math.} 13(4), 1975.
+
+\bibitem{Mas06} B.~Masucci. Sharing multiple secrets: models, schemes and analysis. \emph{Des.\ Codes Cryptogr.} 39(1), 2006.
+
+\bibitem{Maurer92} U.~Maurer. Conditionally-perfect secrecy and a provably-secure randomized cipher. \emph{J.\ Cryptology} 5(1), 1992.
+
+\bibitem{MKK26a} T.~Mallick, A.~Kundu, R.~Kompella. Onion-routed multi-circuit key establishment for quantum-resilient sessions. arXiv:2605.21349, 2026.
+
+\bibitem{MKK26b} T.~Mallick, A.~Kundu, R.~Kompella. Aquaman: a transparent proxy architecture for quantum resilient key establishment. arXiv:2605.06932, 2026.
+
+\bibitem{Mosca18} M.~Mosca. Cybersecurity in an era with quantum computers: will we be ready? \emph{IEEE Secur.\ Priv.} 16(5), 2018.
+
+\bibitem{MQU10} J.~Müller-Quade, D.~Unruh. Long-term security and universal composability. \emph{J.\ Cryptology} 23(4), 2010.
+
+\bibitem{MS04} E.~Martinian, C.-E.~W.~Sundberg. Burst erasure correction codes with low decoding delay. \emph{IEEE Trans.\ Inf.\ Theory} 50(10), 2004.
+
+\bibitem{OW84} L.~H.~Ozarow, A.~D.~Wyner. Wire-tap channel~II. \emph{AT\&T Bell Lab.\ Tech.\ J.} 63(10), 1984.
+
+\bibitem{Rass13} S.~Rass. On game-theoretic network security provisioning. \emph{J.\ Netw.\ Syst.\ Manage.} 21(1), 2013.
+
+\bibitem{Rhei02} B.~Güvenç. Rhei: a dialectic KEM with an adaptive threshold. Version 0.2, 2026.
+
+\bibitem{Rhei03} B.~Güvenç. Rhei: a dialectic KEM with an adaptive threshold. Version 0.3, 2026.
+
+\bibitem{RS09} S.~Rass, P.~Schartner. Game-theoretic security analysis of quantum networks. \emph{ICQNM}, 2009.
+
+\bibitem{RS60} I.~S.~Reed, G.~Solomon. Polynomial codes over certain finite fields. \emph{J.\ Soc.\ Indust.\ Appl.\ Math.} 8(2), 1960.
+
+\bibitem{SAKRS23} D.~Schatz, F.~Altheide, H.~Koerfgen, M.~Rossberg, G.~Schaefer. Virtual private networks in the quantum era: a security in depth approach. \emph{SECRYPT}, 2023.
+
+\bibitem{Shamir79} A.~Shamir. How to share a secret. \emph{Commun.\ ACM} 22(11), 1979.
+
+\bibitem{Sin64} R.~Singleton. Maximum distance $q$-nary codes. \emph{IEEE Trans.\ Inf.\ Theory} 10(2), 1964.
+
+\bibitem{SKS26} D.~Schatz, H.~Koerfgen, G.~Schaefer. A distributed protocol for multipath key reinforcement in virtual private networks. Preprint, accepted at QSNS 2026.
+
+\bibitem{Wei91} V.~K.~Wei. Generalized Hamming weights for linear codes. \emph{IEEE Trans.\ Inf.\ Theory} 37(5), 1991.
+
+\bibitem{WJSCN14} L.~Wang, S.~Jajodia, A.~Singhal, P.~Cheng, S.~Noel. $k$-zero day safety: a network security metric for measuring the risk of unknown vulnerabilities. \emph{IEEE Trans.\ Dependable Secure Comput.} 11(1), 2014.
+
+\bibitem{WS16} P.~Wang, R.~Safavi-Naini. A model for adversarial wiretap channels. \emph{IEEE Trans.\ Inf.\ Theory} 62(2), 2016.
+
+\bibitem{Yam86} H.~Yamamoto. Secret sharing system using $(k,L,n)$ threshold scheme. \emph{Electron.\ Commun.\ Japan (Part~I)} 69(9), 1986.
+
+\end{thebibliography}
+
+\appendix
+
+\section{Release notes}\label{sec:notes}
+
+Every review that these notes mention was carried out by an AI system; see the statement
+on AI use on the first page.
+
+\subsection*{v0.2.3 $\to$ v0.2.4}
+
+\paragraph{The name.} The model, and with it this note, is now called \emph{Scythe},
+after the tool of the one who harvests; the name was given by the owner of the project
+on 10 December 2026. The directory of the repository and its files are renamed
+accordingly (\texttt{scythe/}), and the title page states the licence. No statement
+changed.
+
+\subsection*{v0.2.2 $\to$ v0.2.3}
+
+\paragraph{Correction 8 (what the chain of Fluid achieves).} The abstract and the
+list of claims said that the chain of \cite{Fluid04} meets the bound of
+Theorem~\ref{thm:burst} and is optimal in rate. That is true of the shift-register
+chain run by one sender over a ramp scheme, which is the construction of part (ii) of
+the theorem. The construction of the Fluid paper lets both parties send a share on
+every path and therefore uses twice the traffic; version 0.5.1 of that paper withdrew
+the claim for it. The two sentences now say ``when one party sends''. No theorem
+changes. Found by the second independent review of the Fluid paper.
+
+\subsection*{v0.2.1 $\to$ v0.2.2}
+
+\paragraph{Correction 7 (the example of a secret shared in advance).} The remark after
+Theorem~\ref{thm:burst} gave the hub pads of \cite{Fluid04} as an example of a secret
+that is shared once and adds a constant to the count. Those pads are used up in every
+epoch and established again, so they are not a constant: a hub enters the count as a
+channel, and an honest hub is a channel that cannot leak
+(Definition~\ref{def:kill}). The remark now says so. What it says about a secret that
+is shared once is unchanged, and no theorem is affected. Found by the independent
+review of version 0.5 of the Fluid paper.
+
+\paragraph{Weighted Rhei.} The open problem of that name is answered by version 0.3 of
+Rhei \cite{Rhei03} (§\ref{sec:limits}).
+
+\subsection*{v0.2 $\to$ v0.2.1}
+A second independent review, of the material added in version 0.2, confirmed the proof
+of Theorem~\ref{thm:tiers} and found two faults in its statement.
+
+\paragraph{Correction 5 (keys with different lifetimes, hypothesis).} Requirement~(2)
+read ``any $r$ leaking paths''. If some paths can never leak (families with an empty
+kill set), this is weaker than what the proof uses, and the bound fails: with two such
+paths and one ordinary path, $r=2$ and $d=1$, the two symbols on the safe paths form
+an everlasting key of two symbols although $\Cinf=1$. The requirement now reads ``the
+symbols on any $r$ paths'', and the theorem states the agreement requirement and the
+admissible values of $\theta$.
+
+\paragraph{Correction 6 (relations within one sharing).} The theorem said that the
+relations an adversary holds within one sharing become relations on the everlasting
+key once the dividend key is known. This depends on which paths are read: over $\F_7$
+with four paths and one everlasting symbol, three of the six pairs of paths leave that
+symbol uniform. The sentence now says that some choices of the paths determine
+symbols of the everlasting key, and the number of relations is $(E+V-\Cinf)^+$.
+
+\paragraph{Other review findings.} The Lean proof of the averaging step is over
+natural numbers, and the status tag now says so; the list that matches Lean theorems
+with Corollary~\ref{cor:hndl} is corrected, and part~(b) and the factor $w$ are added
+to the Lean file. Proposition~\ref{prop:universal} states its hypotheses.
+Proposition~\ref{prop:hybrid} no longer claims that Theorem~\ref{thm:alloc}(e) holds
+``as stated''. The price with one path per family is $286850.5$, not $286850$. The
+search behind Theorem~\ref{thm:tiers} now includes two symbols per path, and its scope
+is stated. The notes of version 0.2 counted three settled questions; there were two,
+and two additions to the model. The code now rejects kill sets given as strings,
+empty clauses, loads and costs of the wrong length, and costs that are not positive.
+
+\paragraph{Claims narrowed.} The literature search was completed after version 0.2.
+The staircase generator of Theorem~\ref{thm:stream} is a known basis from the theory
+of trellises; games for choosing paths against an attacker and a Poisson model of
+cryptanalysis are prior art. §\ref{sec:scope} cites them and restates what is claimed.
+Theorem~\ref{thm:tiers} is not claimed as new.
+
+\subsection*{v0.1.1 $\to$ v0.2}
+This version settles two questions that version 0.1.1 listed as open and makes two
+others part of the model.
+\begin{itemize}
+  \item \textbf{Keys with different lifetimes.} Version 0.1.1 had a bound and a
+        construction with a gap between them. Theorem~\ref{thm:tiers} closes the gap:
+        separate sharings are optimal.
+  \item \textbf{Universal allocations.} Version 0.1.1 did not know whether one
+        allocation is always optimal at every depth. Proposition~\ref{prop:universal}
+        gives an example in which none is, and a measure of how close one allocation
+        can come.
+  \item \textbf{Hybrid components} (§\ref{sec:hybrid}) and \textbf{cost}
+        (§\ref{sec:cost}) are now part of the model.
+  \item \textbf{Checks.} The converse of Theorem~\ref{thm:burst} is tested on small
+        linear schemes, the sizes used in §\ref{sec:cost} are checked against liboqs,
+        and the arithmetic core is proved in Lean~4 (§\ref{sec:lean}).
+\end{itemize}
+
+\subsection*{v0.1 $\to$ v0.1.1}
+An independent review of version 0.1 found two false statements and two gaps. They are
+corrected here. No number produced by the programs was wrong, but one conclusion drawn
+from them was.
+
+\paragraph{Correction 1 (schedule).} Definition~\ref{def:scheme} allowed a path to
+carry ``at most'' $w$ symbols, at times of the sender's choice. Then the number and
+the timing of the symbols carry information that the converse of
+Theorem~\ref{thm:cap} did not count, and the bound was false as stated: two paths over
+$\F_2$ that may each stay silent or carry one bit have nine states, enough for three
+key bits where the bound allowed two. The schedule is now fixed and public, and every
+path carries exactly $w$ symbols.
+
+\paragraph{Correction 2 (graded keys).} Version 0.1 claimed that every key symbol has
+its own durability, that an epoch need not choose a design depth, and that every
+policy in the simulation keeps the everlasting floor. This holds only while the
+short-lived symbols stay unknown to the adversary. A symbol that is used does not stay
+unknown: an adversary that is unbounded after the fact recovers it from what it
+protected, and it then acts like one more leaked share against the other symbols of
+the same sharing. Proposition~\ref{prop:graded} now has a second part that states
+this; the remark after it, the abstract, Table~\ref{tab:sim} and the simulation are
+corrected, and Theorem~\ref{thm:tiers} shows how keys with different lifetimes
+can coexist.
+
+\paragraph{Correction 3 (no repair of the past).} The equivalence in
+Proposition~\ref{prop:past} was stated for a single symbol $c_j$. It holds for the key
+as a whole; a single symbol can be exposed earlier or later, depending on which paths
+leak.
+
+\paragraph{Correction 4 (announced discoveries).} Definition~\ref{def:adv} counted in
+$D$ only the discoveries that were unannounced at set-up, so a path bound to a family
+that was already announced broken never leaked. This contradicted the leakage
+predicate of \cite{Fluid04} and made Lemma~\ref{lem:leak} and
+Corollary~\ref{cor:hndl} false for allocations that load such a family. $D$ now
+contains every discovery the adversary ever holds, and announcements are treated in
+§\ref{sec:past}. The sentence that called the rule of Rhei a point of
+Corollary~\ref{cor:hndl} is restricted to $B=\emptyset$.
+
+\paragraph{Other review findings.} The hypotheses of Proposition~\ref{prop:real} are
+stated in full. Theorem~\ref{thm:burst}(i) has the missing $\max(0,\cdot)$, and (ii)
+covers $c=0$. The threshold in Remark~\ref{rem:mosca} is $0.818$, not $0.81$.
+§\ref{sec:proto} now says exactly which statement is tested on which cases, and status
+tags no longer say ``Tested'' for converses that are only proved. Four silent failure
+modes of the code are closed: a string passed as a set of discoveries, shares that do
+not fit the stated degree, a modulus that is not prime, and blocks of unequal length
+in the chain.
+
+\subsection*{v0.1}
+First version. It answers the open problem ``Recorded ciphertexts'' of Rhei~v0.2
+\cite{Rhei02}, which asked for a quantitative model of long-term secrecy under a
+recording budget and families that break over time.
+
+\paragraph{Claims narrowed before release.} A literature search carried out while
+this version was written showed that two results we first took to be new are known:
+the capacity of an epoch, including leak structures that are not thresholds
+\cite{CY11,WS16}, and the value $1/\tauf$ of the allocation game for one discovery,
+a standard consequence of linear programming duality \cite{Fur88}. Both are marked
+as known, and §\ref{sec:scope} lists what we still believe to be new.
+
+\end{document}

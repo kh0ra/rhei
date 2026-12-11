@@ -1,0 +1,136 @@
+An adversary that cannot break a key exchange today can record it and wait until the
+assumption behind it falls. Against this adversary, the one that the phrase ``harvest
+now, decrypt later'' describes, a key is only as durable as the public-key family that
+carried it. There are two defences. Combiners put several families behind one key
+\cite{Her09}, and multi-path systems split a key into shares that travel over
+different paths or media \cite{SAKRS23,SKS26,MKK26a,MKK26b}. Both lead to the same
+quantitative question, which is the question of this note: how much key can two
+parties agree on in an epoch so that it stays secret, given how much of the traffic
+the adversary can record and how many cryptanalytic discoveries it can come to hold
+afterwards?
+
+\paragraph{The model.} We study the channel layer of the multi-path key establishment
+protocol Fluid \cite{Fluid04}. In every epoch two parties are joined by $n$
+authenticated paths, and each path is bound to a public-key family. The adversary
+records at most $r$ paths per epoch, silences at most $s$ paths per epoch, and over
+time comes to hold at most $d$ \emph{discoveries}, each of which breaks every family
+whose \emph{kill set} contains it. A path leaks only if it was recorded \emph{and} its
+family is broken (Definitions~\ref{def:paths} to~\ref{def:leak}). Recording happens
+during the epoch; the discoveries may come at any later time, and the adversary may
+be computationally unbounded. The \emph{allocation} $a$ says how many paths are bound
+to each family, and the \emph{coverage} $\cov_d(a)$ is the largest number of paths
+whose families $d$ discoveries can break (Definition~\ref{def:cov}).
+
+\paragraph{Results.} All secrecy statements are statements of perfect secrecy in an
+ideal-channel model, in which a path that does not leak shows the adversary only the
+length of what it carries; Proposition~\ref{prop:real} carries the secrecy of the key
+of one epoch to real components, under the assumptions of \cite{Fluid04} on endpoints,
+signing keys and erasure.
+\begin{enumerate}
+  \item \emph{Capacity of an epoch} (Lemma~\ref{lem:leak}, Theorem~\ref{thm:cap},
+        Corollary~\ref{cor:hndl}). In the worst case $\min(r,\cov_d(a))$ paths leak.
+        When every path carries one symbol of a field with more than $n$ elements, the
+        perfectly secret key capacity of an epoch is
+        $\max\bigl(0,\,n-s-\min(r,\cov_d(a))\bigr)$ symbols. Call a protocol a
+        \emph{scheme} if the parties share no secret at the start, follow a fixed
+        public schedule and agree with probability~1 whenever at most $s$ paths are
+        silenced. No scheme with one symbol per path has a perfectly secret key longer
+        than this, whether it is interactive or not and over any field; over a field
+        with more than $n$ elements a ramp scheme attains this length. The part
+        $\max(0,\,n-s-r)$
+        is \emph{everlasting}: no discovery lowers it. The rest, the \emph{dividend of
+        diversity}, rests on unbroken families and lasts while the adversary holds at
+        most $d$ discoveries. The capacity formula is known in essence; the leak count
+        and the split are what the model adds.
+  \item \emph{Used symbols fall together} (Proposition~\ref{prop:graded},
+        Theorem~\ref{thm:tiers}). In the ramp scheme a key symbol is protected by the
+        coefficients of the sharing that are left unused, not by its index: if at most
+        $n-s$ paths leak and they outnumber the unused coefficients, the adversary
+        holds exactly as many independent linear relations among the used symbols as
+        the excess. Keys with different lifetimes therefore need separate sharings,
+        and separate sharings are optimal. If a scheme with $w$ symbols per path
+        outputs an everlasting key of $E$ symbols and a dividend key of $V$ symbols
+        such that, for every silenced set, both keys together are uniform given any
+        leak set of depth $d$ and the everlasting key is uniform given the symbols on
+        any $r$ paths together with the dividend key, then $E/\Cinf+V/C_d\le w$
+        whenever the everlasting capacity $\Cinf$ is positive, where $C_d$ is the
+        capacity at depth $d$. Over a field with more than $n$ elements the bound is
+        met by two separate ramp sharings that split the $w$ symbols of every path
+        between the two keys.
+  \item \emph{Allocation} (Theorem~\ref{thm:alloc}, Proposition~\ref{prop:rhei}).
+        Binding paths to families is a zero-sum game: the designer hides a path in a
+        family and the adversary, with $d$ discoveries, wins if it breaks that family.
+        Assume that every kill set is nonempty. With the best allocation, $d$
+        discoveries can break between $n\,v_d$ and $n\,v_d+m-1$ of the $n$ paths,
+        where $v_d$ is the value of the game and $m$ the number of families. For one
+        discovery $v_1=1/\tauf$, where $\tauf$ is the fractional hitting number of the
+        kill sets; this part is a standard consequence of linear programming duality.
+        One path per family is not optimal: in the portfolio of the threshold combiner
+        Rhei \cite{Rhei02} it lets a single discovery read half of the paths instead
+        of a third (Remark~\ref{rem:rhei}). The depth rule of Rhei turns out to be a
+        coverage.
+  \item \emph{Announcements and lost epochs} (Proposition~\ref{prop:past},
+        Theorem~\ref{thm:burst}). Announcing a break helps every later epoch and no
+        earlier one: nothing that is done after an epoch enters the condition for its
+        key. Consider a multi-epoch scheme with $w$ symbols per path and epoch in
+        which the parties share no secret before the first epoch, follow a fixed
+        public schedule and agree with probability~1 in every epoch whenever at most
+        $s$ paths are silenced, and require that the key of every epoch be uniform
+        given the view of the adversary together with all other keys whenever that
+        epoch or one of the $c$ epochs before it was within design. Then $\ell\,(c+1)\le w\cdot\max(0,\,n-s-\lambda)$, where $\ell$
+        is the number of key symbols per epoch and $\lambda$ the number of leaks that
+        an epoch is designed for. Over a field with more than $n$ elements and with
+        one symbol per path, the shift-register chain of Fluid, run over the ramp
+        scheme, meets this bound when one party sends.
+  \item \emph{A total recording budget} (Theorem~\ref{thm:stream}). If the adversary
+        reads at most $M$ of $N$ transmitted symbols in total, the perfectly secret
+        keys that the parties have agreed on with probability~1 after $t$ symbols
+        have at most $\max(0,\,t-M)$ symbols in total, and over a field with at least
+        $N$ elements a causal construction from a Reed-Solomon code attains this at
+        every time $t\le N$ at once. Without the requirement of causality this is
+        coset coding for the wiretap channel of type~II \cite{OW84}.
+  \item \emph{Lifetime} (Theorem~\ref{thm:life}). If the discoveries that are
+        unannounced when an epoch is set up reach the adversary as a Poisson process
+        of rate $\rho$, and at set-up the adversary holds at most $h\le d$ of them, a
+        key protected at depth $d$ by an allocation that avoids the announced breaks
+        is still secret after a lifetime $L$ except with probability at most
+        $\Pr[\Pois(\rho L)>d-h]$; an everlasting key is secret for every lifetime.
+\end{enumerate}
+Three extensions follow: components that fall only when several discoveries meet
+(hybrids, Proposition~\ref{prop:hybrid}), the price in bytes of a key symbol against
+an adversary that records every path and silences none, for the sizes of five real
+key encapsulation mechanisms (Proposition~\ref{prop:cost} and Remark~\ref{rem:cost}),
+and an example in which no allocation is optimal at every depth
+(Proposition~\ref{prop:universal}).
+
+\paragraph{Techniques.} The tools are known. The upper bounds are entropy counts on
+the delivered transcript: when the parties share no secret at the start and agree
+with probability~1, the key is a function of the transcript, also when the scheme is
+interactive (Theorem~\ref{thm:cap}(i)). The schemes are ramp schemes over polynomial
+evaluations \cite{BM84,Yam86}, and the count of relations in
+Proposition~\ref{prop:graded} is linear algebra on Vandermonde matrices. The bound for
+keys with different lifetimes orders the paths at random and compares averages of
+conditional entropies. Linear programming duality for hypergraphs \cite{Fur88} gives
+the value of the allocation game for one discovery, and the streaming construction
+uses the basis of a Reed-Solomon code that is adapted to its past subcodes
+\cite{For94,KS95}. What this note adds is the model and what follows from it for
+Fluid and for Rhei; the paragraphs ``Position'' and ``What is added'' below say which
+statements are known and which we believe to be new.
+
+\paragraph{Evidence.} Every lemma, proposition, theorem and corollary carries a status
+tag. The converse bounds are proved; the constructions and formulas, except the
+computational bounds of Proposition~\ref{prop:real}, are also checked exhaustively or
+numerically on small parameters, the arithmetic core is checked in Lean~4, and
+§\ref{sec:proto} says exactly what is tested and what is only proved. This is a
+predominantly AI-generated work (see the statement after the abstract): no independent
+human expert has checked the proofs, and the release notes in
+Appendix~\ref{sec:notes} list the errors that reviews by AI systems found in earlier
+versions.
+
+\paragraph{Organisation.} The rest of this section fixes the scope and the level of
+claim and places the results in the literature. §\ref{sec:model} defines the model,
+§\ref{sec:capacity} treats one epoch, §\ref{sec:alloc} the allocation, and
+§\ref{sec:time} what changes with time: announcements, lost epochs, a total recording
+budget and lifetimes. §\ref{sec:proto} describes the model program and the checks,
+§\ref{sec:lean} the Lean file and §\ref{sec:limits} the limits and open problems.
+

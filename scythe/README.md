@@ -18,6 +18,9 @@ family whose kill set contains it. The note connects the multi-path layer of Flu
 | `check/allocation_game.py` | Exhaustive check of the allocation theorems on small kill-set configurations |
 | `check/sizes_oqs.py` | Compares the component sizes used for prices with liboqs |
 | `lean/Scythe.lean` | Lean 4 proofs of the arithmetic core (see `lean/README.md`) |
+| `submission/scythe_submission.pdf` / `.tex` | The submission edition: the English paper with an introduction in front and the release notes as an appendix; the theorem numbers are those of the paper. Generated, do not edit by hand |
+| `submission/introduction.tex` | The introduction of the submission edition |
+| `submission/make_submission.py` | Builds the submission edition from `scythe_v0_2_en.tex`; `make check-submission` fails when the edition is out of date |
 
 ## Running
 
